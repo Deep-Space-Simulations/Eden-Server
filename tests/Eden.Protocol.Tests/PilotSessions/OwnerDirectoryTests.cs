@@ -16,6 +16,23 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class OwnerDirectoryTests
 {
+    [Fact]
+    public void SolarSystemOwnersResolveForFactionWarfareWindowLookups()
+    {
+        // The FW window reads a faction HQ system through cfg.eveowners; without a row the
+        // client raises KeyError('RecordNotFound', ...) and the dashboard fails to build.
+        using TestWorld db = new();
+        using CourierServiceTests.Client client = new(db, CalendarTestData.Clock(), 1000001);
+        var reply = Assert
+            .IsType<PilotCallResult.Success>(client.Call("GetMultiOwnersEx", [new List<object?> { 30000142L }], "config"))
+            .Reply;
+        var table = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(reply)), 2);
+        var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(table[1])), 5);
+        Assert.Equal(30000142L, row[0]);
+        Assert.Equal("Jita", BlueMarshal.Text(row[1]));
+        Assert.Equal(5L, row[2]); // inventorycommon.const typeSolarSystem
+    }
+
     [Theory]
     [InlineData(false, 2)]
     [InlineData(true, 0)]
