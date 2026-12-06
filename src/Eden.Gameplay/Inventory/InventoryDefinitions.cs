@@ -292,6 +292,7 @@ public enum StationService
 {
     Reprocessing = 5,
     Market = 7,
+    Cloning = 10,
     Repair = 13,
     Manufacturing = 14,
     Laboratory = 15,
