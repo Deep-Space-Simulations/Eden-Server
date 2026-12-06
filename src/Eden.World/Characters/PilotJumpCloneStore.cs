@@ -52,7 +52,7 @@ internal sealed partial class PilotJumpCloneStore(
         }
         var station = Station(catalog, pilot.ActiveShip.StationId);
         bool pochven = station.RegionId == HomeStationRules.PochvenRegion;
-        if ((facility || pochven) && !StationCapabilities.Has(catalog, station.OperationId, StationService.JumpCloneFacility))
+        if ((facility || pochven) && !StationCapabilities.Has(catalog, station.OperationId, StationService.Cloning))
         {
             throw new InvalidDataException("This station has no jump clone facility.");
         }
@@ -204,7 +204,7 @@ internal sealed partial class PilotJumpCloneStore(
                     ship.StructureId is null
                     && ship.Position is null
                     && catalog.FindStation(ship.StationId) is { } station
-                    && !StationCapabilities.Has(catalog, station.OperationId, StationService.JumpCloneFacility)
+                    && !StationCapabilities.Has(catalog, station.OperationId, StationService.Cloning)
                 )
                 {
                     return new JumpCloneInstallCheck(JumpCloneFacilityStatus.NoCloneBay, count, capacity);

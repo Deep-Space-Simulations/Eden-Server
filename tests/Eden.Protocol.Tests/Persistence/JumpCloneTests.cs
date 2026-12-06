@@ -41,7 +41,9 @@ internal static class JumpCloneTestData
         var operation =
             catalog.Set<SourceRecord>().AsTracking().SingleOrDefault(r => r.Dataset == "client/stationoperations" && r.Key == "14")
             ?? catalog.Add(new SourceRecord { Dataset = "client/stationoperations", Key = "14" }).Entity;
-        operation.Data = "{\"services\":[24]}";
+        // Build 3662168 operation 14 (Assembly Plant) carries Cloning (10), not the
+        // separate JumpCloneFacility (24): ESI lists this station as a clone bay.
+        operation.Data = "{\"services\":[1,3,5,7,10,13,14,17,19,21,22,23,25,26,27]}";
         var alpha = catalog.Set<SourceRecord>().AsTracking().Single(r => r.Dataset == "client/clonegrades" && r.Key == "\"1\"");
         alpha.Data = JsonSerializer.Serialize(
             new { skills = new[] { new { typeID = 3327, level = 4 }, new { typeID = (int)InfomorphSkill.Psychology, level = 1 } } }
@@ -130,6 +132,33 @@ internal static class JumpCloneTestData
 
 public sealed class JumpCloneTests
 {
+    [Fact]
+    public void NpcStationWithCloningServiceButNoJumpCloneFacilityInstallsClones()
+    {
+        // Regression: NPC station operation 14 (Assembly Plant, e.g. 60004753 "Emolgranlan VI -
+        // Republic Fleet Assembly Plant") lists Cloning (10), not the separately named
+        // JumpCloneFacility (24). ESI reports the station as "cloning"; checking only service 24
+        // wrongly refused installation with JumpCloneValidationNoCloneBay.
+        using TestWorld db = new();
+        JumpCloneTestData.Prepare(db);
+        using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
+        {
+            var operation = catalog
+                .Set<SourceRecord>()
+                .AsNoTracking()
+                .Single(r => r.Dataset == "client/stationoperations" && r.Key == "14");
+            var services = JsonSerializer.Deserialize<long[]>(
+                JsonSerializer.Deserialize<JsonElement>(operation.Data).GetProperty("services").GetRawText()
+            )!;
+            Assert.Contains(10L, services); // Cloning
+            Assert.DoesNotContain(24L, services); // JumpCloneFacility
+        }
+        var clones = db.Services.GetRequiredService<IPilotJumpClones>();
+        Assert.Null(clones.InstallLimit(JumpCloneTestData.PilotId));
+        clones.Install(JumpCloneTestData.PilotId);
+        Assert.Single(clones.Read(JumpCloneTestData.PilotId).Clones);
+    }
+
     [Fact]
     public async Task PochvenCloneFacilitiesRequireStandingAndOnlyAllowLocalSwaps()
     {
