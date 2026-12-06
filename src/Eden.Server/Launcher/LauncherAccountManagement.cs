@@ -70,8 +70,8 @@ internal sealed partial class LauncherStore
                         var constellation = database.Catalog.Constellations.GetValueOrDefault(sys.ConstellationId);
                         var region = database.Catalog.Regions.GetValueOrDefault(sys.RegionId);
                         location = new(
-                            constellation is { } con ? con.Name : null,
                             region,
+                            constellation is { } con ? con.Name : null,
                             sys.Name,
                             name
                         );
