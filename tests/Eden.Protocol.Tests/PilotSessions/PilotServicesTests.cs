@@ -908,19 +908,7 @@ public sealed class PilotServicesTests
         );
         BlueInstance portrait = new("utillib.KeyVal", new Dictionary<string, object?> { ["lightID"] = 15 });
         var account = world.Store.ReadAccount(1000001);
-        var replies = await ExchangeAsync(
-            world,
-            42,
-            Request("charUnboundMgr", "GetNumCharacters", []),
-            Request("charUnboundMgr", "GetNumCharacters", [1000002L]),
-            Request("charUnboundMgr", "CreateCharacterWithDoll", ["New Pilot", 8, 7, 1, 64, appearance, portrait, 22, null, null]),
-            Request("charUnboundMgr", "GetNumCharacters", []),
-            Request("charUnboundMgr", "SelectCharacterID", [], keywords: new() { ["charID"] = 90000003L, ["skipTutorial"] = true }),
-            Request("userSvc", "GetCreateDate", []),
-            Request("paperDollServer", "GetPaperDollData", [90000003L]),
-            Request("home_station", "get_home_station", []),
-            Request("dogmaIM", "GetAllInfo", [true, true, true])
-        );
+        var replies = await ExchangeAsync(world, 42, Requests());
         Assert.Equal(1L, Result(replies[0]));
         AssertUserError(replies[1], "CustomInfo", new() { ["info"] = "Character count does not accept arguments." });
         Assert.Equal(90000003L, Result(replies[2]));
@@ -933,6 +921,12 @@ public sealed class PilotServicesTests
         Assert.Equal(60015161L, home["id"]);
         Assert.Equal(30005305L, home["solar_system_id"]);
         Assert.EndsWith(".CallRsp", replies[9].Name);
+        Assert.EndsWith(".CallRsp", replies[10].Name);
+        var killMarks = Assert.IsType<BlueInstance>(Result(replies[10]));
+        Assert.Equal("carbon.common.script.net.objectCaching.CachedMethodCallResult", killMarks.Name);
+        var cachedCount = BlueRead.Tuple(killMarks.State, 3);
+        Assert.Equal("charid", BlueMarshal.Text(BlueRead.Fields(cachedCount[0])["sessionInfo"]));
+        Assert.Equal(0L, BlueMarshal.Decode(BlueRead.Bytes(cachedCount[1])));
         var pilot = world.Store.FindPilot(1000001, 90000003)!;
         Assert.NotEqual(account.CreatedAt, pilot.Profile.CreatedAt);
         using var scope = world.Services.CreateScope();
@@ -941,6 +935,34 @@ public sealed class PilotServicesTests
         var modules = dogma.ShipInfo.Keys.Where(id => id != pilot.ShipId).ToArray();
         Assert.Equal(2, modules.Length);
         Assert.All(modules, module => Assert.True(dogma.ShipState.Instances[module].Online));
+
+        IEnumerable<BlueInstance> Requests()
+        {
+            yield return Request("charUnboundMgr", "GetNumCharacters", []);
+            yield return Request("charUnboundMgr", "GetNumCharacters", [1000002L]);
+            yield return Request(
+                "charUnboundMgr",
+                "CreateCharacterWithDoll",
+                ["New Pilot", 8, 7, 1, 64, appearance, portrait, 22, null, null]
+            );
+            yield return Request("charUnboundMgr", "GetNumCharacters", []);
+            yield return Request(
+                "charUnboundMgr",
+                "SelectCharacterID",
+                [],
+                keywords: new() { ["charID"] = 90000003L, ["skipTutorial"] = true }
+            );
+            yield return Request("userSvc", "GetCreateDate", []);
+            yield return Request("paperDollServer", "GetPaperDollData", [90000003L]);
+            yield return Request("home_station", "get_home_station", []);
+            yield return Request("dogmaIM", "GetAllInfo", [true, true, true]);
+            yield return Request(
+                "shipKillCounter",
+                "GetItemKillCountPlayer",
+                [world.Store.FindPilot(1000001, 90000003)!.ShipId],
+                objectId: 1L
+            );
+        }
     }
 
     [Fact]
@@ -1120,15 +1142,18 @@ public sealed class PilotServicesTests
         return await ExchangeAsync(world, sessionId, requests);
     }
 
-    private static async Task<List<BlueInstance>> ExchangeAsync(TestWorld world, long sessionId, params BlueInstance[] requests)
+    private static Task<List<BlueInstance>> ExchangeAsync(TestWorld world, long sessionId, params BlueInstance[] requests) =>
+        ExchangeAsync(world, sessionId, requests.AsEnumerable());
+
+    private static async Task<List<BlueInstance>> ExchangeAsync(TestWorld world, long sessionId, IEnumerable<BlueInstance> requests)
     {
         using var scope = world.Services.CreateScope();
         var session = scope.ServiceProvider.GetRequiredService<IPilotSession>();
-        Queue<object?> input = new(requests);
+        using var input = requests.GetEnumerator();
         List<BlueInstance> output = [];
         await Assert.ThrowsAsync<EndOfStreamException>(() =>
             session.RunAsync(
-                () => input.TryDequeue(out object? packet) ? Task.FromResult(packet) : throw new EndOfStreamException(),
+                () => input.MoveNext() ? Task.FromResult<object?>(input.Current) : throw new EndOfStreamException(),
                 packet =>
                 {
                     output.Add(Assert.IsType<BlueInstance>(packet));
