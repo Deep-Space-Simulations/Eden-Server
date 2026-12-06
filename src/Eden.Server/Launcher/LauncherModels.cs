@@ -20,7 +20,9 @@ public sealed record AccountReply(long AccountId, string UserName, bool Develope
 
 public sealed record AccountDetailsReply(long AccountId, string UserName, long CreatedAt, bool Developer);
 
-public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location);
+public sealed record PilotLocation(string? Region, string? Constellation, string? System, string? Station);
+
+public sealed record PilotReply(long PilotId, string Name, string CloneGrade, PilotLocation? Location);
 
 public sealed record LauncherSessionReply(string Id, long AccessExpiresAt, long ExpiresAt, bool Current);
 

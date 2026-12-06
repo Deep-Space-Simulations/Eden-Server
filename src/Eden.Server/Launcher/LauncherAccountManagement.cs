@@ -54,7 +54,7 @@ internal sealed partial class LauncherStore
 
     private static PilotReply BuildPilotReply(WorldDatabase database, Pilot pilot, string cloneGrade)
     {
-        string? location = null;
+        PilotLocation? location = null;
         if (pilot.ActiveShip is { } ship)
         {
             long dockedId = ship.DockedLocationId;
@@ -69,10 +69,12 @@ internal sealed partial class LauncherStore
                     {
                         var constellation = database.Catalog.Constellations.GetValueOrDefault(sys.ConstellationId);
                         var region = database.Catalog.Regions.GetValueOrDefault(sys.RegionId);
-                        location =
-                            constellation is { } con && region is { } reg
-                                ? $"{reg}\n{con.Name}\n{sys.Name}\n{name}"
-                                : $"{sys.Name}\n{name}";
+                        location = new(
+                            constellation is { } con ? con.Name : null,
+                            region,
+                            sys.Name,
+                            name
+                        );
                     }
                 }
             }
