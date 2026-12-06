@@ -122,6 +122,20 @@ public sealed class CharacterAppearanceServiceTests
         Assert.Equal(1, saved.Set<OwnedItem>().Find(Certificate + 1)!.Quantity);
     }
 
+    [Fact]
+    public void CustomizationStandingCheckSucceedsWhileDockedWithoutClaimingOtherServices()
+    {
+        var clock = new TestClock();
+        using TestWorld db = new(clock: clock);
+        using CourierServiceTests.Client client = new(db, clock, Account);
+        client.Context.Select(Assert.Single(client.Context.Roster));
+        // lobbyWnd's Re-customization button checks the -1 charcustomization pseudo-service
+        // through corpStationMgr before it opens; a None reply enables the button.
+        Assert.Same(PilotCallResult.None, client.Call("DoStandingCheckForStationService", [-1L], "corpStationMgr"));
+        // The -1 case must not swallow standing checks owned by other services.
+        Assert.Same(PilotCallResult.Unsupported, client.Call("DoStandingCheckForStationService", [9999L], "corpStationMgr"));
+    }
+
     private static object? Reply(PilotCallResult result) =>
         BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
 

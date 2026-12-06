@@ -9,6 +9,11 @@ namespace Eden.Protocol.Characters;
 [Injectable]
 internal sealed class CharacterAppearanceHandler(ICharacterAppearance appearance, ICharacterPortraits portraits) : ISelectedPilotCallHandler
 {
+    // lobbyWnd's Re-customization button asks corpStationMgr to run a standing check for this
+    // pseudo-service. It has no catalog service row or standing restriction; the client only
+    // raises the error if the call throws, so a docked None reply enables the button.
+    private const long CharacterCustomizationServiceId = -1;
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -24,6 +29,8 @@ internal sealed class CharacterAppearanceHandler(ICharacterAppearance appearance
                 ("charMgr", "GetPaperdollState") => args is [] && keywords is not { Count: > 0 }
                     ? (int)appearance.State(context.AccountId, context.Pilot.PilotId)
                     : new PilotCallResult.Failure("Paperdoll state does not accept arguments."),
+                ("corpStationMgr", "DoStandingCheckForStationService") when args is [CharacterCustomizationServiceId] =>
+                    CheckCharacterCustomization(context, keywords),
                 ("userSvc", "ActivateCharacterReSculpt") => ActivateResculpt(context, args, keywords),
                 ("charUnboundMgr", "UpdateCharacterGender") => SetGender(context, args, keywords),
                 ("charUnboundMgr", "UpdateCharacterBloodline") => ConfirmBloodline(context, args, keywords),
@@ -50,6 +57,11 @@ internal sealed class CharacterAppearanceHandler(ICharacterAppearance appearance
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private static PilotCallResult CheckCharacterCustomization(PilotCallContext context, Dictionary<string, object?>? keywords) =>
+        context.Pilot.Position is null && keywords is not { Count: > 0 }
+            ? PilotCallResult.None
+            : new PilotCallResult.Failure("Dock at a station to re-customize your character.");
 
     private static PilotCallResult ConfirmBloodline(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords) =>
         context.Pilot.Position is null
