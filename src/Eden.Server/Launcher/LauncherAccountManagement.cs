@@ -71,8 +71,8 @@ internal sealed partial class LauncherStore
                         var region = database.Catalog.Regions.GetValueOrDefault(sys.RegionId);
                         location =
                             constellation is { } con && region is { } reg
-                                ? $"{name}\n{sys.Name}\n{con.Name}\n{reg}"
-                                : $"{name}\n{sys.Name}";
+                                ? $"{name} - {sys.Name} - {con.Name} - {reg}"
+                                : $"{name} - {sys.Name}";
                     }
                 }
             }
