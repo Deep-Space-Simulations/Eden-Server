@@ -128,7 +128,12 @@ internal sealed record AllianceHistoryReply(IReadOnlyList<AllianceHistory> Histo
                 (object?)
                     new BlueInstance(
                         "utillib.KeyVal",
-                        new Dictionary<string, object?> { ["allianceID"] = row.AllianceId, ["startDate"] = row.StartedAt }
+                        new Dictionary<string, object?>
+                        {
+                            ["allianceID"] = row.AllianceId,
+                            ["startDate"] = row.StartedAt,
+                            ["deleted"] = row.Deleted,
+                        }
                     )
             )
             .ToList();
