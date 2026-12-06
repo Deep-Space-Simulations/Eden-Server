@@ -1346,6 +1346,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Population validation during travel](protocol/performance.md#population-validation-during-travel-november-15-2026)
 - [Server lock contention](protocol/performance.md#server-lock-contention-november-15-2026)
 - [Login ticket checkpoint isolation](protocol/performance.md#login-ticket-checkpoint-isolation-november-15-2026)
+- [Launcher authentication persistence](protocol/performance.md#launcher-authentication-persistence-december-6-2026)
 - [Static scene frame costs](protocol/performance.md#static-scene-frame-costs-november-14-2026)
 - [Indexed resident disjunctions](protocol/performance.md#indexed-resident-disjunctions-november-14-2026)
 - [Average-price transport output](protocol/performance.md#average-price-transport-output-november-14-2026)

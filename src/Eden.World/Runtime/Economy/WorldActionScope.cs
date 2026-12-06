@@ -63,11 +63,13 @@ internal sealed class WorldActionScope : IDisposable
             }
         );
 
-    internal void Commit()
+    internal void Commit() => Commit(durableLauncher: false);
+
+    internal void Commit(bool durableLauncher)
     {
         if (_resident is not null)
         {
-            _resident.Commit();
+            _resident.Commit(durableLauncher);
         }
         else
         {

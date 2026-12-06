@@ -965,15 +965,7 @@ internal sealed partial class LiveWorld : IDisposable
             var projection = snapshot.Project(MeasureCheckpoints);
             long started = Stopwatch.GetTimestamp();
             long allocated = GC.GetAllocatedBytesForCurrentThread();
-            if (_persist is null && snapshot.CaptureFile is { } captureFile)
-            {
-                snapshot.Database.Close();
-                InstallCheckpointFile(captureFile, _path);
-            }
-            else
-            {
-                (_persist ?? PersistSnapshot)(snapshot.Database, _path);
-            }
+            SaveCheckpointFile(snapshot);
             TimeSpan write = Stopwatch.GetElapsedTime(started);
             long writeAllocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
             WorldCheckpoint completed = new(
@@ -1065,18 +1057,22 @@ internal sealed partial class LiveWorld : IDisposable
         string staging = WorldScratchFiles.StagingPath(path);
         try
         {
-            using (var disk = WorldConnections.FileConnection(staging))
-            {
-                disk.Open();
-                snapshot.BackupDatabase(disk);
-                UseStandaloneJournal(disk);
-            }
+            WriteCheckpointFile(snapshot, staging);
+            FlushCheckpointFile(staging);
             InstallCheckpointFile(staging, path);
         }
         finally
         {
             WorldScratchFiles.Delete(staging);
         }
+    }
+
+    private static void WriteCheckpointFile(SqliteConnection snapshot, string staging)
+    {
+        using var disk = WorldConnections.FileConnection(staging);
+        disk.Open();
+        snapshot.BackupDatabase(disk);
+        UseStandaloneJournal(disk);
     }
 
     private static void UseStandaloneJournal(SqliteConnection disk)
@@ -1090,12 +1086,14 @@ internal sealed partial class LiveWorld : IDisposable
         }
     }
 
+    private static void FlushCheckpointFile(string staging)
+    {
+        using FileStream file = new(staging, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        file.Flush(flushToDisk: true);
+    }
+
     private static void InstallCheckpointFile(string staging, string path)
     {
-        using (FileStream file = new(staging, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
-        {
-            file.Flush(flushToDisk: true);
-        }
         if (File.Exists(path))
         {
             File.Replace(staging, path, path + ".previous");

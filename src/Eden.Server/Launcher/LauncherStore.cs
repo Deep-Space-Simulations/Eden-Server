@@ -274,22 +274,17 @@ internal sealed partial class LauncherStore(WorldDatabase database, TimeProvider
     public long ReadRoles(long accountId) =>
         WorldActionScope.Inspect(database, world => world.Set<SavedLauncherCredential>().Find(accountId)?.Roles ?? (long)PilotRole.Player);
 
-    private T Write<T>(Func<WorldAction, T> operation)
-    {
-        var result = Commit(operation);
-        Persist().GetAwaiter().GetResult();
-        return result;
-    }
+    private T Write<T>(Func<WorldAction, T> operation) => Commit(operation, durableLauncher: true);
 
-    private T Commit<T>(Func<WorldAction, T> operation)
+    private T Commit<T>(Func<WorldAction, T> operation, bool durableLauncher = false)
     {
         using WorldActionScope scope = new(database, TransactionParticipants.None);
         var result = operation(scope.World);
-        scope.Commit();
+        scope.Commit(durableLauncher);
         return result;
     }
 
-    private Task Persist() => LiveWorld.Find(database.Path)?.FlushAsync() ?? Task.CompletedTask;
+    private void PersistCleanup() => LiveWorld.Find(database.Path)?.FlushAsync().GetAwaiter().GetResult();
 
     private static string ValidateName(string value)
     {

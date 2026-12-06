@@ -1727,6 +1727,24 @@ The full .NET suite was not run.
 **Optional maintainer checks.** After applying the server update, reconnect several clients
 and compare the wait before the character list. Native startup and client rendering remain unverified.
 
+## Launcher authentication persistence, December 6, 2026
+
+On HostCram, the launcher reported a sign-in timeout. The API metadata route returned in 209 ms and the administration page in
+378 ms. Requests for a nonexistent account and an unknown refresh token returned HTTP 401 in 621 ms and 206 ms. Those
+requests only measured rejection. On the deployed `4fc2c984` checkout, checkpoint logs from 14:11–14:53 UTC showed
+27–28.5 seconds of projection per checkpoint, before file installation. The launcher allowed 20 seconds per request.
+
+Successful sign-in and refresh waited for `LiveWorld.FlushAsync()` after publishing their resident changes. Launcher
+account and authentication writes now validate under the resident owner, persist the prepared rows in one SQLite transaction,
+then publish them to the resident world. A checkpoint that captured an earlier generation applies the intervening launcher
+commits to its staging file before replacing the saved world. Staging, checkpoint projection and file flushing run outside
+the lock used by launcher commits. Refresh rotation and family revocation remain durable before a response.
+
+The focused checkpoint test held an older checkpoint open while registration, sign-in and refresh completed within
+a three-second deadline. It reopened copies of the saved database before and after checkpoint installation and verified
+that a replayed refresh token still revoked the family. A separate failure test rejected the SQLite write and confirmed
+that the resident session could still retry. The launcher and checkpoint filters passed 91 tests with two skips.
+
 ## Static scene frame costs, November 14, 2026
 
 The moving saved-world session replay found repeated allocations in static collision

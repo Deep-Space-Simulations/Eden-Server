@@ -47,6 +47,7 @@ internal interface IEconomySet
 {
     int Materializations { get; }
     bool Prepare();
+    IEconomyProjection CapturePreparedChanges();
     void Publish();
     IReadOnlyCollection<Eden.World.Runtime.Combat.CombatRowChange> Changes { get; }
     IReadOnlyCollection<long> Owners { get; }
@@ -234,6 +235,9 @@ internal sealed partial class EconomyTable<TRow, TState>(
     internal EconomyKey Key(TRow row) => key(row);
 
     internal TState Capture(TRow row) => capture(row);
+
+    internal IEconomyProjection ProjectChanges(IReadOnlyList<EconomyChange<TState>> changes) =>
+        new EconomyProjection<TState>(Name, changes, project);
 
     public TRow? Peek(EconomyKey id) => Read(id);
 
@@ -516,6 +520,10 @@ internal abstract class EconomySet<T> : IQueryable<T>, IEconomySet
     internal abstract EntityState State(T row);
     public int Materializations => Local.Count;
     public abstract bool Prepare();
+
+    public virtual IEconomyProjection CapturePreparedChanges() =>
+        throw new InvalidOperationException("Only prepared resident changes can be projected.");
+
     public abstract void Publish();
     public abstract IReadOnlyCollection<Eden.World.Runtime.Combat.CombatRowChange> Changes { get; }
     public abstract IReadOnlyCollection<long> Owners { get; }
@@ -895,6 +903,9 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
         }
         return _changes.Count != 0;
     }
+
+    public override IEconomyProjection CapturePreparedChanges() =>
+        table.ProjectChanges(_changes.Select(change => new EconomyChange<TState>(change.Key, change.Value)).ToArray());
 
     public override void Publish()
     {

@@ -88,6 +88,114 @@ public sealed class LoginTicketCheckpointTests
     }
 
     [Fact]
+    public async Task AuthenticationWritesSurviveAnOlderCheckpointWithoutWaitingForIt()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        CheckpointClock clock = new(new TestClock());
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        bool pause = false;
+        using LiveWorld live = new(
+            database,
+            clock,
+            _ => { },
+            (snapshot, path) =>
+            {
+                if (pause)
+                {
+                    entered.Set();
+                    Assert.True(release.Wait(TimeSpan.FromSeconds(15)));
+                }
+                LiveWorld.PersistSnapshot(snapshot, path);
+            }
+        );
+        LauncherStore store = new(database, clock);
+        var existingAccount = store.Register(new("Existing account", Password));
+        var existingSession = store.SignIn(new(existingAccount.UserName, Password, true));
+        await live.FlushAsync();
+        live.ObjectsChanged();
+        pause = true;
+        Task saving = live.FlushAsync();
+        Task<(SessionReply Initial, SessionReply Rotated)>? authentication = null;
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+            authentication = Task.Run(() =>
+            {
+                var rotated = store.Refresh(existingSession.RefreshToken!);
+                var added = store.Register(new("New account", Password));
+                return (store.SignIn(new(added.UserName, Password, true)), rotated);
+            });
+            var (initial, rotated) = await authentication.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(saving.IsCompleted);
+            AssertSavedAuthentication("before-install.sqlite", initial, rotated);
+        }
+        finally
+        {
+            pause = false;
+            release.Set();
+            await saving;
+            if (authentication is not null)
+            {
+                await authentication;
+            }
+        }
+
+        // Read the installed snapshot through a fresh owner. Its original view
+        // predated both the new account and the refresh rotation.
+        var (savedInitial, savedRotated) = await authentication!;
+        AssertSavedAuthentication("after-install.sqlite", savedInitial, savedRotated);
+        Assert.Null(live.LastSaveFailure);
+
+        void AssertSavedAuthentication(string name, SessionReply initial, SessionReply rotated)
+        {
+            string path = Path.Combine(Path.GetDirectoryName(world.Path)!, name);
+            File.Copy(world.Path, path);
+            var restoredDatabase = new WorldDatabase(path);
+            using LiveWorld restored = new(restoredDatabase, clock, _ => { });
+            LauncherStore reopened = new(restoredDatabase, clock);
+            reopened.AuthorizeAccess(initial.AccessToken);
+            reopened.AuthorizeAccess(rotated.AccessToken);
+            Assert.Equal(initial.AccountId, reopened.Refresh(initial.RefreshToken!).AccountId);
+            Assert.Throws<LauncherException>(() => reopened.Refresh(existingSession.RefreshToken!));
+            Assert.Throws<LauncherException>(() => reopened.AuthorizeAccess(rotated.AccessToken));
+        }
+    }
+
+    [Fact]
+    public void FailedAuthenticationWriteLeavesTheResidentRefreshUsable()
+    {
+        using TestWorld world = new(liveWorld: true);
+        LauncherStore store = new(new(world.Path), new TestClock());
+        var account = store.Register(new("Retry account", Password));
+        var session = store.SignIn(new(account.UserName, Password, true));
+        using (var disk = WorldConnections.FileConnection(world.Path))
+        {
+            disk.Open();
+            using var command = disk.CreateCommand();
+            command.CommandText = """
+                CREATE TRIGGER FailRefresh BEFORE UPDATE ON LauncherRefresh
+                BEGIN SELECT RAISE(ABORT, 'Simulated durable refresh failure'); END;
+                """;
+            command.ExecuteNonQuery();
+        }
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => store.Refresh(session.RefreshToken!));
+        store.AuthorizeAccess(session.AccessToken);
+
+        using (var disk = WorldConnections.FileConnection(world.Path))
+        {
+            disk.Open();
+            using var command = disk.CreateCommand();
+            command.CommandText = "DROP TRIGGER FailRefresh";
+            command.ExecuteNonQuery();
+        }
+        var renewed = store.Refresh(session.RefreshToken!);
+        store.AuthorizeAccess(renewed.AccessToken);
+        Assert.Throws<LauncherException>(() => store.AuthorizeAccess(session.AccessToken));
+    }
+
+    [Fact]
     public async Task RestoringACheckpointCannotReplayConsumedOrUnusedTicketsButKeepsRememberedSignIn()
     {
         using TestWorld world = new();

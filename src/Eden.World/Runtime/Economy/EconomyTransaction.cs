@@ -624,7 +624,9 @@ internal sealed partial class EconomyTransaction(
         }
     }
 
-    internal void Commit()
+    internal void Commit() => Commit(durableLauncher: false);
+
+    internal void Commit(bool durableLauncher)
     {
         if (_completed)
         {
@@ -639,6 +641,15 @@ internal sealed partial class EconomyTransaction(
         foreach (var set in sets)
         {
             set.Prepare();
+        }
+        if (durableLauncher)
+        {
+            live.PersistLauncherChanges(
+                new(
+                    sets.Select(set => set.CapturePreparedChanges()).Where(rows => rows.Count != 0).ToArray(),
+                    _sequences.Select(sequence => new EconomySequence(sequence.Key, sequence.Value)).ToArray()
+                )
+            );
         }
         var changes = sets.SelectMany(set => set.Changes).ToArray();
         var marketLocations =

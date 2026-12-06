@@ -23,8 +23,9 @@ internal sealed partial class LauncherStore
         }
     }
 
-    internal LauncherCleanup CleanupExpired() =>
-        Write(world =>
+    internal LauncherCleanup CleanupExpired()
+    {
+        var result = Commit(world =>
         {
             long now = Now;
             var sessions = world
@@ -71,4 +72,7 @@ internal sealed partial class LauncherStore
             world.RemoveRange(removed);
             return new LauncherCleanup(expired.Length + tickets.Length, refreshes.Length, removed.Length);
         });
+        PersistCleanup();
+        return result;
+    }
 }

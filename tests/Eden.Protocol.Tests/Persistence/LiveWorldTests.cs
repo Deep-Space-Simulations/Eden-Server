@@ -800,7 +800,10 @@ public sealed class LiveWorldTests(ITestOutputHelper output)
         Assert.Equal(1, DiskValue(db.Path, "SELECT Revoked FROM LauncherSession"));
         await Assert.ThrowsAsync<LauncherException>(() => launcher.IssueTicketAsync(session.AccessToken));
         Assert.Equal((long)Eden.Protocol.PilotSessions.PilotRole.Player, launcher.ReadRoles(account.AccountId));
-        Assert.Equal(0, commands.Commands);
+        // Registration, sign-in and revocation each commit one small disk transaction.
+        Assert.Equal(11, commands.Commands);
+        Assert.Equal(3, commands.Connections);
+        Assert.Equal(0, commands.FittingCalculations);
         Assert.Equal(0, legacyConnections);
     }
 

@@ -88,8 +88,10 @@ computer** selected when signing in to the launcher. The launcher saves the sign
 
 Launch tickets belong to the current server process and expire on restart. Launch again to obtain a fresh ticket;
 remembered sign-in remains valid. Issuance and consumption commit under the resident world owner and join normal
-checkpoints without forcing a full-world save before login. Credentials, remembered sessions, refresh rotation and
-revocation still wait for durable checkpoints. See [login checkpoint isolation](protocol/performance.md#login-ticket-checkpoint-isolation-november-15-2026).
+checkpoints without forcing a full-world save before login. Account registration, credential changes, sign-in, refresh
+rotation and revocation commit their changed rows in a small durable transaction in the world database. A world
+checkpoint preserves authentication commits made after its snapshot was captured. See
+[launcher authentication persistence](protocol/performance.md#launcher-authentication-persistence-december-6-2026).
 
 The password hasher uses ASP.NET Core's versioned format with 210,000 iterations. Passwords contain 6–128 characters. Usernames contain 3–32 ASCII letters, digits, spaces, dots, underscores or hyphens and are unique without case distinctions. New standard and developer accounts are Omega and have three empty character slots. The server assigns the clone grade during registration; existing launcher builds use this default without an update. Registration does not change existing accounts' clone grades.
 
