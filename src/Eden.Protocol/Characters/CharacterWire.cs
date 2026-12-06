@@ -1,4 +1,3 @@
-using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
@@ -77,7 +76,7 @@ internal sealed record CharacterPortraitReply(byte[]? Data) : BlueModel
     }
 }
 
-internal sealed record PublicCharacterInfo(PublicCharacterProfile Pilot) : BlueModel
+internal sealed record PublicCharacterInfo(PublicCharacterProfile Pilot, int? AllianceId) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
@@ -87,6 +86,8 @@ internal sealed record PublicCharacterInfo(PublicCharacterProfile Pilot) : BlueM
                 ["characterID"] = Pilot.CharacterId,
                 ["characterName"] = new BlueUnicode(Pilot.Name),
                 ["corporationID"] = Pilot.CorporationId,
+                ["allianceID"] = AllianceId,
+                ["warFactionID"] = (int?)Pilot.MilitiaFaction,
                 ["raceID"] = Pilot.RaceId,
                 ["bloodlineID"] = Pilot.BloodlineId,
                 ["gender"] = Pilot.GenderId,
@@ -237,26 +238,6 @@ internal sealed record CharacterCorporationInfo(
         }
         return new BlueInstance("utillib.KeyVal", fields);
     }
-}
-
-internal sealed record PublicNpcInfo(NpcCharacter Npc) : BlueModel
-{
-    public override object ToBlue() =>
-        new BlueInstance(
-            "utillib.KeyVal",
-            new Dictionary<string, object?>
-            {
-                ["characterID"] = Npc.Identity.Id,
-                ["characterName"] = new BlueUnicode(Npc.Identity.Name),
-                ["corporationID"] = Npc.CorporationId,
-                ["raceID"] = Npc.RaceId,
-                ["bloodlineID"] = Npc.BloodlineId,
-                ["gender"] = Npc.Identity.Gender,
-                ["schoolID"] = Npc.SchoolId,
-                ["ancestryID"] = Npc.AncestryId,
-                ["createDateTime"] = Npc.CreatedAt,
-            }
-        );
 }
 
 internal sealed record AccountCharacterRoster(IReadOnlyList<DockedPilot> Pilots) : BlueModel

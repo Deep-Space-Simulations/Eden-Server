@@ -2,6 +2,18 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Upwell structures in scanner state
+
+The December 6, 2026 retail capture from build **3778828** pairs the bound scanner's zero-argument
+`GetFullState()` at TCP packet **1272** with the reply at packet **1274** (decoded server frame **247**).
+The fourth map contains one `explorationscanner.common.structureInfo.StructureInfo` for an Upwell structure.
+Build **3662168** `eve/client/script/parklife/sensorSuiteService.pyj` reads that map to populate structure sites
+in the sensor overlay. EVE.js **261130.2** `scanMgrService.js` (SHA-256 prefix `78B7498C9374`) likewise populates
+the fourth map through its system structure read.
+
+Eden's `SignalTrackerState` currently sends an empty structure map. This is an open protocol gap for the
+Upwell sensor overlay. The capture establishes the reply shape for one visible structure.
+
 ## Probe travel, hacking boards, and rare exploration
 
 ### Probe travel and recall

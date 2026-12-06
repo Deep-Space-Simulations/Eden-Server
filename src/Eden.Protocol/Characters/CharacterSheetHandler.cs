@@ -34,8 +34,9 @@ internal sealed class CharacterSheetHandler(
         var pilot = context.Pilot;
         if (service == "charMgr" && method == "GetCharacterCreationDate")
         {
+            // The pinned Freelance Jobs age check subtracts this reply from datetime.now().
             return args.Length == 0 && keywords is null or { Count: 0 }
-                ? pilot.Identity.Profile.CreatedAt
+                ? new BlueDateTime(pilot.Identity.Profile.CreatedAt)
                 : new PilotCallResult.Failure("The selected character's creation date does not accept arguments.");
         }
         if (service == "charMgr" && method == "GetOrganizationInfoForCharacters")
@@ -125,10 +126,6 @@ internal sealed class CharacterSheetHandler(
             bool player = profile is not null;
             if (profile is null && npcs.Character(id) is { } npc)
             {
-                if (method == "GetPublicInfo")
-                {
-                    return new PublicNpcInfo(npc);
-                }
                 profile = new(
                     npc.Identity.Id,
                     npc.Identity.Name,
@@ -164,7 +161,7 @@ internal sealed class CharacterSheetHandler(
                 ),
                 "GetCharacterRankInfo" => player ? Rank(id) : PilotCallResult.None,
                 "GetCharacterRankOverview" => new MilitiaRankOverview(player ? militia?.Ranks(id) ?? [] : []),
-                _ => new PublicCharacterInfo(profile),
+                _ => new PublicCharacterInfo(profile, alliances.Affiliation(profile.CorporationId)),
             };
         }
         return PilotCallResult.Unsupported;

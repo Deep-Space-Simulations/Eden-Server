@@ -48,6 +48,8 @@ internal sealed class AgencyHandler(
                 or
                 ("custom_agency_provider", "get_content_data")
                 or
+                ("taleMgr", "GetGlobalWorldEventTales")
+                or
                 ("dynamicResourceCacheMgr", "GetESSAgencyData" or "GetDynamicResourceSettings")
             )
         )
@@ -77,7 +79,7 @@ internal sealed class AgencyHandler(
             "GetBulwarkMiningSiteCounts" => new AgencyCounts(directory.Bulwark(now)),
             "GetDynamicResourceSettings" => new AgencyEssSettings(ess is { Enabled: true, ReserveEnabled: false }),
             "GetESSAgencyData" when ess is { Enabled: true } && bounties is not null => new EssAgencyBanks(ess.Banks(), bounties.ReadMap()),
-            "get_content_data" => BlueEmpty.List,
+            "get_content_data" or "GetGlobalWorldEventTales" => BlueEmpty.List,
             // Preserve the native collection shape of dormant providers.
             _ => BlueEmpty.IndexedDictionary,
         };

@@ -141,7 +141,7 @@ public sealed class RemoteHomeStationTests
             long invitationId = Assert.IsType<long>(ceo.Reply("InsertInvitation", [Pilot]));
             var membership = db.Services.GetRequiredService<ICorporationMembership>();
             var invitation = Assert.Single(membership.Applications(Pilot, false), row => row.Id == invitationId);
-            Assert.Equal(priorDeadline, Assert.IsType<HomeStationRemoteDeadline>(Reply(Call("get_next_remote_change_time"))).Time);
+            Assert.Equal(priorDeadline, Assert.IsType<BlueDateTime>(Reply(Call("get_next_remote_change_time"))).FileTime);
             var arguments = CorporationMembershipTests.UpdateArgs(invitation, CorporationApplicationStatus.Joined);
             Assert.Same(PilotCallResult.None, applicant.Call("UpdateApplicationOffer", arguments));
             Assert.Equal(OfficeCorporation, applicant.Context.Pilot.CorpId);
@@ -153,7 +153,7 @@ public sealed class RemoteHomeStationTests
             }
             else
             {
-                Assert.Equal(priorDeadline, Assert.IsType<HomeStationRemoteDeadline>(Reply(deadlineReply)).Time);
+                Assert.Equal(priorDeadline, Assert.IsType<BlueDateTime>(Reply(deadlineReply)).FileTime);
             }
 
             await live.FlushAsync();

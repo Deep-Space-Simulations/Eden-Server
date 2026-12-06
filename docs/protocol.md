@@ -388,6 +388,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Character creation date for Freelance Jobs](protocol/characters.md#character-creation-date-for-freelance-jobs)
+- [Public character affiliations outside the grid](protocol/characters.md#public-character-affiliations-outside-the-grid)
 - [Pinned character search, cohort, clone and Ship Tree fixes](protocol/characters.md#pinned-character-search-cohort-clone-and-ship-tree-fixes)
 - [Character QA cohorts](protocol/characters.md#character-qa-cohorts)
 - [QA redemption tokens](protocol/characters.md#qa-redemption-tokens)
@@ -901,6 +903,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Upwell structures in scanner state](protocol/information.md#upwell-structures-in-scanner-state)
 - [Probe scan requests and ship changes](protocol/information.md#probe-scan-requests-and-ship-changes)
 - [Scanner quality assurance controls](protocol/information.md#scanner-quality-assurance-controls)
 - [Probe travel, hacking boards, and rare exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration)
@@ -1530,6 +1533,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### The Agency
 
+- [Opportunities World Events lookup](protocol/agency.md#opportunities-world-events-lookup)
 - [Project Discovery local geometry training](protocol/project-discovery.md)
 - [Encounter Surveillance System main bank](protocol/agency.md#encounter-surveillance-system-main-bank)
 - [Encounter Surveillance System reserve bank](protocol/agency.md#encounter-surveillance-system-reserve-bank)

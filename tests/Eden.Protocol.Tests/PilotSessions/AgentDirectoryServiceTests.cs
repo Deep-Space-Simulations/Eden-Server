@@ -198,6 +198,8 @@ public sealed class AgentDirectoryServiceTests
         Assert.Equal(AgentTestData.AgentId, profile["characterID"]);
         Assert.Equal("Agent Étoile", BlueMarshal.Text(profile["characterName"]));
         Assert.Equal(1000044L, profile["corporationID"]);
+        Assert.Null(profile["allianceID"]);
+        Assert.Null(profile["warFactionID"]);
         Assert.Equal(19L, profile["schoolID"]);
         var publicRows = Fields(Reply(fixture.Call("charMgr", "GetPublicInfo3", [AgentTestData.AgentId])));
         var publicRow = Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(publicRows["lines"])));

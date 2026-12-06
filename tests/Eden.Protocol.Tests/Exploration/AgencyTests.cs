@@ -20,6 +20,18 @@ namespace Eden.Protocol.Tests.Exploration;
 
 public sealed partial class AgencyTests
 {
+    [Fact]
+    public void WorldEventsProviderReceivesEmptyListWhenNoGlobalEventsAreHosted()
+    {
+        using Fixture fixture = new();
+        const string service = "taleMgr";
+        const string method = "GetGlobalWorldEventTales";
+
+        Assert.Empty(Assert.IsType<List<object?>>(fixture.Reply(service, method, new() { ["machoVersion"] = 1L })));
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, method, [1L]));
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, method, keywords: new() { ["unexpected"] = 1L }));
+    }
+
     [Theory]
     [InlineData("item")]
     [InlineData("scan")]

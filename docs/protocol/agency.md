@@ -2,6 +2,23 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Opportunities World Events lookup
+
+The December 6, 2026 capture from build **3778828** records a zero-argument `taleMgr.GetGlobalWorldEventTales()`
+request at TCP packet 1395 and a cached method result at packet 1403 (decoded server frame 267). The client fetches
+the referenced object at packets 1404 and 1411. The reply advertises a 15-minute cache interval, and the cached
+payload contains three event dictionaries.
+
+Inert inspection of the original build **3662168** archive confirmed the same call in `taleclient/tale_service.pyj`
+(`a6aae40cc152`). The World Events provider iterates the returned collection and reads `taleID` and
+`managerSolarSystemID` in `jobboard/client/features/world_events/provider.pyj` (`d7309f12dcdc`). Local EVE.js
+**261130.2** returns an empty collection through its cache wrapper in `taleMgrService.js` (`abe35d50673c`).
+
+Eden returns an empty Python list for the selected pilot because it hosts no global World Events. The selected-pilot
+router test `AgencyTests.WorldEventsProviderReceivesEmptyListWhenNoGlobalEventsAreHosted` passed and covers the
+wire shape and rejection of extra positional and keyword arguments. The broader affected filter passed all 76 cases
+in 35.99 seconds of wall time.
+
 ## Hosted public activities
 
 The Homefront, Pirate Insurgency, Ice Heist, and Triglavian tracker replies group active sites by solar system.

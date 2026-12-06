@@ -62,7 +62,8 @@ internal sealed class HomeStationHandler(
                         homes.Candidates(pilot).Select(candidate => new HomeStationCandidateReply(candidate)).ToArray()
                     );
                 case ("get_next_remote_change_time", []):
-                    return homes.NextRemoteChange(pilot) is long time ? new HomeStationRemoteDeadline(time) : PilotCallResult.None;
+                    // The pinned selection page subtracts utcnow() from a naive Python datetime.
+                    return homes.NextRemoteChange(pilot) is long time ? new BlueDateTime(time) : PilotCallResult.None;
                 case ("set_home_station", [long id, var remote]) when id > 0:
                     bool allow = remote switch
                     {
@@ -106,30 +107,6 @@ internal sealed class HomeStationHandler(
         {
             return new PilotCallResult.Failure(error.Message);
         }
-    }
-}
-
-internal sealed record HomeStationRemoteDeadline(long Time) : BlueModel
-{
-    public override object ToBlue()
-    {
-        // The pinned selection page subtracts utcnow() from a naive Python datetime.
-        var time = DateTime.FromFileTimeUtc(Time);
-        int microsecond = (int)(time.Ticks % TimeSpan.TicksPerSecond / TimeSpan.TicksPerMicrosecond);
-        byte[] state =
-        [
-            (byte)(time.Year >> 8),
-            (byte)(time.Year & 0xff),
-            (byte)time.Month,
-            (byte)time.Day,
-            (byte)time.Hour,
-            (byte)time.Minute,
-            (byte)time.Second,
-            (byte)(microsecond >> 16),
-            (byte)((microsecond >> 8) & 0xff),
-            (byte)(microsecond & 0xff),
-        ];
-        return new BlueConstructor("datetime.datetime", [state]);
     }
 }
 

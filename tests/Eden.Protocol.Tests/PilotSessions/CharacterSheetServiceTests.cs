@@ -1,6 +1,9 @@
+using Eden.Data.World.Alliances;
 using Eden.Data.World.Characters;
 using Eden.Data.World.FactionWarfare;
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.FactionWarfare;
@@ -80,7 +83,24 @@ public sealed class CharacterSheetServiceTests
         Assert.Same(PilotCallResult.Unsupported, Call("GetOrganizationInfoForCharacters", requested));
         context.Select(pilot);
 
-        Assert.Equal(pilot.Identity.Profile.CreatedAt, Reply(Call("GetCharacterCreationDate", [])));
+        var creationReply = Assert.IsType<PilotCallResult.Success>(Call("GetCharacterCreationDate", [])).Reply;
+        var creationDate = Assert.IsType<BlueConstructor>(creationReply.ToBlue());
+        Assert.Equal("datetime.datetime", creationDate.Name);
+        Assert.Null(creationDate.State);
+        var state = Assert.IsType<byte[]>(Assert.Single(creationDate.Arguments));
+        Assert.Equal(10, state.Length);
+        var decodedDate = new DateTime(
+            state[0] << 8 | state[1],
+            state[2],
+            state[3],
+            state[4],
+            state[5],
+            state[6],
+            DateTimeKind.Utc
+        ).AddMicroseconds(state[7] << 16 | state[8] << 8 | state[9]);
+        long fileTime = pilot.Identity.Profile.CreatedAt;
+        Assert.Equal(DateTime.FromFileTimeUtc(fileTime - fileTime % TimeSpan.TicksPerMicrosecond), decodedDate);
+        Assert.NotEmpty(creationReply.EncodeReply());
         Assert.IsType<PilotCallResult.Failure>(Call("GetCharacterCreationDate", [other]));
         Assert.IsType<PilotCallResult.Failure>(Call("GetOrganizationInfoForCharacters", [new List<object?> { "90000002" }]));
         var before = Organizations();
@@ -142,6 +162,8 @@ public sealed class CharacterSheetServiceTests
         Assert.Equal(target, legacy["characterID"]);
         Assert.Equal(name, legacy["characterName"]);
         Assert.Equal(born, legacy["createDateTime"]);
+        Assert.Null(legacy["allianceID"]);
+        Assert.Null(legacy["warFactionID"]);
         Assert.DoesNotContain("description", legacy.Keys);
         var corporationReply = Assert.IsType<BlueInstance>(Reply(fixture.Call("corpRegistry", "GetInfoWindowDataForChar", [target])));
         var corporation = BlueRead.Fields(corporationReply.State);
@@ -167,6 +189,48 @@ public sealed class CharacterSheetServiceTests
             biography,
             born
         );
+    }
+
+    [Fact]
+    public void PublicInfoUsesCurrentAllianceAndMilitiaForRosterAndSelectedPilot()
+    {
+        const long character = 90000001;
+        const int alliance = AllianceRules.FirstAllianceId;
+        using Fixture fixture = new(liveWorld: true);
+        PlayerCorporationTests.Prepare(fixture.Db, character);
+        var corporations = fixture.Db.Services.GetRequiredService<IPlayerCorporations>();
+        int corporation = corporations.Create(character, PlayerCorporationTests.Details()).Corporation.Id;
+        using (var action = fixture.Db.Services.GetRequiredService<LiveWorld>().Economy.Begin(TransactionParticipants.None))
+        {
+            action.Add(
+                new SavedAlliance
+                {
+                    Id = alliance,
+                    Name = "Public Profile Alliance",
+                    Ticker = "INFO",
+                    CreatorId = character,
+                    CreatorCorporationId = corporation,
+                    ExecutorCorporationId = corporation,
+                }
+            );
+            action.Add(new SavedAllianceMember { AllianceId = alliance, CorporationId = corporation });
+            action.Add(new SavedMilitiaEnlistment { PilotId = character, DirectFaction = MilitiaFaction.Caldari });
+            action.Commit();
+        }
+
+        AssertAffiliations();
+        fixture.Context.Select(fixture.Db.Store.FindPilot(1000001)!);
+        AssertAffiliations();
+
+        void AssertAffiliations()
+        {
+            var reply = Assert.IsType<BlueInstance>(Reply(fixture.Call("charMgr", "GetPublicInfo", [character])));
+            Assert.Equal("utillib.KeyVal", reply.Name);
+            var fields = BlueRead.Fields(reply.State);
+            Assert.Equal((long)corporation, fields["corporationID"]);
+            Assert.Equal((long)alliance, fields["allianceID"]);
+            Assert.Equal((long)MilitiaFaction.Caldari, fields["warFactionID"]);
+        }
     }
 
     [Theory]
@@ -443,9 +507,9 @@ public sealed class CharacterSheetServiceTests
         public IServiceScope Scope { get; }
         public PilotCallContext Context { get; }
 
-        public Fixture()
+        public Fixture(bool liveWorld = false)
         {
-            Db = new(clock: Clock);
+            Db = new(clock: Clock, liveWorld: liveWorld);
             Scope = Db.Services.CreateScope();
             var pilot = Db.Store.FindPilot(1000001)!;
             Context = new(1000001, pilot.Account, [pilot], p => new(Db.Store, p, Clock, new(), Db.Objects), 42, SignedSettings.Empty);

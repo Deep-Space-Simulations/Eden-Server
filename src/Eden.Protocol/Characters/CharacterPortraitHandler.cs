@@ -1,3 +1,4 @@
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Characters;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
@@ -6,7 +7,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Characters;
 
 [Injectable]
-internal sealed class CharacterPortraitHandler(ICharacterPortraits portraits, IPilotCharacterSheet sheet) : IPilotCallHandler
+internal sealed class CharacterPortraitHandler(ICharacterPortraits portraits, IPilotCharacterSheet sheet, IAlliances alliances)
+    : IPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -32,7 +34,7 @@ internal sealed class CharacterPortraitHandler(ICharacterPortraits portraits, IP
             {
                 return new PilotCallResult.Failure("Invalid character portrait profile request.");
             }
-            return new PublicCharacterInfo(profile);
+            return new PublicCharacterInfo(profile, alliances.Affiliation(profile.CorporationId));
         }
         if (
             service != "paperDollServer"

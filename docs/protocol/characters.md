@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Character creation date for Freelance Jobs](#character-creation-date-for-freelance-jobs)
+- [Public character affiliations outside the grid](#public-character-affiliations-outside-the-grid)
 - [System menu account feedback](#system-menu-account-feedback)
 - [Bonus Skill Point Weekend login campaign](#bonus-skill-point-weekend-login-campaign)
 - [In-game New Eden Store account offers](#in-game-new-eden-store-account-offers)
@@ -80,6 +82,38 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Local skill-plan gateway, November 2, 2026](#local-skill-plan-gateway-november-2-2026)
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
+
+## Character creation date for Freelance Jobs
+
+On December 6, 2026, a retail MachoNet 496 capture from build **3778828** paired the zero-argument
+`charMgr.GetCharacterCreationDate()` at TCP packet **1426** with a Python `datetime.datetime` reply at packet
+**1428**. The capture's PCAPNG SHA-256 is `4B9A0B2BF6D0AF2C886ABD1DC5F0FC5CEB51E7C431FE14782804F4B6009A839D`.
+
+Eden's pinned build **3662168** subtracts the reply from `datetime.now()` in
+`eve/client/script/ui/services/ccSvc.pyj`. The Freelance Jobs check in `freelanceprojects/client/validation.pyj`
+uses that calculation before submitting an application to an age-restricted project. The original pinned archive's
+SHA-256 starts with `37FB2AF4FA0E`. EVE.js **261130.2** `charMgrService.js` (SHA-256 prefix `91E413DD9E7F`)
+returns a FILETIME integer. The pinned arithmetic and observed reply establish the native type for Eden.
+[EVE University Freelance Jobs release notes](https://wiki.eveuniversity.org/UniWiki:Patch_Notes/Legion_Expansion_Notes#Freelance_Jobs)
+
+Eden encodes the selected pilot's saved UTC creation date as a naive Python datetime, using the same ten-byte
+constructor argument as the home station cooldown.
+
+The focused character-sheet test reproduced the integer reply before the fix and verifies the datetime state
+afterward. The broader character, portrait, home station, agent directory, Agency and Freelance Jobs filter
+passed all 76 cases in 35.99 seconds of wall time without launching the game client.
+
+## Public character affiliations outside the grid
+
+The same build **3778828** capture pairs `charMgr.GetPublicInfo(characterID)` at TCP packet **1434** with a cached
+`utillib.KeyVal` at packet **1436**. Its fields include `allianceID` and `warFactionID`. Build **3662168**
+`eve/client/script/ui/services/crimewatchSvc.pyj` reads both attributes when it fetches information for a character
+outside the current grid. EVE.js **261130.2** `charMgrService.js` (SHA-256 prefix `91E413DD9E7F`) includes both.
+
+Eden supplies the corporation's alliance and the pilot's effective militia faction from current world state.
+Both attributes are present as Python `None` when the corresponding affiliation is absent.
+The focused profile, portrait and agent directory tests verify affiliated and unaffiliated replies before and after
+selection, including NPC profiles.
 
 ## Own appearance and QA account name
 

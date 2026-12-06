@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Eden.Data.World.Characters;
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Characters;
 using Eden.Protocol.Characters;
 using Eden.Protocol.PilotSessions;
@@ -223,7 +224,8 @@ public sealed class CharacterPortraitTests
         using var context = Context(db);
         var handler = new CharacterPortraitHandler(
             db.Services.GetRequiredService<ICharacterPortraits>(),
-            db.Services.GetRequiredService<IPilotCharacterSheet>()
+            db.Services.GetRequiredService<IPilotCharacterSheet>(),
+            db.Services.GetRequiredService<IAlliances>()
         );
         Assert.Empty(
             BlueRead.Fields(
