@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Protocol.Exploration;
@@ -19,6 +21,8 @@ namespace Eden.Protocol.Tests.Launcher;
 
 public sealed class LauncherApiTests
 {
+    private const string Password = "a test password with spaces";
+
     [Fact]
     public async Task PublicDiscoveryImagesAreBoundedAndCacheable()
     {
@@ -313,6 +317,162 @@ public sealed class LauncherApiTests
         Assert.Throws<LauncherException>(() => reopened.Refresh(newSibling.RefreshToken!));
         Assert.Equal(primary.AccountId, reopened.SignIn(new("Eden", replacement, false)).AccountId);
         Assert.Equal(foreign.AccountId, reopened.Refresh(foreign.RefreshToken!).AccountId);
+    }
+
+    [Fact]
+    public async Task CurrentAccountPilotsAreExposedThroughTheApi()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Pilot Owner", Password));
+        AddTestPilots(world.Path, owner.AccountId, (9000001, "Alpha"), (9000002, "Beta"));
+        var session = store.SignIn(new("Pilot Owner", Password, false));
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        var pilots = (await client.GetFromJsonAsync<PilotReply[]>("accounts/current/pilots"))!;
+        Assert.Equal(new[] { new PilotReply(9000001, "Alpha", "Omega", null), new PilotReply(9000002, "Beta", "Omega", null) }, pilots);
+        await api.StopAsync();
+    }
+
+    [Fact]
+    public async Task CurrentAccountPilotsReturnsEmptyWhenNone()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Empty Owner", Password));
+        var session = store.SignIn(new("Empty Owner", Password, false));
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        var pilots = (await client.GetFromJsonAsync<PilotReply[]>("accounts/current/pilots"))!;
+        Assert.Empty(pilots);
+        await api.StopAsync();
+    }
+
+    [Fact]
+    public async Task CurrentAccountPilotsExcludesSoftDeletedPilots()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Biomass Owner", Password));
+        AddTestPilots(world.Path, owner.AccountId, (9000011, "Living"), (9000012, "Biomassed"));
+        SoftDeleteTestPilot(world.Path, 9000012);
+        var session = store.SignIn(new("Biomass Owner", Password, false));
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        var pilots = (await client.GetFromJsonAsync<PilotReply[]>("accounts/current/pilots"))!;
+        Assert.Single(pilots);
+        Assert.Equal(9000011, pilots![0].PilotId);
+        Assert.Equal("Living", pilots[0].Name);
+        await api.StopAsync();
+    }
+
+    [Fact]
+    public async Task CurrentAccountPilotsDoesNotLeakAcrossAccounts()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Owner One", Password));
+        var other = store.Register(new("Owner Two", Password));
+        AddTestPilots(world.Path, owner.AccountId, (9000021, "One Alpha"));
+        AddTestPilots(world.Path, other.AccountId, (9000022, "Two Alpha"));
+        var session = store.SignIn(new("Owner One", Password, false));
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        var pilots = (await client.GetFromJsonAsync<PilotReply[]>("accounts/current/pilots"))!;
+        Assert.Single(pilots);
+        Assert.Equal(9000021, pilots![0].PilotId);
+        await api.StopAsync();
+    }
+
+    [Fact]
+    public async Task CurrentAccountPilotsRejectsUnauthenticatedRequests()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Pilot Owner", Password));
+        AddTestPilots(world.Path, owner.AccountId, (9000001, "Alpha"));
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        using var anonymous = await client.GetAsync("accounts/current/pilots");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var invalidRequest = new HttpRequestMessage(HttpMethod.Get, "accounts/current/pilots");
+        invalidRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "not-a-real-token");
+        using var invalid = await client.SendAsync(invalidRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        await api.StopAsync();
+    }
+
+    private static void AddTestPilots(string worldPath, long accountId, params (long Id, string Name)[] pilots)
+    {
+        using WorldDbContext pilotDb = new(worldPath);
+        foreach (var (id, name) in pilots)
+        {
+            long shipId = id + 1000000000L;
+            pilotDb.Add(new InventoryOwner { Id = id });
+            pilotDb.Add(
+                new Ship
+                {
+                    Id = shipId,
+                    OwnerId = id,
+                    TypeId = 1,
+                    StationId = 1,
+                    Name = "test",
+                }
+            );
+            pilotDb.Add(
+                new Pilot
+                {
+                    Id = id,
+                    AccountId = accountId,
+                    ActiveShipId = shipId,
+                    Name = name,
+                }
+            );
+        }
+        pilotDb.SaveChanges();
+    }
+
+    private static void SoftDeleteTestPilot(string worldPath, long pilotId)
+    {
+        using WorldDbContext pilotDb = new(worldPath);
+        pilotDb.Add(
+            new SavedCharacterDeletion
+            {
+                PilotId = pilotId,
+                ReadyAt = 0,
+                DeletedAt = DateTimeOffset.UtcNow.ToFileTime(),
+            }
+        );
+        pilotDb.SaveChanges();
     }
 
     [Fact]

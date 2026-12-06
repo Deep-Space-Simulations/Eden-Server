@@ -188,6 +188,10 @@ internal static class LauncherApi
         app.MapPost("/api/v1/accounts", (AccountRequest request) => readiness.RequireWorld().Accounts.Register(request))
             .RequireRateLimiting("register");
         app.MapGet("/api/v1/accounts/current", (HttpContext context) => readiness.RequireWorld().Accounts.ReadAccount(Access(context)));
+        app.MapGet(
+            "/api/v1/accounts/current/pilots",
+            (HttpContext context) => readiness.RequireWorld().Accounts.ReadPilots(Access(context))
+        );
         app.MapPut(
                 "/api/v1/accounts/current/password",
                 (ChangePasswordRequest request, HttpContext context) =>
