@@ -284,11 +284,34 @@ Destruction and repackaging remove its mark row, including repackaging that reta
 Schema **285** stores the marks associated with each assembled hull. The ship-loss owner commits the award with the loss
 and combat report, so a failed or repeated loss does not award a second mark. Old worlds begin with no inferred marks.
 
-Build **3662168** `menusvc.pyj` (`403dc5ee4f22`) calls `shipKillCounter.GetItemKillCountPlayer(itemID)` in
-`GetGMTypeMenu` at offsets 1371–1392. Eden exposes the count to the low-GM diagnostic as a cached integer scoped to
-`charid`. EVE.js **261130.2** `services/ship/shipKillCounterService.js` (`b8542dab25ab`) corroborates the cache scope.
+Build **3662168** calls `shipKillCounter.GetItemKillCountPlayer(itemID)` from `BaseHangarShipBehaviour.SetShipKillCounter`
+(`baseHangarBehaviours.pyj`, offset 12), `PanelOverview._load_killmarks` (`panelOverview.pyj`, offset 58) and
+`MenuSvc.GetGMTypeMenu` (`menusvc.pyj`, `403dc5ee4f22`, offsets 1371–1392). Show Info requests the count for real ship
+instances with an item and owner ID, including ships owned by other pilots.
+
+The December 6, 2026 client log showed that the GM role check introduced in `eaffb14a` rejected both the initial lookup
+and the ship-model retry for an ordinary pilot at Kisogo VII – AIR Laboratories. The pinned catalog identifies station
+60015157 as an AIR outpost. The client calls the service before adding the Ibis to the AIR scene and aiming the camera.
+Eden now serves this lookup after character selection with a five-minute cached integer scoped to `charid`, returning zero
+for an unmarked hull. EVE.js **261130.2** `services/ship/shipKillCounterService.js` (`b8542dab25ab`) corroborates access by
+item ID and the cache scope.
 [CCP killmark rules](https://support.eveonline.com/hc/en-us/articles/206403789-Killmarks) ·
 [EVE University killmarks](https://wiki.eveuniversity.org/Killmarks)
+
+**Automated validation.** `CreatorCanSelectItsNewCharacterByKeywordAndReadBackTheAvatar` reproduced the rejected request
+before the fix and passed in 8.33 seconds after it. The focused filter joined that method with `ShipKillMarkTests` and
+`CharacterCreationTests`. All 19 cases passed in 13.54 seconds, covering first entry, cached zero and nonzero counts,
+preselection gating, other owners' hulls, checkpoint reopen and repackaging. The wider filter selected all of
+`PilotServicesTests` alongside both classes. It passed 57 of 58 cases in 21.61 seconds. The only failure was the
+previously recorded extra notification in `RoutesBoundInventoryAndOrdersFlightNotifications`.
+[Native client diagnostics validation](compatibility.md#native-client-diagnostics)
+
+The solution built with zero warnings or errors. Both Python policy suites and the changed-file formatting and line-width
+checks passed. The repository-wide formatting and line-width checks reported pre-existing violations outside the changed files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Create a pilot and verify the corvette appears and the camera centers on it at first AIR hangar entry.
 
 ## Bounty and activity SP ticks
 

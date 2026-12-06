@@ -527,6 +527,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Staff reimbursement of retired character bounty pools](protocol/combat.md#staff-reimbursement-of-retired-character-bounty-pools)
 - [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
+- [Ship kill marks and first hangar entry](protocol/combat.md#ship-kill-marks)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
 - [Target cancellation, assistance and encounter damage accounting](protocol/combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
 

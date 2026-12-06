@@ -20,10 +20,6 @@ internal sealed class ShipKillMarkHandler(IShipKillMarks counters, TimeProvider 
         {
             return PilotCallResult.Unsupported;
         }
-        if ((context.Roles & (long)PilotRole.GameMasterLow) == 0)
-        {
-            return PilotCallResult.Unsupported;
-        }
         if (args is not [long and > 0 and var ship] || keywords is { Count: > 0 })
         {
             return new PilotCallResult.Failure("Read kill marks for one assembled ship.");

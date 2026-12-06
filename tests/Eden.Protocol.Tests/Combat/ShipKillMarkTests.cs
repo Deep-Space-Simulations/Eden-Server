@@ -86,17 +86,23 @@ public sealed class ShipKillMarkTests
         Assert.Equal(expected, counters.Count(killer.ShipId));
         using var scope = db.Services.CreateScope();
         var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
-        using PilotCallContext gm = Context(PilotRole.GameMasterLow);
-        using PilotCallContext ordinary = Context(PilotRole.Player);
+        var observer = db.Store.FindPilot(1000002)!;
+        using PilotCallContext gm = Context(1000001, killer, PilotRole.GameMasterLow);
+        using PilotCallContext ordinary = Context(1000002, observer, PilotRole.Player);
         gm.Select(killer);
-        ordinary.Select(killer);
         Assert.Same(PilotCallResult.Unsupported, Call(ordinary, killer.ShipId));
-        Assert.IsType<PilotCallResult.Failure>(Call(gm, 0));
-        var reply = Assert.IsType<ShipKillCountReply>(Assert.IsType<PilotCallResult.Success>(Call(gm, killer.ShipId)).Reply);
-        var envelope = BlueRead.Tuple(Assert.IsType<BlueInstance>(reply.ToBlue()).State, 3);
-        Assert.Equal("charid", BlueRead.Fields(envelope[0])["sessionInfo"]);
-        Assert.Equal((long)expected, BlueMarshal.Decode(BlueRead.Bytes(envelope[1])));
-        Assert.Equal(clock.Now, BlueRead.Tuple(envelope[2], 2)[0]);
+        ordinary.Select(observer);
+        foreach (var reader in new[] { gm, ordinary })
+        {
+            Assert.IsType<PilotCallResult.Failure>(Call(reader, 0));
+            var reply = Assert.IsType<ShipKillCountReply>(Assert.IsType<PilotCallResult.Success>(Call(reader, killer.ShipId)).Reply);
+            var envelope = BlueRead.Tuple(Assert.IsType<BlueInstance>(reply.ToBlue()).State, 3);
+            var policy = BlueRead.Fields(envelope[0]);
+            Assert.Equal("charid", policy["sessionInfo"]);
+            Assert.Equal("5 minutes", policy["versionCheck"]);
+            Assert.Equal((long)expected, BlueMarshal.Decode(BlueRead.Bytes(envelope[1])));
+            Assert.Equal(clock.Now, BlueRead.Tuple(envelope[2], 2)[0]);
+        }
 
         await live.FlushAsync();
         string snapshot = Path.Combine(Path.GetDirectoryName(db.Path)!, "killmark-checkpoint.sqlite");
@@ -141,8 +147,8 @@ public sealed class ShipKillMarkTests
         Assert.Equal(0, counters.Count(killer.ShipId));
         Assert.NotEmpty(db.Services.GetRequiredService<IPilotInteractionHistory>().Combat(Killer, 10, null));
 
-        PilotCallContext Context(PilotRole role) =>
-            new(1000001, killer.Account, [killer], p => new(db.Store, p, clock, new(), db.Objects), 1, SignedSettings.Empty)
+        PilotCallContext Context(long accountId, DockedPilot pilot, PilotRole role) =>
+            new(accountId, pilot.Account, [pilot], p => new(db.Store, p, clock, new(), db.Objects), accountId, SignedSettings.Empty)
             {
                 Roles = (long)role,
             };
