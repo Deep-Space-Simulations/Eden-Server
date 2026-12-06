@@ -20,7 +20,7 @@ public sealed record AccountReply(long AccountId, string UserName, bool Develope
 
 public sealed record AccountDetailsReply(long AccountId, string UserName, long CreatedAt, bool Developer);
 
-public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location, byte[]? Portrait = null);
+public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location);
 
 public sealed record LauncherSessionReply(string Id, long AccessExpiresAt, long ExpiresAt, bool Current);
 

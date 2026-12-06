@@ -77,7 +77,7 @@ internal sealed partial class LauncherStore
                 }
             }
         }
-        return new PilotReply(pilot.Id, pilot.Name, cloneGrade, location, pilot.Portrait);
+        return new PilotReply(pilot.Id, pilot.Name, cloneGrade, location);
     }
 
     public IReadOnlyList<LauncherSessionReply> ListSessions(string access) =>
@@ -125,12 +125,6 @@ internal sealed partial class LauncherStore
             return true;
         });
     }
-
-    public byte[]? ReadPortrait(long pilotId) =>
-        WorldActionScope.Inspect(
-            database,
-            world => world.Set<Pilot>().Where(p => p.Id == pilotId).Select(p => p.Portrait).SingleOrDefault()
-        );
 
     public void ChangePassword(string access, ChangePasswordRequest request)
     {

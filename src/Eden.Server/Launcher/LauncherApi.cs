@@ -1,6 +1,4 @@
 using System.Net;
-using System.IO;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
@@ -193,37 +191,6 @@ internal static class LauncherApi
         app.MapGet(
             "/api/v1/accounts/current/pilots",
             (HttpContext context) => readiness.RequireWorld().Accounts.ReadPilots(Access(context))
-        );
-        app.MapGet(
-            "/api/v1/pilots/{pilotId}/portrait",
-            async (long pilotId, HttpContext context) =>
-            {
-                readiness.RequireWorld().Accounts.AuthorizeAccess(Access(context));
-                try
-                {
-                    using var http = new HttpClient();
-                    var response = await http.GetAsync(
-                        $"http://127.0.0.1:8080/portrait/{pilotId}",
-                        context.RequestAborted
-                    );
-                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-                    {
-                        return Results.NotFound();
-                    }
-                    response.EnsureSuccessStatusCode();
-                    var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
-                    return Results.File(bytes, "image/png", enableRangeProcessing: false);
-                }
-                catch (HttpRequestException)
-                {
-                    // Portrait service is unavailable; client handles missing portraits gracefully.
-                    return Results.NotFound();
-                }
-                catch (TaskCanceledException)
-                {
-                    return Results.NotFound();
-                }
-            }
         );
         app.MapPut(
                 "/api/v1/accounts/current/password",
