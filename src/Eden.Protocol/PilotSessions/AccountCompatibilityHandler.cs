@@ -174,6 +174,9 @@ internal sealed class AccountCompatibilityHandler(
         // Search can return catalog corporations/factions outside the client's primed owner cache.
         // Build 3662168 inventorycommon.const typeFaction is distinct from the corporation type.
         const int factionType = 30;
+        // inventorycommon.const typeSolarSystem: cfg.eveowners keys HQ systems and the FW
+        // window reads their name through cfg.Get, which raises RecordNotFound without a row.
+        const int solarSystemType = 5;
         var missing = ids.OfType<long>().Except(rows.Select(row => row.Id)).ToArray();
         rows.AddRange(
             search
@@ -187,6 +190,7 @@ internal sealed class AccountCompatibilityHandler(
                     {
                         SearchCategory.Faction => factionType,
                         SearchCategory.Alliance => AllianceRules.AllianceTypeId,
+                        SearchCategory.SolarSystem => solarSystemType,
                         _ => CorporationRules.CorporationType,
                     }
                 ))

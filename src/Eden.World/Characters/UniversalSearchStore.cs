@@ -99,7 +99,9 @@ internal sealed partial class UniversalSearchStore(WorldDatabase database, IAlli
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var index = catalog.Definition(s_index, 0);
-        return new[] { SearchCategory.Corporation, SearchCategory.Faction }
+        // Solar systems are owners too (cfg.eveowners holds them as typeSolarSystem); the
+        // faction-warfare window asks for its HQ systems and crashes on a missing record.
+        return new[] { SearchCategory.Corporation, SearchCategory.Faction, SearchCategory.SolarSystem }
             .SelectMany(category => ids.Distinct().Select(id => index.GetValueOrDefault(category)?.Find(id)))
             .OfType<SearchEntry>()
             .Concat(
