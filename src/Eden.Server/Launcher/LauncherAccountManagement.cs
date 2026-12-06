@@ -1,8 +1,12 @@
 using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Launcher;
+using Eden.Gameplay.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
+using Eden.World.Storage;
 using Microsoft.AspNetCore.Identity;
 
 namespace Eden.Server.Launcher;
@@ -25,6 +29,56 @@ internal sealed partial class LauncherStore
                 );
             }
         );
+
+    public IReadOnlyList<PilotReply> ReadPilots(string access) =>
+        WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var session = Access(world, Hash(access), Now) ?? throw Unauthorized();
+                var accountId = session.AccountId;
+                var account = world.Set<Account>().Find(accountId) ?? throw Unauthorized();
+                string cloneGrade = account.CloneGrade == AccountCloneGrade.Omega ? "Omega" : "Alpha";
+                var pilots = world
+                    .Set<Pilot>()
+                    .Include(p => p.ActiveShip)
+                    .Where(p =>
+                        p.AccountId == accountId
+                        && !world.Set<SavedCharacterDeletion>().Any(d => d.PilotId == p.Id && d.DeletedAt != null)
+                    )
+                    .OrderBy(p => p.Id)
+                    .ToArray();
+                return pilots.Select(p => BuildPilotReply(database, p, cloneGrade)).ToArray();
+            }
+        );
+
+    private static PilotReply BuildPilotReply(WorldDatabase database, Pilot pilot, string cloneGrade)
+    {
+        string? location = null;
+        if (pilot.ActiveShip is { } ship)
+        {
+            long dockedId = ship.DockedLocationId;
+            if (dockedId is > 0 and <= int.MaxValue)
+            {
+                var station = database.Catalog.FindStation(dockedId);
+                if (station is { } st)
+                {
+                    var stationName = database.Catalog.StationNames.GetValueOrDefault(st.Id);
+                    var system = database.Catalog.Systems.GetValueOrDefault(st.SolarSystemId);
+                    if (system is { } sys && stationName is { } name)
+                    {
+                        var constellation = database.Catalog.Constellations.GetValueOrDefault(sys.ConstellationId);
+                        var region = database.Catalog.Regions.GetValueOrDefault(sys.RegionId);
+                        location =
+                            constellation is { } con && region is { } reg
+                                ? $"{con.Name} - {reg} - {sys.Name} - {name}"
+                                : $"{sys.Name} - {name}";
+                    }
+                }
+            }
+        }
+        return new PilotReply(pilot.Id, pilot.Name, cloneGrade, location, pilot.Portrait);
+    }
 
     public IReadOnlyList<LauncherSessionReply> ListSessions(string access) =>
         WorldActionScope.Inspect(
@@ -71,6 +125,12 @@ internal sealed partial class LauncherStore
             return true;
         });
     }
+
+    public byte[]? ReadPortrait(long pilotId) =>
+        WorldActionScope.Inspect(
+            database,
+            world => world.Set<Pilot>().Where(p => p.Id == pilotId).Select(p => p.Portrait).SingleOrDefault()
+        );
 
     public void ChangePassword(string access, ChangePasswordRequest request)
     {

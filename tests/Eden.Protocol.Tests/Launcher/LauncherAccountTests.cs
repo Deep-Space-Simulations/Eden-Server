@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Server.Authentication;
@@ -260,5 +261,121 @@ public sealed class LauncherAccountTests
             CertificatePath = "server.pfx",
             GatewayAddress = "https://eden.example:26001",
         }.Validate();
+    }
+
+    [Fact]
+    public void ReadPilotsReturnsTheSigningAccountsPilots()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Pilot Owner", Password));
+        AddPilots(world.Path, owner.AccountId, (9000001, "Alpha"), (9000002, "Beta"));
+        var session = store.SignIn(new("Pilot Owner", Password, false));
+        var pilots = store.ReadPilots(session.AccessToken);
+        Assert.Equal(new[] { new PilotReply(9000001, "Alpha", "Omega", null), new PilotReply(9000002, "Beta", "Omega", null) }, pilots);
+    }
+
+    [Fact]
+    public void ReadPilotsReturnsEmptyWhenAccountHasNoPilots()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Empty Owner", Password));
+        var session = store.SignIn(new("Empty Owner", Password, false));
+        Assert.Empty(store.ReadPilots(session.AccessToken));
+    }
+
+    [Fact]
+    public void ReadPilotsExcludesSoftDeletedPilots()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Biomass Owner", Password));
+        AddPilots(world.Path, owner.AccountId, (9000011, "Living"), (9000012, "Biomassed"));
+        SoftDeletePilot(world.Path, 9000012);
+        var session = store.SignIn(new("Biomass Owner", Password, false));
+        var pilots = store.ReadPilots(session.AccessToken);
+        Assert.Single(pilots);
+        Assert.Equal(9000011, pilots[0].PilotId);
+        Assert.Equal("Living", pilots[0].Name);
+    }
+
+    [Fact]
+    public void ReadPilotsDoesNotLeakAcrossAccounts()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var owner = store.Register(new("Owner One", Password));
+        var other = store.Register(new("Owner Two", Password));
+        AddPilots(world.Path, owner.AccountId, (9000021, "One Alpha"));
+        AddPilots(world.Path, other.AccountId, (9000022, "Two Alpha"));
+        var session = store.SignIn(new("Owner One", Password, false));
+        var pilots = store.ReadPilots(session.AccessToken);
+        Assert.Single(pilots);
+        Assert.Equal(9000021, pilots[0].PilotId);
+        Assert.Equal("One Alpha", pilots[0].Name);
+    }
+
+    [Fact]
+    public void ReadPilotsRejectsInvalidAccess()
+    {
+        using TestWorld world = new();
+        var database = new WorldDatabase(world.Path);
+        var store = new LauncherStore(database, TimeProvider.System);
+        store.Initialize();
+        var ex = Assert.Throws<LauncherException>(() => store.ReadPilots("not-a-real-token"));
+        Assert.Equal(401, ex.Status);
+    }
+
+    private static void AddPilots(string worldPath, long accountId, params (long Id, string Name)[] pilots)
+    {
+        using WorldDbContext pilotDb = new(worldPath);
+        foreach (var (id, name) in pilots)
+        {
+            long shipId = id + 1000000000L;
+            pilotDb.Add(new InventoryOwner { Id = id });
+            pilotDb.Add(
+                new Ship
+                {
+                    Id = shipId,
+                    OwnerId = id,
+                    TypeId = 1,
+                    StationId = 1,
+                    Name = "test",
+                }
+            );
+            pilotDb.Add(
+                new Pilot
+                {
+                    Id = id,
+                    AccountId = accountId,
+                    ActiveShipId = shipId,
+                    Name = name,
+                }
+            );
+        }
+        pilotDb.SaveChanges();
+    }
+
+    private static void SoftDeletePilot(string worldPath, long pilotId)
+    {
+        using WorldDbContext pilotDb = new(worldPath);
+        pilotDb.Add(
+            new SavedCharacterDeletion
+            {
+                PilotId = pilotId,
+                ReadyAt = 0,
+                DeletedAt = DateTimeOffset.UtcNow.ToFileTime(),
+            }
+        );
+        pilotDb.SaveChanges();
     }
 }
