@@ -199,18 +199,30 @@ internal static class LauncherApi
             async (long pilotId, HttpContext context) =>
             {
                 readiness.RequireWorld().Accounts.AuthorizeAccess(Access(context));
-                using var http = new HttpClient();
-                var response = await http.GetAsync(
-                    $"http://127.0.0.1:8080/portrait/{pilotId}",
-                    context.RequestAborted
-                );
-                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                try
+                {
+                    using var http = new HttpClient();
+                    var response = await http.GetAsync(
+                        $"http://127.0.0.1:8080/portrait/{pilotId}",
+                        context.RequestAborted
+                    );
+                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    {
+                        return Results.NotFound();
+                    }
+                    response.EnsureSuccessStatusCode();
+                    var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                    return Results.File(bytes, "image/png", enableRangeProcessing: false);
+                }
+                catch (HttpRequestException)
+                {
+                    // Portrait service is unavailable; client handles missing portraits gracefully.
+                    return Results.NotFound();
+                }
+                catch (TaskCanceledException)
                 {
                     return Results.NotFound();
                 }
-                response.EnsureSuccessStatusCode();
-                var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
-                return Results.File(bytes, "image/png", enableRangeProcessing: false);
             }
         );
         app.MapPut(
