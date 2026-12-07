@@ -53,6 +53,26 @@ public static class CapsuleerScheduleRules
         return active ? TimeSpan.FromTicks(due - elapsedTicks) : null;
     }
 
+    public static long? FirstPaidSafetyCheck(CapsuleerJob job, long started)
+    {
+        const long period = TimeSpan.TicksPerSecond;
+        if (job.DueTicks - started <= period)
+        {
+            // A collection that's already due within one pulse needs no separate check.
+            return null;
+        }
+        // Use stable phases on the maintenance cadence. The first gap and every
+        // subsequent gap are at most one second, including the paid deadline.
+        long interval = CapsuleerJobQueue.WakeInterval.Ticks;
+        long phase = (long)(TravelerRoutineRules.Mix((ulong)job.PilotId) % (ulong)(period / interval)) * interval;
+        long delay = phase - started % period;
+        if (delay <= 0)
+        {
+            delay += period;
+        }
+        return checked(started + delay);
+    }
+
     // Subwarp collision and threatened work retain the shared one-second rules.
     // Background warps use the same analytic course at their exact exit boundary.
     public static CapsuleerSchedule Next(MinerProgress work, bool inSpace, bool background = false)

@@ -257,16 +257,18 @@ public sealed class CapsuleerMaintenanceTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task BackloggedTurnsWaitForCadenceWithoutDroppingDueJobs(bool stalled, bool overdue)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task BackloggedTurnsWaitForCadenceWithoutDroppingDueJobs(bool stalled, bool capped, bool overdue)
     {
         using CapsuleerHaulerTests.Fixture f = new();
         using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         ManualWakeClock clock = new();
-        BackloggedScheduler scheduler = new(clock, stalled, overdue);
+        BackloggedScheduler scheduler = new(clock, stalled, capped, overdue);
         using CapsuleerMaintenance maintenance = new(
             scheduler,
             host.GetRequiredService<ICapsuleerHandoff>(),
@@ -280,12 +282,12 @@ public sealed class CapsuleerMaintenanceTests
         maintenance.Start();
         var initial = await clock.NextWake();
         initial.Fire();
-        (int Attempts, int Completed, int DelayMilliseconds)[] wakes = (stalled, overdue) switch
+        (int Attempts, int Completed, int DelayMilliseconds)[] wakes = (stalled, capped, overdue) switch
         {
-            (true, true) => [(2, 1, 50)],
-            (false, true) => [],
-            (true, false) => [(1, 1, 40), (2, 1, 50), (3, 2, 40)],
-            _ => [(1, 1, 40), (4, 4, 20)],
+            (true, true, false) => [(1, 1, 6), (2, 1, 50), (3, 2, 6), (4, 3, 6), (5, 4, 6)],
+            (false, true, false) => [(1, 1, 6), (2, 2, 6), (3, 3, 6), (4, 4, 6)],
+            (true, _, _) => [(2, 1, 50)],
+            _ => [],
         };
         foreach (var wake in wakes)
         {
@@ -301,7 +303,9 @@ public sealed class CapsuleerMaintenanceTests
         Assert.Equal(stalled ? 6 : 5, scheduler.Calls);
     }
 
-    private sealed class BackloggedScheduler(ManualWakeClock clock, bool stalled, bool overdue) : ICapsuleerScheduler, ICapsuleerDiagnostics
+    private sealed class BackloggedScheduler(ManualWakeClock clock, bool stalled, bool capped, bool overdue)
+        : ICapsuleerScheduler,
+            ICapsuleerDiagnostics
     {
         public TaskCompletionSource Current { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Calls { get; private set; }
@@ -317,7 +321,7 @@ public sealed class CapsuleerMaintenanceTests
         {
             Assert.Equal(1, maximumActions);
             Calls++;
-            clock.Elapsed += CapsuleerJobQueue.ExecutionBudget;
+            clock.Elapsed += TimeSpan.FromMilliseconds(4);
             if (stalled && Calls == 2)
             {
                 return new(new(0, 200, 1, true), [], []);
@@ -327,7 +331,11 @@ public sealed class CapsuleerMaintenanceTests
             {
                 Current.SetResult();
             }
-            return new(new(1, 200, Completed < 5 ? 1 : null, true), [], []);
+            return new(
+                new(1, 200, Completed < 5 ? 1 : null, true) { SafetyChecks = capped ? CapsuleerJobQueue.ActionsPerTurn - 1 : 0 },
+                [],
+                []
+            );
         }
 
         public IReadOnlyList<CapsuleerJob> Jobs() => [];

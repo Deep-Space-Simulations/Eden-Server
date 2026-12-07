@@ -6,6 +6,64 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Staggered bot maintenance
+
+The worker paces productive slices on a 10 ms cadence when the queue is close to current. Once the oldest job is
+more than 50 ms late, it yields between slices with a 25 ms time budget. Each slice also uses an action limit.
+A stalled head retries on the 50 ms cadence, which also batches nearby future deadlines. While productive backlog
+remains, the worker publishes presence and scene changes on the 50 ms cadence and refreshes again when the due
+queue drains. Explicit observer entry and frame refreshes retain their immediate path.
+
+An unobserved miner sleeping through a paid cycle gets a stable, pilot-specific safety-check phase on one of the
+twenty 50 ms slots in each second. The first probe and subsequent probes are at most one second apart. Safety
+checks remain transient queue entries. Collection, lock, gate transfer, and motion use their existing deadlines.
+The cycle boundary follows the pinned build 3662168 catalog and the existing [mining mechanics](https://wiki.eveuniversity.org/Mining#Mechanics).
+The local EVE.js reference uses the exact cycle boundary in `server/src/services/mining/miningRuntime.js`
+(SHA-256 `571cbb35007bdd23714066fde55aa3e8491f9aaa83785fd6b3128edfd1d46c4c`).
+
+### Automated validation
+
+The exact `SynchronizedPaidCyclesSpreadSafetyChecksAcrossOneSecond` and
+`BackloggedTurnsWaitForCadenceWithoutDroppingDueJobs` filters passed all seven cases in 23.75 seconds after a
+62.29-second Debug build. Twenty thousand jobs with the same paid deadline used all twenty slots. The largest
+slot held 1,044 checks, each pilot was checked once, and the queue retained the paid deadline.
+
+An earlier expanded filter selected 81 cases across capsuleer scheduling, maintenance, deadlines, trade preparation,
+traffic presentation, resident bot economy, and background admission. It passed 80 in 68.41 seconds.
+`ResidentTradeLoadsSnapshotPvpFitsOutsideWorldOwnership` recorded the same ownership failure on the
+unmodified `e74f0771` control. The Release solution built without warnings in 68.53 seconds. Both Python policy
+suites and formatting and width checks for the changed files passed. The repository-wide format and width
+checks reported existing failures in untouched files.
+
+The 15,000-pilot replay used the exact `ReplaySustainedBotThroughput` filter in Release. It used a private
+copy of the December 7 checkpoint, a 4× traffic density for fixture provisioning, three in-process observers,
+four logical processors, and a 4.55 GiB managed heap limit. The fixture contained 2,667 miners and 12,333
+haulers with saved jobs. Each measured window was 150 seconds. Standard-market and reward maintenance ran
+with the copied configuration's 300-second checkpoint interval. No periodic checkpoint fell in the measured
+window.
+
+| Measurement | Control `e74f0771` | Staggered scheduler |
+| --- | ---: | ---: |
+| Scheduled pilots / tracked jobs advanced | 15,000 / 15,000 | 15,000 / 15,000 |
+| Completed actions / scheduler failures | 248,958 / 0 | 249,666 / 0 |
+| Paid mining collections / freight deliveries / returned sorties | 5,742 / 5 / 72 | 5,733 / 5 / 74 |
+| Recovery below one second of queue age | 34.55 s | 25.46 s |
+| Final-half oldest job age p50 / p95 / maximum | 64 / 509 / 815 ms | 37 / 219 / 588 ms |
+| Oldest job age at the end | 107 ms | 60 ms |
+| Warm frame p95 / p99 | 34 / 239 ms | 43 / 165 ms |
+| Warm market p95 / p99 | 50 / 486 ms | 67 / 463 ms |
+
+Across 240 warm frames and 120 warm market calls per replay, both runs issued zero SQL commands, opened zero
+connections, and rebuilt zero fits. Market p99 exceeded the 250 ms sustained target in both runs. The control took
+3 minutes 44 seconds and the candidate 3 minutes 49 seconds including setup and final save. These short runs
+measured queue recovery and warm scheduling at 15,000 pilots. The checkout-only reports are in the
+`stagger-control-15k` and `stagger-tuned-15k` folders under ignored `artifacts/hostcram-12k-20261207/`.
+Early 12,251-pilot experiments in that directory ran with varying workstation memory pressure.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Bot throughput on the December 7 HostCram workload
 
 HostCram ran `d5d43f12` with Standard market, earned PvP ships, funded refits, and a 15,000-pilot cap.
