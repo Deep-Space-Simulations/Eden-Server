@@ -109,11 +109,17 @@ internal sealed partial class CapsuleerIndustry
         {
             goal = null;
         }
+        SnapshotPvpReview? review = null;
         if (goal is null)
         {
             if (stagingSystem is null && organization.PvpFitReviewAt > now)
             {
                 return default;
+            }
+            if (world.Settings.Economy.StandardMarket && owned is null && allowedMilitiaFit is null)
+            {
+                // Both searches use the same station and pilot before market settlement.
+                review = new();
             }
             goal = SelectSnapshotPvpGoal(
                 world,
@@ -125,7 +131,8 @@ internal sealed partial class CapsuleerIndustry
                 staging,
                 visitsHighSecurity,
                 allowedMilitiaFit,
-                roleReviewAt: now
+                roleReviewAt: now,
+                review: review
             );
             if (goal is null)
             {
@@ -177,7 +184,8 @@ internal sealed partial class CapsuleerIndustry
                 staging,
                 visitsHighSecurity,
                 affordableReadyBudget: budget,
-                roleReviewAt: now
+                roleReviewAt: now,
+                review: review
             );
             if (
                 affordable?.Kit() is { } starter
@@ -414,6 +422,7 @@ internal sealed partial class CapsuleerIndustry
         foreach (var route in routes)
         {
             bool highSecurity = PvpRouteVisitsHighSecurity(catalog, route);
+            SnapshotPvpReview? review = goal is null && canUseAlternative && fallback is null ? new() : null;
             if (goal is null)
             {
                 goal = SelectSnapshotPvpGoal(
@@ -424,7 +433,8 @@ internal sealed partial class CapsuleerIndustry
                     route.DestinationStationId,
                     owned,
                     expeditionSystem ?? pilot.SystemId,
-                    highSecurity
+                    highSecurity,
+                    review: review
                 );
                 if (goal is null)
                 {
@@ -460,7 +470,8 @@ internal sealed partial class CapsuleerIndustry
                     current: null,
                     expeditionSystem ?? pilot.SystemId,
                     highSecurity,
-                    affordableReadyBudget: budget
+                    affordableReadyBudget: budget,
+                    review: review
                 )
                     is { } alternative
             )

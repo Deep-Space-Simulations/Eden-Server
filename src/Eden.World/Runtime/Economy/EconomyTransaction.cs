@@ -95,6 +95,17 @@ internal sealed partial class EconomyTransaction(
             )
             .Where(order => order.StationId == station && (typeId is null || order.TypeId == typeId));
 
+    internal IEnumerable<EconomySavedPersonalOrder> StationPersonalOrdersForTypes(long station, IReadOnlySet<int> types) =>
+        ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
+            .IndexedSnapshots(
+                nameof(SavedPersonalOrder.StationId),
+                station,
+                nameof(SavedPersonalOrder.TypeId),
+                types,
+                row => row.StationId == station && types.Contains(row.TypeId)
+            )
+            .Where(order => order.StationId == station && types.Contains(order.TypeId));
+
     internal IEnumerable<EconomySavedPersonalOrder> RegionalPersonalOrders(int region, int type) =>
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
             .IndexedSnapshots(nameof(SavedPersonalOrder.RegionId), region, (nameof(SavedPersonalOrder.TypeId), type))
@@ -150,6 +161,9 @@ internal sealed partial class EconomyTransaction(
     internal bool PersonalOrderStillOpen(long id) =>
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>()).ReadSnapshot(new(id))
             is { Status: PersonalOrderStatus.Open, Bid: false, Remaining: > 0 };
+
+    internal long? PersonalOrderExpiry(long id) =>
+        ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>()).ReadSnapshot(new(id))?.Expires;
 
     internal override IEnumerable<EconomyWorldAsteroid> AsteroidsInSystem(int system) =>
         ((EconomySet<WorldAsteroid, EconomyWorldAsteroid>)Set<WorldAsteroid>())

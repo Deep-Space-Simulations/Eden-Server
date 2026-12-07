@@ -93,6 +93,7 @@ public sealed class TestingMarketTests(ITestOutputHelper output)
     {
         const int requested = 10001;
         const int unrelated = 10002;
+        const int secondary = 10003;
         const int buyerCorporation = 2000001;
         using CapsuleerHaulerTests.Fixture fixture = new();
         var database = fixture.Database;
@@ -100,10 +101,11 @@ public sealed class TestingMarketTests(ITestOutputHelper output)
         {
             edit.Database.ExecuteSqlRaw(
                 """
-                INSERT INTO ItemType(Id,Name,GroupId) VALUES (10001,'Quoted',54),(10002,'Unrelated',54);
+                INSERT INTO ItemType(Id,Name,GroupId) VALUES (10001,'Quoted',54),(10002,'Unrelated',54),(10003,'Second quote type',54);
                 INSERT INTO SourceRecord VALUES
                     ('client/types','10001','{{"published":1,"marketGroupID":2,"volume":5}}'),
-                    ('client/types','10002','{{"published":1,"marketGroupID":2,"volume":5}}');
+                    ('client/types','10002','{{"published":1,"marketGroupID":2,"volume":5}}'),
+                    ('client/types','10003','{{"published":1,"marketGroupID":2,"volume":5}}');
                 """
             );
         }
@@ -151,9 +153,11 @@ public sealed class TestingMarketTests(ITestOutputHelper output)
             .ThenBy(order => order.Id)
             .ToArray();
         var small = Measure();
+        long convertedOrder;
         using (var world = live.Economy.Begin())
         {
-            for (int i = 0; i < 4096; i++)
+            convertedOrder = world.Add(Listing(seller, unrelated, 2, now)).Entity.Id;
+            for (int i = 1; i < 4096; i++)
             {
                 world.Add(Listing(seller, unrelated, 1, now));
             }
@@ -169,13 +173,53 @@ public sealed class TestingMarketTests(ITestOutputHelper output)
         using (var pending = live.Economy.Begin())
         {
             var orders = pending.Set<SavedPersonalOrder>();
-            orders.Find(first.Id)!.Remaining = 1;
+            var changed = orders.Find(first.Id)!;
+            changed.Remaining = 1;
+            changed.Modified = now - 1;
+            var converted = orders.Find(convertedOrder)!;
+            converted.TypeId = secondary;
+            converted.Modified = now - 3;
             pending.Remove(orders.Find(second.Id)!);
             var corporation = pending.Add(Listing(seller, requested, 1, now, buyerCorporation + 1)).Entity.Snapshot();
-            var quote = market.SupplyOrders(pending, catalog, StationId, [requested], PilotId, buyerCorporation);
-            Assert.Contains(corporation, quote);
-            Assert.Contains(first with { Remaining = 1 }, quote);
-            Assert.DoesNotContain(second, quote);
+            var remote = Listing(seller, secondary, 1, now);
+            remote.StationId = (long)int.MaxValue + StationId;
+            pending.Add(remote);
+            int[] types = [requested, secondary, requested];
+            var quote = market.SupplyOrders(pending, catalog, StationId, types, PilotId, buyerCorporation);
+            MarketOrder[] expectedPersonal =
+            [
+                corporation,
+                converted.Snapshot() with
+                {
+                    Issued = now - 3,
+                },
+                first with
+                {
+                    Remaining = 1,
+                    Issued = now - 1,
+                },
+            ];
+            Assert.Equal(expectedPersonal, quote.Where(order => !order.IsNpc).ToArray());
+            Assert.Equal(
+                remote.Id,
+                Assert.Single(pending.StationPersonalOrdersForTypes(remote.StationId, new HashSet<int> { secondary })).Id
+            );
+            long smallPrivateBookBytes = MeasurePrivateBook();
+            for (int i = 0; i < 1024; i++)
+            {
+                pending.Add(Listing(seller, unrelated, 1, now));
+            }
+            long largePrivateBookBytes = MeasurePrivateBook();
+            Assert.InRange(largePrivateBookBytes, 0, smallPrivateBookBytes + 64 * 1024);
+
+            long MeasurePrivateBook()
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var measured = market.SupplyOrders(pending, catalog, StationId, types, PilotId, buyerCorporation);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.Equal(quote, measured);
+                return bytes;
+            }
         }
         using var reopened = live.Economy.Begin();
         Assert.Equal(expected, market.SupplyOrders(reopened, catalog, StationId, [requested], PilotId, buyerCorporation));
@@ -206,6 +250,7 @@ public sealed class TestingMarketTests(ITestOutputHelper output)
                 Remaining = 2,
                 Entered = 2,
                 Issued = issued,
+                Modified = issued,
                 Expires = now + TimeSpan.TicksPerDay,
                 DurationDays = 1,
                 Status = PersonalOrderStatus.Open,

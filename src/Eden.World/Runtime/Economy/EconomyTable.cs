@@ -767,11 +767,20 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
     internal IEnumerable<TState> IndexedSnapshots<TValue>(string column, IReadOnlySet<TValue> values)
         where TValue : notnull => ReadSnapshots(values.SelectMany(value => table.Indexed(column, value)));
 
-    internal IEnumerable<TState> IndexedSnapshots(string column, object value, string alternateColumn, IReadOnlySet<int> alternateValues)
+    internal IEnumerable<TState> IndexedSnapshots(
+        string column,
+        object value,
+        string alternateColumn,
+        IReadOnlySet<int> alternateValues,
+        Func<TRow, bool>? matchLocalRow = null
+    )
     {
         var keys = table.Indexed(column, value);
         var alternate = alternateValues.Select(type => table.Indexed(alternateColumn, type)).ToArray();
-        return ReadSnapshots(alternate.Sum(group => (long)group.Count) < keys.Count ? alternate.SelectMany(group => group) : keys);
+        return ReadSnapshots(
+            alternate.Sum(group => (long)group.Count) < keys.Count ? alternate.SelectMany(group => group) : keys,
+            matchLocalRow
+        );
     }
 
     internal IEnumerable<TState> VisibleCommittedSnapshots(string column, object value)
@@ -785,7 +794,7 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
         }
     }
 
-    private IEnumerable<TState> ReadSnapshots(IEnumerable<EconomyKey> keys)
+    private IEnumerable<TState> ReadSnapshots(IEnumerable<EconomyKey> keys, Func<TRow, bool>? matchLocalRow = null)
     {
         foreach (var key in keys)
         {
@@ -796,7 +805,7 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
         }
         foreach (var (key, row) in _local)
         {
-            if (!_removed.Contains(key))
+            if (!_removed.Contains(key) && (matchLocalRow is null || matchLocalRow(row)))
             {
                 yield return table.Capture(row);
             }

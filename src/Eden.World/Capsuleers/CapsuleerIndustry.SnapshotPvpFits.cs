@@ -44,6 +44,23 @@ internal sealed partial class CapsuleerIndustry
         IReadOnlyDictionary<int, double> SkillRanks
     );
 
+    private sealed class SnapshotPvpReview
+    {
+        internal SnapshotPvpSelection? Selection { get; set; }
+    }
+
+    private sealed record SnapshotPvpSelection(
+        SnapshotPvpFit[] Candidates,
+        ILookup<int, MarketOrder> Offers,
+        HashSet<int>? Usable,
+        bool CanFlySupport,
+        long ValidUntil
+    )
+    {
+        internal SnapshotPvpFit[]? Ranked { get; set; }
+        internal Dictionary<ReplacementPart, (bool Available, decimal Cost)> Quotes { get; } = [];
+    }
+
     private static readonly ConditionalWeakTable<TrafficSnapshot, ConcurrentDictionary<long, Lazy<SnapshotPvpFits>>> s_snapshotPvpFits =
         new();
 
@@ -89,7 +106,8 @@ internal sealed partial class CapsuleerIndustry
         bool visitsHighSecurity,
         Func<int, IEnumerable<int>, bool>? allowedMilitiaFit = null,
         long? affordableReadyBudget = null,
-        long? roleReviewAt = null
+        long? roleReviewAt = null,
+        SnapshotPvpReview? review = null
     )
     {
         if (snapshot.Profiles.Count == 0)
@@ -97,63 +115,53 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
         using var phase = SessionPerformance.Phase("traffic.selectSnapshotPvpGoal");
-        var fits = ReadSnapshotPvpFits(catalog, snapshot);
-        long id = pilot.PilotId;
-        var policy = world.Settings.Capsuleers;
-        bool canFlySupport =
-            policy.RoamingGangs
-            && PatrolRules.Allowed(
-                new(PatrolKind.Roam, stagingSystem),
-                catalog.Definition(CapsuleerProvisioningCatalog.Security, stagingSystem),
-                policy
+        var selection = review?.Selection;
+        if (selection is null || !market.SupplyQuotesCurrent(selection.ValidUntil))
+        {
+            selection = ReadSnapshotPvpSelection(
+                world,
+                catalog,
+                snapshot,
+                pilot.PilotId,
+                station,
+                current,
+                stagingSystem,
+                visitsHighSecurity,
+                allowedMilitiaFit,
+                affordableReadyBudget.HasValue,
+                captureExpiry: review is not null
             );
-        var previous = current is null
-            ? default
-            : PvpFitProgress(catalog, current.TypeId, world.FittedItems(id, current.Id).Select(item => item.TypeId));
-        var hullOffers = market.SupplyOrders(world, catalog, station, fits.HullTypes, id);
-        var candidates = hullOffers
-            .Where(ask => StandardMarketRules.CanFill(1, ask.Remaining, ask.MinimumVolume))
-            .Select(ask => ask.TypeId)
-            .Distinct()
-            .Where(type => PvpRouteAllows(catalog, type, visitsHighSecurity))
-            .SelectMany(type => fits.ByHull[type])
-            .Where(fit => (fit.DealsDamage || canFlySupport) && (current is null || fit.Progress.CompareTo(previous) > 0))
-            .Where(fit => allowedMilitiaFit is null || allowedMilitiaFit(fit.Kit.HullTypeId, fit.Kit.Slots.Select(slot => slot.TypeId)))
-            .ToArray();
-        if (candidates.Length == 0)
+        }
+        if (review is not null)
+        {
+            review.Selection = selection;
+        }
+        if (selection is null)
         {
             return null;
         }
-        var types = candidates.SelectMany(fit => fit.Parts).Select(part => part.TypeId).Distinct().ToArray();
-        // Upgrades with no ready-fit requirement sort by progress regardless of current skill levels.
-        var usable = current is null || affordableReadyBudget.HasValue ? UsableSnapshotTypes(world, id, fits, types) : null;
-        var offers = hullOffers
-            .Concat(market.SupplyOrders(world, catalog, station, types.Where(type => !fits.ByHull.ContainsKey(type)).ToArray(), id))
-            .ToLookup(ask => ask.TypeId);
-        Dictionary<ReplacementPart, (bool Available, decimal Cost)> quotes = [];
+
+        long id = pilot.PilotId;
+        var usable = selection.Usable;
+        var quotes = selection.Quotes;
         long roleBudget =
             current is null
             && station == pilot.StationId
             && stagingSystem == pilot.SystemId
             && allowedMilitiaFit is null
-            && canFlySupport
+            && selection.CanFlySupport
             && world.Set<SavedCapsuleerAgent>().Find(id) is { } agent
                 ? affordableReadyBudget ?? PvpAcquisitionBudget(world, id, agent.StartingCents)
                 : 0;
         var role = roleBudget > 0 && roleReviewAt is long now ? MissingLocalGangRole(world, catalog, pilot, now) : null;
-        bool estimateCost = affordableReadyBudget.HasValue || role.HasValue;
+        bool estimateCost = review is not null || affordableReadyBudget.HasValue || role.HasValue;
         if (role is { } missing && ReadyGangFit(missing, roleBudget) is { } roleFit)
         {
             return new(roleFit.Kit.HullTypeId, roleFit.Kit.Slots, roleFit.Kit.Magazines);
         }
 
-        foreach (
-            var fit in candidates
-                .OrderByDescending(fit => fit.DealsDamage)
-                .ThenByDescending(fit => current is null && fit.Parts.All(part => usable!.Contains(part.TypeId)))
-                .ThenBy(fit => fit.Progress)
-                .ThenBy(fit => TravelerRoutineRules.Mix((ulong)id ^ TravelerRoutineRules.Mix((ulong)fit.KillId)))
-        )
+        IEnumerable<SnapshotPvpFit> ranked = review is null ? Rank() : selection.Ranked ??= Rank().ToArray();
+        foreach (var fit in ranked)
         {
             if (
                 fit.Parts.All(part => Available(part))
@@ -174,15 +182,22 @@ internal sealed partial class CapsuleerIndustry
         {
             if (!quotes.TryGetValue(part, out var quote))
             {
-                var purchase = QuoteInput(offers[part.TypeId], part.TypeId, part.Quantity, estimateCost, out decimal cost);
+                var purchase = QuoteInput(selection.Offers[part.TypeId], part.TypeId, part.Quantity, estimateCost, out decimal cost);
                 quotes[part] = quote = (purchase?.Quantity == part.Quantity, cost);
             }
             return quote.Available;
         }
 
+        IOrderedEnumerable<SnapshotPvpFit> Rank() =>
+            selection
+                .Candidates.OrderByDescending(fit => fit.DealsDamage)
+                .ThenByDescending(fit => current is null && fit.Parts.All(part => usable!.Contains(part.TypeId)))
+                .ThenBy(fit => fit.Progress)
+                .ThenBy(fit => TravelerRoutineRules.Mix((ulong)id ^ TravelerRoutineRules.Mix((ulong)fit.KillId)));
+
         SnapshotPvpFit? ReadyGangFit(PvpRole missing, long budget) =>
-            candidates
-                .Where(fit => missing == PvpRole.Tackle ? fit.HasTackle && fit.DealsDamage : fit.Repairs && !fit.DealsDamage)
+            selection
+                .Candidates.Where(fit => missing == PvpRole.Tackle ? fit.HasTackle && fit.DealsDamage : fit.Repairs && !fit.DealsDamage)
                 .Where(fit => fit.Parts.All(part => usable!.Contains(part.TypeId)))
                 .OrderBy(fit => fit.Progress)
                 .ThenBy(fit => TravelerRoutineRules.Mix((ulong)id ^ TravelerRoutineRules.Mix((ulong)fit.KillId)))
@@ -202,7 +217,7 @@ internal sealed partial class CapsuleerIndustry
             decimal cost = fit.Parts.Sum(part => quotes[part].Cost);
             foreach (var reload in fit.Reloads)
             {
-                var remaining = AfterPurchase(offers[reload.TypeId], reload.Quantity);
+                var remaining = AfterPurchase(selection.Offers[reload.TypeId], reload.Quantity);
                 var quote = QuoteInput(remaining, reload.TypeId, reload.Quantity, estimateCost: true, out decimal reloadCost);
                 if (quote?.Quantity != reload.Quantity)
                 {
@@ -214,10 +229,105 @@ internal sealed partial class CapsuleerIndustry
         }
     }
 
-    private static HashSet<int> UsableSnapshotTypes(EconomyTransaction world, long pilot, SnapshotPvpFits fits, int[] types)
+    private SnapshotPvpSelection? ReadSnapshotPvpSelection(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        TrafficSnapshot snapshot,
+        long pilot,
+        int station,
+        Ship? current,
+        int stagingSystem,
+        bool visitsHighSecurity,
+        Func<int, IEnumerable<int>, bool>? allowedMilitiaFit,
+        bool readyFitRequired,
+        bool captureExpiry
+    )
+    {
+        var fits = ReadSnapshotPvpFits(catalog, snapshot);
+        var policy = world.Settings.Capsuleers;
+        bool canFlySupport =
+            policy.RoamingGangs
+            && PatrolRules.Allowed(
+                new(PatrolKind.Roam, stagingSystem),
+                catalog.Definition(CapsuleerProvisioningCatalog.Security, stagingSystem),
+                policy
+            );
+        var previous = current is null
+            ? default
+            : PvpFitProgress(catalog, current.TypeId, world.FittedItems(pilot, current.Id).Select(item => item.TypeId));
+        var hullOffers = market.SupplyOrders(world, catalog, station, fits.HullTypes, pilot);
+        var hullTypes = hullOffers
+            .Where(ask => StandardMarketRules.CanFill(1, ask.Remaining, ask.MinimumVolume))
+            .Select(ask => ask.TypeId)
+            .Distinct()
+            .Where(type => PvpRouteAllows(catalog, type, visitsHighSecurity));
+        List<SnapshotPvpFit> candidates = [];
+        HashSet<int> types = [];
+        foreach (int type in hullTypes)
+        {
+            foreach (var fit in fits.ByHull[type])
+            {
+                if (
+                    !fit.DealsDamage && !canFlySupport
+                    || current is not null && fit.Progress.CompareTo(previous) <= 0
+                    || allowedMilitiaFit is not null && !allowedMilitiaFit(type, fit.Kit.Slots.Select(slot => slot.TypeId))
+                )
+                {
+                    continue;
+                }
+                candidates.Add(fit);
+                foreach (var part in fit.Parts)
+                {
+                    types.Add(part.TypeId);
+                }
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+        // Upgrades with no ready-fit requirement sort by progress regardless of current skill levels.
+        var usable = current is null || readyFitRequired ? UsableSnapshotTypes(world, pilot, fits, types) : null;
+        var otherTypes = types.Where(type => !fits.ByHull.ContainsKey(type)).ToArray();
+        var asks = hullOffers.Concat(market.SupplyOrders(world, catalog, station, otherTypes, pilot));
+        long validUntil = long.MaxValue;
+        var offers = captureExpiry ? asks.ToLookup(ReadExpiry) : asks.ToLookup(ask => ask.TypeId);
+        return new(candidates.ToArray(), offers, usable, canFlySupport, validUntil);
+
+        int ReadExpiry(MarketOrder ask)
+        {
+            long expiry = ask.IsNpc
+                ? ask.Issued + (long)Math.Min(ask.DurationDays, MarketDefinitions.NpcOrderDays) * TimeSpan.TicksPerDay
+                : world.PersonalOrderExpiry(ask.Id) ?? 0;
+            validUntil = Math.Min(validUntil, expiry);
+            return ask.TypeId;
+        }
+    }
+
+    private static HashSet<int> UsableSnapshotTypes(EconomyTransaction world, long pilot, SnapshotPvpFits fits, HashSet<int> types)
     {
         Dictionary<int, int> levels = [];
-        return types.Where(type => !fits.Requirements[type].Any(requirement => Level(requirement.Skill) < requirement.Level)).ToHashSet();
+        HashSet<int> usable = new(types.Count);
+        foreach (int type in types)
+        {
+            if (CanUse(type))
+            {
+                usable.Add(type);
+            }
+        }
+        return usable;
+
+        bool CanUse(int type)
+        {
+            foreach (var requirement in fits.Requirements[type])
+            {
+                if (Level(requirement.Skill) < requirement.Level)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         int Level(int skill)
         {

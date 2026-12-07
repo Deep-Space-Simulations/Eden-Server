@@ -317,6 +317,8 @@ internal sealed partial class PilotMarketStore
         return MarketRules.SalesTax(level);
     }
 
+    internal bool SupplyQuotesCurrent(long expiresAt) => Now < expiresAt;
+
     internal IReadOnlyList<MarketOrder> SupplyOrders(
         WorldAction world,
         CatalogDbContext catalog,
@@ -433,10 +435,10 @@ internal sealed partial class PilotMarketStore
     )
     {
         long cutoff = now - TimeSpan.FromDays(MarketDefinitions.NpcOrderDays).Ticks;
-        var stock =
-            types.Count == 1
-                ? world.StationMarketOrders(stationId, types[0])
-                : world.StationMarketOrdersForTypes(stationId, types.ToHashSet());
+        var requested = types.Count > 1 ? types.ToHashSet() : null;
+        var stock = requested is null
+            ? world.StationMarketOrders(stationId, types[0])
+            : world.StationMarketOrdersForTypes(stationId, requested);
         var npc = stock
             .Where(o =>
                 !o.Bid
@@ -464,8 +466,10 @@ internal sealed partial class PilotMarketStore
             {
                 IsNpc = true,
             });
-        var personal = types
-            .SelectMany(type => world.StationPersonalOrders(stationId, type))
+        var listings = requested is null
+            ? world.StationPersonalOrders(stationId, types[0])
+            : world.StationPersonalOrdersForTypes(stationId, requested);
+        var personal = listings
             .Where(o =>
                 !o.Bid
                 && o.Remaining > 0
@@ -474,11 +478,13 @@ internal sealed partial class PilotMarketStore
                 && (buyerId == null || o.PilotId != buyerId)
                 && (buyerCorporationId == null || o.CorporationId != buyerCorporationId)
             )
-            .Select(order => ProjectPersonalOrder(order) with { Issued = order.Modified });
+            .Select(order => CreatePersonalMarketOrder(order, order.Modified));
         return SortSupplyOrders(npc.Concat(personal));
     }
 
-    internal static MarketOrder ProjectPersonalOrder(EconomySavedPersonalOrder order) =>
+    internal static MarketOrder ProjectPersonalOrder(EconomySavedPersonalOrder order) => CreatePersonalMarketOrder(order, order.Issued);
+
+    private static MarketOrder CreatePersonalMarketOrder(EconomySavedPersonalOrder order, long issued) =>
         new(
             order.Id,
             order.StationId,
@@ -490,7 +496,7 @@ internal sealed partial class PilotMarketStore
             order.PriceCents,
             order.Remaining,
             order.Entered,
-            order.Issued,
+            issued,
             order.DurationDays,
             order.EscrowCents,
             order.Range,

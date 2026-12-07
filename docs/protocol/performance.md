@@ -99,6 +99,50 @@ connections, or fitting builds. The replay took 3 minutes 47 seconds including p
 
 Not performed; agent client testing is disabled.
 
+### Standard-market PvP fit reviews
+
+A Standard-market review can reuse the ranked fits, applicable skill levels, station offer book, and part quotes
+between the first-choice and affordable searches for the same pilot and station. The reuse also applies while
+choosing a remote supplier if both searches occur at the same stop. Reaching the earliest ask expiry refreshes
+the review. The purchase checks current orders and an upgrade review after the purchase reads fresh stock.
+
+Resident supply orders now batch personal asks for the requested station and types. Private changes are read
+once, and unrelated private listings are skipped before snapshot allocation. Expiry, minimum volume, buyer
+exclusion, and price, modification time, and order ID still determine the quotes. Immediate NPC fills use their
+asks, and personal fills use the submitted limit price.
+
+#### Automated validation
+
+The exact earned-fitting, local gang fit, and private quote selection passed all 21 cases in 38.39 seconds
+after a 19.70-second Debug build. The earned-fitting regression selects an overpriced primary hull, purchases
+an affordable fit with split asks, and verifies the exact debit and fit on reopen. The expiry case crosses an
+ask deadline between the two searches. The bot buys the next affordable hull and the expired ask remains
+unfilled. The quote regression measures the same result with and without 1,024 unrelated private listings and
+permits less than 64 KiB of allocation growth. The expanded market, procurement, resupply, and militia
+selection passed all 79 cases in 55.92 seconds including build. The final Release build passed without warnings
+in 18.31 seconds. Both Python policy suites and changed-file CSharpier and width checks passed.
+
+The final `ReplaySustainedBotThroughput` run used the same frozen checkpoint, observers, and process settings
+for 600 measured seconds. Across approximately the first 150 seconds of each run, allocation per completed
+action was 288.0 KB on the original baseline, 271.7 KB with mining and resupply, 259.6 KB with combat indexing,
+and 259.5 KB with the fits and market changes. The integrated improvement was 9.9%. The last milestone's
+allocation gain is established for the private quote regression. Its additional effect was small in this
+whole-workload window. The final run's focused suite overlapped the middle of the replay, between the matched
+prefix and final-half queue windows.
+
+All 12,251 pilots advanced. The run completed 908,569 actions, 22,867 paid mining collections, 21
+freight deliveries, and two native checkpoints with zero scheduler failures. Warm frame and market p99
+were 241 and 89 ms. Warm frames and market requests recorded zero SQL commands, connections, or fitting
+builds. The oldest job fell below one second after 22.2 seconds. Final-half queue age p95 was 387 ms, with
+10 of 297 samples at or over one second around checkpoint boundaries and a 2.86-second maximum. The
+strict replay failed its queue-age assertion. The recorded data also showed 14 traffic or population holds
+of at least 250 ms, with 692 ms the longest. The complete command took 11 minutes 23 seconds. Report files
+remain in ignored `artifacts/hostcram-12k-20261207/`.
+
+#### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Offscreen docked hauler resume
 
 The scheduler can resume an unloaded offscreen hauler from resident state when its active ship is docked and its

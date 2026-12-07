@@ -12,6 +12,7 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Ships;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Tests.Market;
 using Eden.Server;
 using Eden.Server.Maintenance;
@@ -183,6 +184,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         None,
         Skills,
         Price,
+        SnapshotPrice,
+        SnapshotExpiry,
     }
 
     [Theory]
@@ -197,6 +200,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     [InlineData(true, false, PvpGoalBlocker.Skills, false, true, false)]
     [InlineData(true, false, PvpGoalBlocker.Skills, false, true, true)]
     [InlineData(true, false, PvpGoalBlocker.Price, false, true, false)]
+    [InlineData(false, false, PvpGoalBlocker.SnapshotPrice, false, true, false)]
+    [InlineData(false, false, PvpGoalBlocker.SnapshotExpiry, false, true, false)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, false, true)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true, false, true)]
@@ -231,13 +236,16 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         const long priceCents = MarketDefinitions.CentsPerIsk;
         const long openingCents = 100_000 * MarketDefinitions.CentsPerIsk;
         bool blockedGoal = goalBlocker != PvpGoalBlocker.None;
+        bool snapshotExpiry = goalBlocker == PvpGoalBlocker.SnapshotExpiry;
+        bool snapshotPrice = goalBlocker is PvpGoalBlocker.SnapshotPrice or PvpGoalBlocker.SnapshotExpiry;
+        bool priceBlockedGoal = snapshotPrice || goalBlocker == PvpGoalBlocker.Price;
 
         using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
         PrepareCatalog(fixture);
-        if (progress)
+        if (progress || snapshotExpiry)
         {
-            PassiveCatalogFixture.LoadSmallHull(fixture.Database.CatalogPath, nextHull);
+            PassiveCatalogFixture.LoadSmallHull(fixture.Database.CatalogPath, CapsuleerPatrolFit.Catalyst);
         }
         PassiveCatalogFixture.LoadInformation(fixture.Database.CatalogPath, new HashSet<int> { 26528 });
         PassiveCatalogFixture.LoadTackleTiers(fixture.Database.CatalogPath, new HashSet<int> { scrambler });
@@ -324,8 +332,21 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             KillId = profile.KillId + 1,
             Name = "Next hull pilot",
             HullTypeId = nextHull,
+            // A simpler fit ranks first when both hulls can be flown.
+            Equipment = snapshotPrice ? profile.Equipment.Where(part => part.TypeId != repairer).ToArray() : profile.Equipment,
         };
-        TrafficSnapshotTests.Install(fixture.Database, unavailableSkill, profile);
+        TrafficProfile survivingFit = profile with
+        {
+            CharacterId = profile.CharacterId + 2,
+            KillId = profile.KillId + 2,
+            Name = "One-railgun fit",
+            HullTypeId = CapsuleerPatrolFit.Catalyst,
+            Equipment = profile.Equipment.Where(part => part.Flag != firstHigh + 1).ToArray(),
+        };
+        TrafficSnapshotTests.Install(
+            fixture.Database,
+            snapshotExpiry ? [unavailableSkill, profile, survivingFit] : [unavailableSkill, profile]
+        );
         var parts = profile
             .Equipment.GroupBy(item => item.TypeId)
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
@@ -333,11 +354,15 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         int fitUnits = parts.Values.Sum();
         // The small bounty is below the corporation tax threshold and covers the second railgun's extra ISK.
         long bountyIsk = splitAsks ? fitUnits + 1 : 2_000_000;
-        long nextHullPrice = goalBlocker == PvpGoalBlocker.Price ? bountyIsk * MarketDefinitions.CentsPerIsk + 1 : priceCents / 2;
+        long nextHullPrice = priceBlockedGoal ? bountyIsk * MarketDefinitions.CentsPerIsk + 1 : priceCents / 2;
         parts[charge] *= 5;
         Assert.True(parts.Values.Sum() * priceCents < openingCents);
-        var orders = parts
-            .Append(new(nextHull, 1))
+        var listedParts = parts.Append(new(nextHull, 1));
+        if (snapshotExpiry)
+        {
+            listedParts = listedParts.Append(new(survivingFit.HullTypeId, 1));
+        }
+        var orders = listedParts
             .Select(
                 (part, index) =>
                     new LiveMarketOrder(
@@ -398,7 +423,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         );
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
         var snapshot = fixture.Database.Traffic;
-        Assert.Equal(2, snapshot.Profiles.Count);
+        Assert.Equal(snapshotExpiry ? 3 : 2, snapshot.Profiles.Count);
 
         long pilotId;
         long workShipId;
@@ -450,6 +475,14 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                         ?? setup.Add(new PilotSkill { PilotId = pilotId, TypeId = nextSkill }).Entity;
                     skill.Points = 0;
                 }
+                else if (snapshotPrice)
+                {
+                    CapsuleerCommunityStore.GrantRequirements(setup, catalog, pilotId, nextHull, []);
+                    if (snapshotExpiry)
+                    {
+                        CapsuleerCommunityStore.GrantRequirements(setup, catalog, pilotId, survivingFit.HullTypeId, []);
+                    }
+                }
                 else if (setup.Set<PilotSkill>().Find(pilotId, nextSkill) is { } trained)
                 {
                     setup.Remove(trained);
@@ -476,7 +509,11 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.Equal(openingCents, work.Set<PilotWallet>().Find(pilotId)!.Cents);
                 var organization = CapsuleerCorporations.Organization(work, pilotId);
                 Assert.Null(organization.EarnedPvpShipId);
-                Assert.Equal(remoteSupplier || fundedRefit ? null : incursus, organization.PvpFitGoal?.HullTypeId);
+                int? expectedGoal =
+                    remoteSupplier || fundedRefit ? null
+                    : snapshotPrice ? nextHull
+                    : incursus;
+                Assert.Equal(expectedGoal, organization.PvpFitGoal?.HullTypeId);
                 if (!remoteSupplier && !fundedRefit)
                 {
                     var pacing = Assert.IsType<CapsuleerPvpPacing>(organization.PvpPacing);
@@ -546,13 +583,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 }
                 var docked = ships.FindPilot(work, CapsuleerCommunityStore.MinerAccountId, pilotId)!;
 
-                if (goalBlocker == PvpGoalBlocker.Price)
+                if (priceBlockedGoal && !snapshotPrice)
                 {
                     CapsuleerCommunityStore.GrantRequirements(work, catalog, pilotId, nextHull, []);
                 }
                 var usableHulls = PilotSkillReader.UsableTypes(work, catalog, pilotId, [incursus, nextHull]);
                 Assert.Contains(incursus, usableHulls);
-                Assert.Equal(goalBlocker == PvpGoalBlocker.Price, usableHulls.Contains(nextHull));
+                Assert.Equal(priceBlockedGoal, usableHulls.Contains(nextHull));
                 if (blockedGoal)
                 {
                     var organization = CapsuleerCorporations.Organization(work, pilotId);
@@ -571,12 +608,50 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                         {
                             HullTypeId = nextHull,
                         };
-                    if (goalBlocker == PvpGoalBlocker.Price)
+                    if (priceBlockedGoal)
                     {
                         var kit = goal.Kit();
                         Assert.True(CapsuleerIndustry.PvpFitQualified(work, catalog, docked, kit, kit.Parts(), out _));
                     }
-                    CapsuleerCorporations.SaveOrganization(work, pilotId, organization with { PvpFitGoal = goal });
+                    // With no saved goal, the same review selects the primary kit and then quotes the affordable fallback.
+                    CapsuleerCorporations.SaveOrganization(work, pilotId, organization with { PvpFitGoal = snapshotPrice ? null : goal });
+                }
+                if (snapshotExpiry)
+                {
+                    var expiredAsk = work.Filter<NpcMarketOrder>(row =>
+                            row.StationId == Depot && row.TypeId == railgun && row.PriceCents == 2 * priceCents
+                        )
+                        .Single();
+                    long startedAt = fixture.Clock.Now;
+                    expiredAsk.Issued = startedAt + 1 - TimeSpan.FromDays(expiredAsk.DurationDays).Ticks;
+                    bool reachedExpiry = false;
+                    using (SessionPerformance.Capture("expiry during one fit review", ObservePrimary))
+                    {
+                        var purchase = supply.TryBuyEarnedPvpShip(work, catalog, snapshot, docked, startedAt);
+                        Assert.True(purchase.Boarded);
+                    }
+                    Assert.True(reachedExpiry);
+                    long ship = work.Pilots.Find(pilotId)!.ActiveShipId;
+                    Assert.Equal(survivingFit.HullTypeId, work.Ships.Find(ship)!.TypeId);
+                    var trades = work.Filter<MarketExecution>(row => row.PilotId == pilotId && row.IsBuy).ToArray();
+                    Assert.DoesNotContain(trades, row => row.OrderId == expiredAsk.Id);
+                    Assert.Equal(1, expiredAsk.Remaining);
+                    var gun = Assert.Single(trades, row => row.TypeId == railgun);
+                    Assert.Equal((priceCents, 1), (gun.PriceCents, gun.Quantity));
+                    long expectedCost = (survivingFit.Equipment.Sum(part => part.Quantity) + 1) * priceCents;
+                    Assert.Equal(expectedCost, trades.Sum(row => row.Quantity * row.PriceCents));
+                    Assert.Equal(fundedBalance - expectedCost, work.Set<PilotWallet>().Find(pilotId)!.Cents);
+                    work.Commit();
+                    return;
+
+                    void ObservePrimary(PerformanceSample sample)
+                    {
+                        if (!reachedExpiry && sample.Name == "traffic.selectSnapshotPvpGoal")
+                        {
+                            reachedExpiry = true;
+                            fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+                        }
+                    }
                 }
                 var turn = supply.TryBuyEarnedPvpShip(work, catalog, snapshot, docked, fixture.Clock.Now);
                 Assert.Equal(!remoteSupplier, turn.Boarded);
