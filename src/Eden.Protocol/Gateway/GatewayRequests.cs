@@ -38,6 +38,7 @@ public sealed partial class GatewayRequests(
     IPlexVault? plexVault = null,
     ICorporationAdministration? corporationAdministration = null,
     ICorporationGoals? corporationGoals = null,
+    ICorporationSkillPlans? corporationSkillPlans = null,
     IAccountEntitlements? accountEntitlements = null,
     IGatewayNoticeBridge? noticeBridge = null,
     IShipEmblemLicenses? shipEmblems = null,
@@ -53,10 +54,7 @@ public sealed partial class GatewayRequests(
     private sealed class PendingNoticeQueue
     {
         internal Queue<(Notice Notice, int Bytes)> Notices { get; } = new();
-        internal int Bytes
-        {
-            get; set;
-        }
+        internal int Bytes { get; set; }
     }
 
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
@@ -122,19 +120,14 @@ public sealed partial class GatewayRequests(
             )
             ?? StargateLockRequests.Read(type, payload)
             ?? StructurePaintworkRequests.Read(type, payload)
+            ?? StructurePaintworkLicenseRequests.Read(type, payload)
             ?? AchievementRewardRequests.Read(type, payload)
             ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots, accountEntitlements)
             ?? AchievementScoreRequests.Read(type, payload)
             ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
-            ?? ShipSkinLicenseRequests.Read(
-                type,
-                payload,
-                request.AuthoritativeContext,
-                authenticatedAccount,
-                skinLicenses
-            )
+            ?? ShipSkinLicenseRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, skinLicenses)
             ?? ShipSkinDataRequests.Read(type, payload)
             ?? ShipSkinListingRequests.Read(type, payload)
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, shipEmblems)
@@ -149,6 +142,17 @@ public sealed partial class GatewayRequests(
                         authenticatedAccount,
                         corporationGoals,
                         clock
+                    )
+            )
+            ?? (
+                corporationSkillPlans is null
+                    ? null
+                    : CorporationSkillPlanRequests.Read(
+                        type,
+                        payload,
+                        request.AuthoritativeContext,
+                        authenticatedAccount,
+                        corporationSkillPlans
                     )
             )
             ?? ReadFreelance(request, type, payload, authenticatedAccount)
@@ -273,9 +277,7 @@ public sealed partial class GatewayRequests(
 
     private sealed class EmptyNoticeRegistration : IDisposable
     {
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private void QueuePendingNotices(long accountId, IReadOnlyList<Notice> notices)

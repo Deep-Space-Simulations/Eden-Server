@@ -49,7 +49,10 @@ internal static partial class CorporationGoalRequests
                 Api + "GetInactiveRequest" => ReadInactive(payload, owner, goals),
                 Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload),
                 Api + "GetContributorSummariesForGoalRequest" => ReadContributorSummaries(payload, owner, goals),
+                Api + "GetMyContributorSummariesRequest" => ReadMyContributors(payload, owner, goals),
                 Api + "GetMyContributorSummaryForGoalRequest" => ReadMyContributorSummary(payload, owner, goals),
+                Api + "RedeemAllMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: true),
+                Api + "RedeemMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: false),
                 GoalApi + "CreateRequest" => Create(payload, owner, goals, clock),
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
@@ -89,7 +92,10 @@ internal static partial class CorporationGoalRequests
                 or Api + "GetInactiveRequest"
                 or Api + "GetMineWithRewardsRequest"
                 or Api + "GetContributorSummariesForGoalRequest"
+                or Api + "GetMyContributorSummariesRequest"
                 or Api + "GetMyContributorSummaryForGoalRequest"
+                or Api + "RedeemAllMyRewardsRequest"
+                or Api + "RedeemMyRewardsRequest"
                 or GoalApi + "CreateRequest"
                 or GoalApi + "GetRequest"
                 or GoalApi + "GetAllRequest"
