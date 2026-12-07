@@ -749,6 +749,10 @@ internal sealed partial class CapsuleerScheduler(
         {
             return null;
         }
+        if (job.Action == CapsuleerAction.Collect)
+        {
+            return CapsuleerScheduleRules.FirstPaidSafetyCheck(job, started);
+        }
         long at = checked(started + TimeSpan.TicksPerSecond);
         return at < job.DueTicks ? at : null;
     }

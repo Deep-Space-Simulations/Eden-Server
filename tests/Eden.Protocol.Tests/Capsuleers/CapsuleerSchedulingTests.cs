@@ -7,6 +7,55 @@ namespace Eden.Protocol.Tests.Capsuleers;
 public sealed class CapsuleerSchedulingTests(ITestOutputHelper output)
 {
     [Fact]
+    public void SynchronizedPaidCyclesSpreadSafetyChecksAcrossOneSecond()
+    {
+        const int population = 20_000;
+        long period = TimeSpan.TicksPerSecond;
+        long interval = CapsuleerJobQueue.WakeInterval.Ticks;
+        long started = 31 * period + 1;
+        long paidAt = started + 30 * period;
+        var jobs = Enumerable.Range(1, population).Select(pilot => new CapsuleerJob(pilot * 20L, 1, 1, paidAt, CapsuleerAction.Collect));
+        CapsuleerJobQueue queue = new();
+        queue.Restore(jobs);
+        foreach (var job in jobs)
+        {
+            long at = Assert.IsType<long>(CapsuleerScheduleRules.FirstPaidSafetyCheck(job, started));
+            Assert.InRange(at, started + 1, started + period);
+            Assert.Null(CapsuleerScheduleRules.FirstPaidSafetyCheck(job with { DueTicks = at }, started));
+            queue.ScheduleCheck(job, at);
+        }
+
+        var clock = new TestClock();
+        HashSet<long> checkedPilots = [];
+        int peak = 0;
+        for (long through = 31 * period + interval; through <= 32 * period; through += interval)
+        {
+            int checkedInSlot = 0;
+            while (queue.NextDueTicks <= through)
+            {
+                checkedInSlot += queue
+                    .Run(
+                        through,
+                        _ => throw new InvalidOperationException("Ore cannot settle before its paid deadline."),
+                        clock,
+                        check: (job, at) =>
+                        {
+                            Assert.Equal(through, at);
+                            Assert.Equal(paidAt, job.DueTicks);
+                            Assert.True(checkedPilots.Add(job.PilotId));
+                            queue.ScheduleCheck(job, null);
+                        }
+                    )
+                    .SafetyChecks;
+            }
+            peak = Math.Max(peak, checkedInSlot);
+        }
+        Assert.Equal(population, checkedPilots.Count);
+        Assert.InRange(peak, population / (period / interval), 1_150);
+        Assert.Equal(paidAt, queue.NextDueTicks);
+    }
+
+    [Fact]
     public void FailedSafetyCheckRetriesBeforeThePaidDeadline()
     {
         long second = TimeSpan.TicksPerSecond;

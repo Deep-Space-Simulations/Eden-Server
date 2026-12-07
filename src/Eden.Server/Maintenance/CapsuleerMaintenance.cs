@@ -53,6 +53,7 @@ internal sealed class CapsuleerMaintenance(
             return;
         }
         var wake = CapsuleerWakePlan.Polling;
+        long? lastPresentation = null;
         try
         {
             wake = scheduler.NextWake();
@@ -75,20 +76,20 @@ internal sealed class CapsuleerMaintenance(
                 do
                 {
                     long started = clock.GetTimestamp();
-                    Tick(budget, out backlogged, out bool advanced, cancellationToken);
+                    Tick(budget, ref lastPresentation, out backlogged, out bool advanced, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (backlogged)
                     {
-                        var interval = CapsuleerJobQueue.WakeInterval;
-                        var worked = clock.GetElapsedTime(started);
-                        var remaining = advanced ? interval - worked : interval;
-                        var delay = remaining > CapsuleerJobQueue.ExecutionBudget ? remaining : CapsuleerJobQueue.ExecutionBudget;
-                        budget = advanced ? CatchUpBudget : CapsuleerJobQueue.ExecutionBudget;
+                        // Work that's already due gets another bounded slice at the execution cadence.
+                        // A stalled head keeps the slower retry cadence.
+                        bool catchingUp = advanced && diagnostics?.Read().OldestDelayTicks > CapsuleerJobQueue.WakeInterval.Ticks;
+                        budget = catchingUp ? CatchUpBudget : CapsuleerJobQueue.ExecutionBudget;
+                        var delay = advanced
+                            ? CapsuleerJobQueue.ExecutionBudget - clock.GetElapsedTime(started)
+                            : CapsuleerJobQueue.WakeInterval;
                         waiting = clock.GetTimestamp();
-                        if (advanced && diagnostics?.Read().OldestDelayTicks > interval.Ticks)
+                        if (catchingUp || delay < TimeSpan.FromMilliseconds(1))
                         {
-                            // Each job releases the owner. Yield to runnable requests between
-                            // productive slices while catching up more than one wake interval.
                             await Task.Yield();
                         }
                         else
@@ -163,15 +164,26 @@ internal sealed class CapsuleerMaintenance(
         }
     }
 
-    internal MinerObservation? Tick() => Tick(CapsuleerJobQueue.ExecutionBudget, out _, out _);
+    internal MinerObservation? Tick()
+    {
+        long? lastPresentation = null;
+        return Tick(CapsuleerJobQueue.ExecutionBudget, ref lastPresentation, out _, out _);
+    }
 
-    private MinerObservation? Tick(TimeSpan budget, out bool backlogged, out bool advanced, CancellationToken cancellationToken = default)
+    private MinerObservation? Tick(
+        TimeSpan budget,
+        ref long? lastPresentation,
+        out bool backlogged,
+        out bool advanced,
+        CancellationToken cancellationToken = default
+    )
     {
         using var operation = operations?.Begin();
         using var performance = SessionPerformance.IsActive
             ? SessionPerformance.Phase("traffic maintenance")
             : SessionPerformance.Begin("traffic maintenance", ServerLog.Console.Trace);
         long started = clock.GetTimestamp();
+        bool publish = true;
         try
         {
             MinerObservation? lastMiner = null;
@@ -191,14 +203,20 @@ internal sealed class CapsuleerMaintenance(
                 && completed < CapsuleerJobQueue.ActionsPerTurn
                 && clock.GetElapsedTime(started) < budget
             );
+            publish =
+                !backlogged
+                || !advanced
+                || lastPresentation is not long last
+                || clock.GetElapsedTime(last) >= CapsuleerJobQueue.WakeInterval;
             return lastMiner;
         }
         finally
         {
             // Shutdown still saves committed actions. A closing client does not need a fresh scene or Local roster.
-            if (!cancellationToken.IsCancellationRequested)
+            if (publish && !cancellationToken.IsCancellationRequested)
             {
                 long presentationStarted = clock.GetTimestamp();
+                lastPresentation = presentationStarted;
                 try
                 {
                     Refresh();
