@@ -13,6 +13,7 @@ public enum MilitiaHubPhase
 public interface IMilitiaHubs
 {
     void Sweep(long now);
+    long? HubNpcId(int systemId);
 }
 
 public static class MilitiaHubRules

@@ -57,11 +57,13 @@ internal static class FactionWarzoneSchema
                 SystemId INTEGER PRIMARY KEY,
                 Occupier INTEGER NOT NULL,
                 VictoryPoints INTEGER NOT NULL,
+                LoyaltyPoints INTEGER NOT NULL DEFAULT 0,
                 CapturedAt INTEGER);
             CREATE TABLE IF NOT EXISTS WorldMilitiaEnlistment(
                 PilotId INTEGER PRIMARY KEY REFERENCES WorldPilot(Id) ON DELETE CASCADE,
                 DirectFaction INTEGER,
-                DirectCooldownUntil INTEGER NOT NULL);
+                DirectCooldownUntil INTEGER NOT NULL,
+                DirectEnlistmentStartedAt INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS WorldMilitiaOrganization(
                 OwnerId INTEGER PRIMARY KEY,
                 Kind INTEGER NOT NULL,

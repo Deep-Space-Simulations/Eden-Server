@@ -37,6 +37,13 @@ internal sealed class MilitiaEnlistmentStore(WorldDatabase database, TimeProvide
 
     public MilitiaAffiliation Read(long pilotId) => Resident.Economy.Inspect(world => Affiliation(world, RequirePilot(world, pilotId)));
 
+    public long? DirectEnlistmentStartedAt(long pilotId) =>
+        Resident.Economy.Inspect<long?>(world =>
+        {
+            var saved = world.Set<SavedMilitiaEnlistment>().Find(pilotId);
+            return saved?.DirectEnlistmentStartedAt is > 0 ? saved.DirectEnlistmentStartedAt : null;
+        });
+
     public MilitiaFaction? EffectiveFaction(long pilotId) => LiveWorld.Find(database.Path)?.OwnerDirectory.Snapshot.PilotMilitia(pilotId);
 
     internal static MilitiaAffiliation Affiliation(WorldAction world, Pilot pilot)
@@ -112,7 +119,7 @@ internal sealed class MilitiaEnlistmentStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException(failure);
         }
-        SaveDirectEnlistment(world, pilotId, faction);
+        SaveDirectEnlistment(world, pilotId, faction, now);
         world.Commit();
     }
 
@@ -197,7 +204,7 @@ internal sealed class MilitiaEnlistmentStore(WorldDatabase database, TimeProvide
             }
             else
             {
-                SaveDirectEnlistment(world, pilotId, faction);
+                SaveDirectEnlistment(world, pilotId, faction, now);
             }
         }
         return true;
@@ -272,11 +279,12 @@ internal sealed class MilitiaEnlistmentStore(WorldDatabase database, TimeProvide
             : null;
     }
 
-    private static void SaveDirectEnlistment(WorldAction world, long pilotId, MilitiaFaction faction)
+    private static void SaveDirectEnlistment(WorldAction world, long pilotId, MilitiaFaction faction, long now)
     {
         var saved = Enlistment(world, pilotId);
         saved.DirectFaction = faction;
         saved.DirectCooldownUntil = 0;
+        saved.DirectEnlistmentStartedAt = now;
     }
 
     private static Pilot RequirePilot(WorldAction world, long pilotId) =>

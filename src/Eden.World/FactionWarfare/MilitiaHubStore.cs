@@ -104,6 +104,9 @@ internal sealed class MilitiaHubStore(WorldDatabase database) : IMilitiaHubs
         Volatile.Write(ref schedule.NextAt, next);
     }
 
+    public long? HubNpcId(int systemId) =>
+        LiveWorld.Find(database.Path)?.Economy.Inspect(world => world.Set<SavedMilitiaHub>().Find(systemId)?.NpcId);
+
     internal static bool CanAttack(WorldAction world, WorldNpc npc, Pilot pilot) =>
         npc.Role != NpcRole.MilitiaHub
             ? MilitiaObjectiveStore.CanAttack(world, npc, pilot)
