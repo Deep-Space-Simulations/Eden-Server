@@ -405,6 +405,7 @@ internal static class WorldMigration
         Eden.World.Combat.ShipKillMarksSchema.Upgrade(world);
         Eden.World.Chat.ChatHistorySchema.Upgrade(world);
         Eden.World.Skills.PersonalSkillPlanSchema.Upgrade(world);
+        CorporationSkillPlanSchema.Upgrade(world);
         Eden.World.Skills.ExpertSystemSchema.Upgrade(world);
         Eden.World.Docking.ShipSkinLicenseSchema.Upgrade(world);
         Eden.World.Market.LoyaltyStoreSchema.Upgrade(world);

@@ -1067,6 +1067,7 @@ internal sealed partial class ResidentEconomy
         RegisterCharacterServices();
         RegisterSkillTrading();
         RegisterPersonalSkillPlans();
+        RegisterCorporationSkillPlans();
         RegisterPlexVaultHistory();
         RegisterExpertSystems();
         RegisterShipSkinLicenses();
