@@ -33,8 +33,19 @@ namespace Eden.World.Ammunition;
 
 internal sealed partial class PilotAmmunitionStore
 {
-    internal static OwnedItem? Contents(WorldAction world, long moduleId) =>
-        world.Set<OwnedItem>().SingleOrDefault(i => i.LocationId == moduleId);
+    internal static OwnedItem? Contents(WorldAction world, long moduleId)
+    {
+        var items = world.Set<OwnedItem>();
+        return items is EconomySet<OwnedItem, EconomyOwnedItem> resident
+            ? resident
+                .SelectIndexedRows(
+                    resident.IndexedKeys(nameof(OwnedItem.LocationId), moduleId),
+                    item => item.LocationId == moduleId,
+                    item => item.LocationId == moduleId
+                )
+                .SingleOrDefault()
+            : items.SingleOrDefault(item => item.LocationId == moduleId);
+    }
 
     internal static Magazine Read(WorldAction world, OwnedItem module, OwnedItem charge)
     {

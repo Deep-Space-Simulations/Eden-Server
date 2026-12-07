@@ -48,7 +48,7 @@ internal sealed partial class LiveCombatRuntime(
     private readonly ResidentMap<long, long> _itemPilots = [];
     private readonly ResidentMap<long, long> _shipPilots = [];
     private int _internal;
-    private ResidentMap<long, LiveAggression>? _aggressions;
+    private LiveAggressionIndex? _aggressions;
     private readonly ResidentSet<long> _dirtyAggressions = [];
     private readonly ResidentMap<(int System, long Encounter), long[]> _guardGroups = [];
     internal bool CanRun => _internal == 0;
@@ -292,32 +292,7 @@ internal sealed partial class LiveCombatRuntime(
         }
     }
 
-    private ResidentMap<long, LiveAggression> Aggression()
-    {
-        if (_aggressions is null)
-        {
-            _aggressions = owner.Economy.Inspect(
-                world =>
-                    world
-                        .Set<NpcAggression>()
-                        .Where(a => systemId == null || world.Set<WorldNpc>().Any(n => n.Id == a.NpcId && n.SystemId == systemId))
-                        .ToDictionary(
-                            a => a.NpcId,
-                            a => new LiveAggression(
-                                a.NpcId,
-                                a.TargetShipId,
-                                a.ReadyAt,
-                                a.MissileReadyAt,
-                                a.LastShotAt,
-                                a.LastTargetId,
-                                a.SustainedCycles
-                            )
-                        ),
-                TransactionParticipants.None
-            );
-        }
-        return _aggressions;
-    }
+    private LiveAggressionIndex Aggression() => _aggressions ??= new(owner.Economy.CommittedNpcAggressions(systemId));
 
     private void RefreshAggression()
     {
@@ -400,11 +375,19 @@ internal sealed partial class LiveCombatRuntime(
     private IReadOnlyList<long>? AggressorsOwned(long shipId)
     {
         using var ownership = owner.Enter();
-        if (CanRun)
+        if (!CanRun)
         {
-            Trim();
+            return null;
         }
-        return CanRun ? Aggression().Values.Where(a => a.ShipId == shipId).OrderBy(a => a.NpcId).Select(a => a.NpcId).ToArray() : null;
+        Trim();
+        var targeting = Aggression().Targeting(shipId);
+        if (targeting.Count == 0)
+        {
+            return [];
+        }
+        var ordered = targeting.ToArray();
+        Array.Sort(ordered);
+        return ordered;
     }
 
     internal ShipHealth? Health(long pilotId, long now)

@@ -42,11 +42,25 @@ internal sealed partial class PilotCombatStore
     )
     {
         var pilot = world.Pilots.Include(p => p.ActiveShip).Single(p => p.Id == pilotId);
+        var loaded = PilotAmmunitionStore.Contents(world, module.Id);
+        var cooldown = world.Set<ModuleCooldown>().Find(module.Id);
+        return ModuleAttributes(world, catalog, pilot, module, loaded, cooldown, calculation);
+    }
+
+    internal static IReadOnlyDictionary<DogmaAttributeId, double> ModuleAttributes(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        InventoryItem module,
+        OwnedItem? loaded,
+        ModuleCooldown? cooldown,
+        FittingCalculation? calculation
+    )
+    {
+        long pilotId = pilot.Id;
         var combatSkills = Enum.GetValues<CombatSkill>();
         var skillLevels = PilotSkillReader.OperationalLevels(world, catalog, pilotId, combatSkills.Select(s => (int)s).ToArray());
         var levels = combatSkills.ToDictionary(skill => skill, skill => skillLevels[(int)skill]);
-        var loaded = PilotAmmunitionStore.Contents(world, module.Id);
-        var cooldown = world.Set<ModuleCooldown>().Find(module.Id);
         IReadOnlyDictionary<DogmaAttributeId, double> hull = HullCatalog.UsesCatalogBonuses(catalog, pilot.ActiveShip.TypeId)
             ? new Dictionary<DogmaAttributeId, double>()
             : PilotFittingStore.ReadAttributes(catalog, pilot.ActiveShip.TypeId);

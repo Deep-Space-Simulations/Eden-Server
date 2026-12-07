@@ -74,6 +74,11 @@ internal sealed partial class LiveCombatRuntime
         {
             return true;
         }
+        // Offscreen simulation takes the world action path. The scoped runtime already knows its system.
+        if (systemId is int system && (!database.MotionStamps.TryGetValue(system, out int scopedStamp) || scopedStamp != stamp))
+        {
+            return false;
+        }
         Trim();
         var ship = Ship(pilotId, now);
         if (!database.MotionStamps.TryGetValue(ship.SystemId, out int motion) || motion != stamp)

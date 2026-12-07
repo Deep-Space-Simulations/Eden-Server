@@ -257,6 +257,40 @@ public sealed class NpcCombatTests
         Assert.Equal(f.Clock.Now + 2500 * TimeSpan.TicksPerMillisecond, world.Set<NpcAggression>().Single().ReadyAt);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NpcFireFallsBackWithoutHydratingAnUnstampedCombatShip(bool staleMotionStamp)
+    {
+        using Fixture f = new();
+        f.Aggress();
+        f.Clock.Milliseconds = 7500;
+        const int stamp = 8;
+        var database = f.Db.Services.GetRequiredService<WorldDatabase>();
+        using LiveWorld live = new(database, f.Clock, _ => { });
+        if (staleMotionStamp)
+        {
+            database.MotionStamps[f.Npc.SystemId] = stamp - 1;
+        }
+
+        var runtime = live.CombatForSystem(f.Npc.SystemId)!;
+        using (var metrics = Eden.Infrastructure.Diagnostics.SessionPerformance.Begin("unstamped NPC fire", _ => { }, force: true)!)
+        {
+            Assert.False(
+                runtime.FireNpc(Fixture.PilotId, Fixture.ShipId, f.Npc.Id, SpacePosition.Zero, f.Clock.Now, 0.5, stamp, out var shot)
+            );
+            Assert.Null(shot);
+            Assert.Equal((0, 0, 0), (metrics.Commands, metrics.Connections, metrics.FittingCalculations));
+        }
+
+        var combat = f.Db.Services.GetRequiredService<INpcCombat>();
+        var paid = Assert.IsType<NpcShot>(
+            combat.Fire(Fixture.PilotId, Fixture.ShipId, f.Npc.Id, SpacePosition.Zero, f.Clock.Now, 0.5, stamp)
+        );
+        Assert.Equal(2.475, paid.Applied, 8);
+        Assert.Null(combat.Fire(Fixture.PilotId, Fixture.ShipId, f.Npc.Id, SpacePosition.Zero, f.Clock.Now, 0.5, stamp));
+    }
+
     [Fact]
     public void IntegratedNpcWeaponDoesDamageWithoutInventingATurretGraphic()
     {

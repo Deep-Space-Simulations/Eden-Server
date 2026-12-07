@@ -11,6 +11,7 @@ using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Propulsion;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -130,6 +131,64 @@ public sealed class ResidentFitTests
             world.Set<WorldTackle>().ExecuteDelete();
         }
         Assert.Equal(initial, f.Fitting.ShipAttributes(90000001)[DogmaAttributeId.MaxVelocity]);
+    }
+
+    [Fact]
+    public void ResidentFitReadsPendingTackleRetargetAndRemoval()
+    {
+        using PilotCombatTests.Fixture f = new(liveWorld: true);
+        var database = new WorldDatabase(f.Db.Path);
+        using (CatalogDbContext writable = new(database.CatalogPath, writable: true))
+        {
+            writable.Database.ExecuteSql(
+                $"INSERT OR IGNORE INTO DogmaAttribute(Id,Name) VALUES({(int)DogmaAttributeId.StasisWebifierResistance},{"webResistance"})"
+            );
+            writable.Database.ExecuteSql(
+                $"INSERT OR REPLACE INTO TypeAttribute VALUES(601,{(int)DogmaAttributeId.StasisWebifierResistance},{1d})"
+            );
+        }
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var other = f.Db.Store.FindPilot(1000002)!;
+        var live = LiveWorld.Find(f.Db.Path)!;
+        using (var original = live.Economy.Begin(new(pilots: [pilot.PilotId], ships: [pilot.ShipId, other.ShipId])))
+        {
+            original.Add(
+                new WorldTackle
+                {
+                    ModuleId = f.Module,
+                    PilotId = pilot.PilotId,
+                    SourceShipId = pilot.ShipId,
+                    TargetId = other.ShipId,
+                    TargetKind = TackleTargetKind.Ship,
+                    Effect = DogmaEffect.StasisWebifier,
+                    WebPercent = -50,
+                    TypeId = (int)CombatWeaponType.CivilianGatlingRailgun,
+                }
+            );
+            original.Commit();
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        // The quiet fit does not yet request the web modifier's dogma definitions.
+        _ = catalog.Read(CatalogData.Client.Dogmaattributes, (long)DogmaAttributeId.MaxVelocity);
+        _ = catalog.Read(CatalogData.Client.Dogmaattributes, (long)DogmaAttributeId.StasisWebifierResistance);
+        using (var pending = live.Economy.Begin(new(pilots: [pilot.PilotId], ships: [pilot.ShipId, other.ShipId])))
+        {
+            double Speed() =>
+                FittingCalculation
+                    .Read(pending, catalog, pending.Pilots.Find(pilot.PilotId)!, retainSnapshot: false)
+                    .Graph.Attributes(pilot.ShipId)[DogmaAttributeId.MaxVelocity];
+
+            double initial = Speed();
+            Assert.True(initial > 0);
+            var tackle = pending.Set<WorldTackle>().Find(f.Module)!;
+            tackle.TargetId = pilot.ShipId;
+            using var metrics = SessionPerformance.Begin("pending resident tackle fit", _ => { }, force: true)!;
+            Assert.Equal(initial * 0.5, Speed(), 6);
+            pending.Remove(tackle);
+            Assert.Equal(initial, Speed());
+            Assert.Equal((0, 0, 2), (metrics.Commands, metrics.Connections, metrics.FittingCalculations));
+        }
+        Assert.Equal(other.ShipId, live.Economy.Inspect(world => world.Set<WorldTackle>().Find(f.Module)!.TargetId));
     }
 
     [Fact]

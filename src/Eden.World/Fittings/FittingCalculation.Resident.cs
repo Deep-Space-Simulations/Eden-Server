@@ -294,19 +294,16 @@ internal sealed partial record FittingCalculation
                 )
             );
         }
-        var activeRows = world
-            .Filter<ActiveFittedModule>(a => a.ShipId == ship.Id)
-            .AsEnumerable()
-            .Where(a => a.Reactive is null || a.ExpiresAt > 0)
-            .ToArray();
+        var resident = world as EconomyTransaction;
+        IEnumerable<ActiveFittedModule> activeEffects =
+            resident?.ActiveFitModules(ship.Id) ?? world.Filter<ActiveFittedModule>(a => a.ShipId == ship.Id).AsEnumerable();
+        var activeRows = activeEffects.Where(a => a.Reactive is null || a.ExpiresAt > 0).ToArray();
         var activeModules = activeRows.ToDictionary(a => a.ModuleId, a => a.Reactive is { Overloaded: false } ? 0 : a.ExpiresAt);
         var reactiveArmor = activeRows.Where(a => a.Reactive is not null).ToDictionary(a => a.ModuleId, a => a.Reactive!.Resonance);
-        var incoming = world
-            .Set<WorldTackle>()
-            .Where(t => t.TargetId == ship.Id && t.TargetKind == TackleTargetKind.Ship)
-            .AsEnumerable()
-            .Select(t => t.Module())
-            .ToArray();
+        IEnumerable<WorldTackle> tackle =
+            resident?.TackleOnShip(ship.Id)
+            ?? world.Set<WorldTackle>().Where(t => t.TargetId == ship.Id && t.TargetKind == TackleTargetKind.Ship).AsEnumerable();
+        var incoming = tackle.Select(t => t.Module()).ToArray();
         modifiers.AddRange(TackleDefinitions.Modifiers(ship.Id, incoming));
         var gunneryModules = modules.Where(m => m.RequiredSkills.Contains((int)CombatSkill.Gunnery)).Select(m => m.Item.Id).ToArray();
         foreach (var assistance in PilotRemoteAssistanceStore.Active(world, ship.Id))

@@ -52,12 +52,11 @@ internal sealed partial class NpcEwarStore
         );
     }
 
-    internal static IReadOnlyList<NpcEwarContact> Active(WorldAction world, long shipId) =>
-        world
-            .Set<WorldNpcEwar>()
-            .Where(e => e.TargetShipId == shipId && e.AppliedJson != null)
-            .AsNoTracking()
-            .AsEnumerable()
-            .Select(e => e.Contact()!)
-            .ToArray();
+    internal static IReadOnlyList<NpcEwarContact> Active(WorldAction world, long shipId)
+    {
+        var rows = world is EconomyTransaction resident
+            ? resident.NpcEwarOnShip(shipId)
+            : world.Set<WorldNpcEwar>().Where(e => e.TargetShipId == shipId && e.AppliedJson != null).AsNoTracking().AsEnumerable();
+        return rows.Select(e => e.Contact()!).ToArray();
+    }
 }

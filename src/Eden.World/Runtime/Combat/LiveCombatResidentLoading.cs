@@ -61,18 +61,33 @@ internal sealed partial class LiveCombatRuntime
     {
         using var phase = SessionPerformance.Phase("combat.hydrate.ship");
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var pilot = world.Pilots.Single(p => p.Id == pilotId);
+        var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidOperationException("Sequence contains no matching element");
         var hull = catalog.RequireItem(pilot.ActiveShip.TypeId);
-        var calculation = FittingCalculation.Read(world, catalog, pilot);
+        string? revision = world.FitRevision(pilotId);
+        var calculation = world.CachedFittingSnapshot(pilotId, pilot.ActiveShipId, revision) is null
+            ? FittingCalculation.Read(world, catalog, pilot)
+            : null;
         var attributes = PilotFittingStore.ShipAttributes(world, catalog, pilot, calculation: calculation, includeIncursion: false);
         var health = PilotHealthStore.Read(world, pilot.ActiveShipId, ShipHealth.DefenseFrom(attributes), now);
         var savedHealth = world.Set<ShipHealthState>().Find(pilot.ActiveShipId);
         var position = pilot.ActiveShip.Position;
-        var fitted = world.Set<OwnedItem>().Where(i => i.OwnerId == pilotId && i.LocationId == pilot.ActiveShipId).ToArray();
+        var items = (EconomySet<OwnedItem, EconomyOwnedItem>)world.Set<OwnedItem>();
+        var fitted = items.SelectIndexedRows(
+            items.IndexedKeys(nameof(OwnedItem.LocationId), pilot.ActiveShipId),
+            item => item.OwnerId == pilotId && item.LocationId == pilot.ActiveShipId,
+            item => item.OwnerId == pilotId && item.LocationId == pilot.ActiveShipId
+        );
         var turrets = new ResidentMap<long, LiveTurret>();
+        Dictionary<long, long> cooldowns = [];
+        var savedCooldowns = world.Set<ModuleCooldown>();
         foreach (var module in fitted)
         {
             _itemPilots[module.Id] = pilotId;
+            var cooldown = savedCooldowns.Find(module.Id);
+            if (cooldown is not null)
+            {
+                cooldowns.Add(module.Id, cooldown.ReadyAt);
+            }
             if (!InventoryDefinitions.IsHighSlot(module.FlagId))
             {
                 continue;
@@ -90,9 +105,16 @@ internal sealed partial class LiveCombatRuntime
             {
                 _itemPilots[charge.Id] = pilotId;
             }
-            var cooldown = world.Set<ModuleCooldown>().Find(module.Id);
             bool energy = type.GroupId == CombatDefinitions.EnergyWeaponGroup;
-            var values = PilotCombatStore.ModuleAttributes(world, catalog, pilotId, PilotInventoryStore.Read(catalog, module), calculation);
+            var values = PilotCombatStore.ModuleAttributes(
+                world,
+                catalog,
+                pilot,
+                PilotInventoryStore.Read(catalog, module),
+                charge,
+                cooldown,
+                calculation
+            );
             var damage = charge is null ? values : PilotFittingStore.ReadAttributes(catalog, charge.TypeId);
             int rounds =
                 energy ? 1
@@ -208,10 +230,7 @@ internal sealed partial class LiveCombatRuntime
         )
         {
             AutonomousPilot = pilot.AccountId == CapsuleerCommunityStore.MinerAccountId,
-            LocalCooldowns = world
-                .Set<ModuleCooldown>()
-                .Where(cooldown => fitted.Select(item => item.Id).Contains(cooldown.ModuleId))
-                .ToDictionary(cooldown => cooldown.ModuleId, cooldown => cooldown.ReadyAt),
+            LocalCooldowns = cooldowns,
         };
         _shipPilots[pilot.ActiveShipId] = pilotId;
         return result;

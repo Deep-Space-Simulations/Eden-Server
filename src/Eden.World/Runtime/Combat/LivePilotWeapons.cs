@@ -99,7 +99,7 @@ internal sealed partial class LiveCombatRuntime
         var recent = DroneTriggers(ship).Incoming;
         var aggression = Aggression();
         return (recent.At > 0 && recent.At + CrimewatchRules.PvpDuration.Ticks > now && aggression.ContainsKey(recent.OtherId))
-            || aggression.Values.Any(attack => attack.ShipId == ship);
+            || aggression.HasTarget(ship);
     }
 
     internal LiveCombatNpc? RattingNpc(long id, long now) => Npc(id, now);

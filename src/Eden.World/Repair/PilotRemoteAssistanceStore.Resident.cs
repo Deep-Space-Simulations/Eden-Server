@@ -56,14 +56,11 @@ internal sealed partial class PilotRemoteAssistanceStore
         }
     }
 
-    internal static IReadOnlyList<RemoteAssistanceContact> Active(WorldAction world, long shipId) =>
-        Array.AsReadOnly(
-            world
-                .Filter<WorldRemoteAssistance>(e => e.TargetId == shipId)
-                .OrderBy(e => e.ModuleId)
-                .AsNoTracking()
-                .AsEnumerable()
-                .Select(e => e.Contact())
-                .ToArray()
-        );
+    internal static IReadOnlyList<RemoteAssistanceContact> Active(WorldAction world, long shipId)
+    {
+        var rows = world is EconomyTransaction resident
+            ? resident.RemoteAssistanceOnShip(shipId).OrderBy(e => e.ModuleId)
+            : world.Filter<WorldRemoteAssistance>(e => e.TargetId == shipId).OrderBy(e => e.ModuleId).AsNoTracking().AsEnumerable();
+        return Array.AsReadOnly(rows.Select(e => e.Contact()).ToArray());
+    }
 }

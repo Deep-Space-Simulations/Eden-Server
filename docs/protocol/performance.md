@@ -65,6 +65,40 @@ timed separately. The lower allocation and CPU costs come from one matched pair.
 
 Not performed; agent client testing is disabled.
 
+### Resident NPC aggression and fitting reads
+
+The combat runtime maintains NPC and target-ship indexes for the same committed aggression entries. Electronic
+warfare, retaliation, and quiet-belt checks use the target index. Reload reads committed aggression, and a
+rolled-back action cannot populate or retain an incorrect target entry. A scoped NPC firing call can detect a
+missing or stale motion stamp before loading a combat ship. The ordinary fallback still settles the shot.
+
+Combat ship hydration reuses a fitting snapshot at a matching revision and reads loaded ammunition and
+cooldowns once. Active modules, tackle, electronic warfare, and remote assistance use existing resident indexes
+with transaction-local changes visible to the fitting calculation.
+
+#### Automated validation
+
+The exact `NpcFireFallsBackWithoutHydratingAnUnstampedCombatShip`,
+`WarmResidentAggressorsSeeOnlyCommittedTargetChanges`, and
+`ResidentFitReadsPendingTackleRetargetAndRemoval` filters passed four cases in 8.68 seconds after a
+35.06-second build. The cases cover missing and mismatched motion stamps, exact-once paid fire, a cold
+lookup inside a rolled-back action, same-tick retargeting, and warmed fitting reads with zero SQL.
+The expanded combat, fitting, drone, electronic warfare, ammunition, and offscreen miner selection passed
+274 cases in 2 minutes including the build. Both Debug and Release built without warnings. Both Python policy
+suites and changed-file CSharpier and width checks passed.
+
+The next 150-second replay used the same checkpoint, observer workload, and process settings. It held all
+12,251 scheduled bots and advanced every tracked job with no scheduler failures. It completed 234,443 actions,
+5,750 paid mining collections, and four deliveries. Allocation fell from 272,813 to 260,450 bytes per action
+relative to the preceding milestone. Process CPU was 128.9 seconds, compared with 128.2 seconds. The
+final-half oldest-job p95 was 198 ms and the maximum was 537 ms. Frame and market p99 were 56 ms and
+475 ms. All three slowest market requests arrived in the same second. Warm requests recorded zero SQL,
+connections, or fitting builds. The replay took 3 minutes 47 seconds including preparation and final save.
+
+#### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Offscreen docked hauler resume
 
 The scheduler can resume an unloaded offscreen hauler from resident state when its active ship is docked and its

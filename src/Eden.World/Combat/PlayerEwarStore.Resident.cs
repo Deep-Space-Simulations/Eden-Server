@@ -100,14 +100,10 @@ internal sealed partial class PlayerEwarStore
 
     internal static IReadOnlyList<ElectronicWarfareContact> Active(WorldAction world, long targetId)
     {
-        var fitted = world
-            .Set<WorldPlayerEwar>()
-            .Where(e => e.TargetId == targetId)
-            .OrderBy(e => e.ModuleId)
-            .AsNoTracking()
-            .AsEnumerable()
-            .Select(e => e.Contact())
-            .ToArray();
+        var rows = world is EconomyTransaction resident
+            ? resident.PlayerEwarOnTarget(targetId).OrderBy(e => e.ModuleId)
+            : world.Set<WorldPlayerEwar>().Where(e => e.TargetId == targetId).OrderBy(e => e.ModuleId).AsNoTracking().AsEnumerable();
+        var fitted = rows.Select(e => e.Contact()).ToArray();
         return world.Set<SavedWebification>().Find(targetId) is { } web && web.ExpiresAt > world.FittingTime
             ? [.. fitted, WebificationPersistence.Contact(web)]
             : fitted;

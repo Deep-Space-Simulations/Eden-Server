@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Eden.Data.World.Combat;
+using Eden.Data.World.Combat.Npcs;
+using Eden.Gameplay.Combat;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +19,38 @@ internal sealed record EconomyNpcAggression(
 
 internal sealed partial class ResidentEconomy
 {
+    internal Dictionary<long, LiveAggression> CommittedNpcAggressions(int? system) =>
+        Inspect(
+            _ =>
+            {
+                var aggressions = (EconomyTable<NpcAggression, EconomyNpcAggression>)_tables[typeof(NpcAggression)];
+                var keys = system is int id
+                    ? ((EconomyTable<WorldNpc, EconomyWorldNpc>)_tables[typeof(WorldNpc)]).Indexed(nameof(WorldNpc.SystemId), id)
+                    : aggressions.Keys;
+                Dictionary<long, LiveAggression> rows = [];
+                foreach (var key in keys)
+                {
+                    if (aggressions.Snapshot(key) is { } row)
+                    {
+                        rows.Add(
+                            row.NpcId,
+                            new(
+                                row.NpcId,
+                                row.TargetShipId,
+                                row.ReadyAt,
+                                row.MissileReadyAt,
+                                row.LastShotAt,
+                                row.LastTargetId,
+                                row.SustainedCycles
+                            )
+                        );
+                    }
+                }
+                return rows;
+            },
+            TransactionParticipants.None
+        );
+
     private static void ProjectNpcAggression(WorldDbContext world, IReadOnlyList<EconomyChange<EconomyNpcAggression>> changes)
     {
         foreach (var batch in changes.Chunk(ProjectionBatchSize))

@@ -39,10 +39,12 @@ internal sealed partial class LiveCombatRuntime
         {
             return null;
         }
-        List<NpcEwarSource> sources = [];
-        foreach (var aggression in Aggression().Values.Where(a => a.ShipId == shipId))
+        var aggressions = Aggression();
+        List<NpcEwarSource>? sources = null;
+        foreach (long npcId in aggressions.Targeting(shipId))
         {
-            var npc = Npc(aggression.NpcId, now);
+            var aggression = aggressions[npcId];
+            var npc = Npc(npcId, now);
             if (
                 npc is not { Available: true }
                 || NpcPopulationRules.IsCivilian(npc.Role)
@@ -53,7 +55,7 @@ internal sealed partial class LiveCombatRuntime
             {
                 continue;
             }
-            sources.Add(
+            (sources ??= []).Add(
                 new(
                     npc.Id,
                     npc.TypeId,
@@ -68,6 +70,6 @@ internal sealed partial class LiveCombatRuntime
                 )
             );
         }
-        return sources;
+        return sources ?? (IReadOnlyList<NpcEwarSource>)[];
     }
 }

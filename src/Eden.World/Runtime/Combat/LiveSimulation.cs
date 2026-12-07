@@ -316,7 +316,7 @@ internal sealed partial class LiveCombatRuntime
             ships,
             objects,
             npcs,
-            Aggression(),
+            Aggression().ByNpc,
             Effective(npcs),
             vacant,
             shields is null ? null : shields.Constrain
@@ -682,12 +682,9 @@ internal sealed partial class LiveCombatRuntime
             {
                 return false;
             }
-            foreach (var aggression in aggressions.Values)
+            if (aggressions.HasTarget(ship))
             {
-                if (aggression.ShipId == ship)
-                {
-                    return false;
-                }
+                return false;
             }
         }
         long area = belt.GetValueOrDefault();
@@ -946,7 +943,7 @@ internal sealed partial class LiveCombatRuntime
         PublishAcquisitions(aggression, additions);
     }
 
-    private void PublishAcquisitions(ResidentMap<long, LiveAggression> aggression, IReadOnlyList<LiveAggression> additions)
+    private void PublishAcquisitions(LiveAggressionIndex aggression, IReadOnlyList<LiveAggression> additions)
     {
         for (int index = 0; index < additions.Count; index++)
         {

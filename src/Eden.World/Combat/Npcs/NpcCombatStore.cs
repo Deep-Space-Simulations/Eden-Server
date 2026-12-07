@@ -273,7 +273,10 @@ internal sealed partial class NpcCombatStore(
         {
             return null;
         }
-        var pilot = world.Pilots.Single(p => p.Id == pilotId);
+        var pilot =
+            world is EconomyTransaction
+                ? world.Pilots.Find(pilotId) ?? throw new InvalidOperationException("Sequence contains no matching element")
+                : world.Pilots.Single(p => p.Id == pilotId);
         var npc = world.Set<WorldNpc>().Find(npcId);
         if (
             npc?.Navigation == NpcNavigationState.Warping
@@ -386,7 +389,7 @@ internal sealed partial class NpcCombatStore(
         {
             throw new InvalidDataException("Invalid NPC weapon cycle attributes.");
         }
-        var target = PilotFittingStore.ShipAttributes(world, catalog, pilotId, incursionTime: now);
+        var target = PilotFittingStore.ShipAttributes(world, catalog, pilot, incursionTime: now);
         var defense = ShipHealth.DefenseFrom(target);
         DamageVector damage = new(
             attributes.GetValueOrDefault(DogmaAttributeId.EmDamage),

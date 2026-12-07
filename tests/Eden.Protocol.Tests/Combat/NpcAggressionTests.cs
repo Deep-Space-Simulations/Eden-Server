@@ -30,6 +30,61 @@ public sealed class NpcAggressionTests
     private static readonly NpcTargetCandidate s_pilot = new(NpcCombatTests.Fixture.PilotId, NpcCombatTests.Fixture.ShipId);
     private static readonly NpcTargetCandidate s_wing = new(90000002, 1000000000002);
 
+    [Fact]
+    public void WarmResidentAggressorsSeeOnlyCommittedTargetChanges()
+    {
+        using NpcCombatTests.Fixture f = new(liveWorld: true, useTestClock: true);
+        int system = f.Npc.SystemId;
+        var live = LiveWorld.Find(f.Db.Path)!;
+        var runtime = live.CombatForSystem(system)!;
+        var encounters = f.Db.Services.GetRequiredService<INpcEncounters>();
+        long[] npcs = encounters.List(system, f.Clock.Now).Select(npc => npc.Id).Order().ToArray();
+        Assert.Equal(2, npcs.Length);
+        using (live.UseSystem(system))
+        using (live.Enter())
+        {
+            Assert.True(runtime.ClearResident(retainPositions: true));
+        }
+
+        ResidentMonitorAssertions.WithoutSql(() =>
+        {
+            using (var speculative = live.Economy.Begin(new(systems: [system])))
+            {
+                speculative.Add(NpcAggression.Start(npcs[0], s_pilot.ShipId, 7500, f.Clock.Now));
+                Assert.Empty(runtime.Aggressors(s_pilot.ShipId)!);
+            }
+            Assert.Empty(runtime.Aggressors(s_pilot.ShipId)!);
+
+            using (var start = live.Economy.Begin(new(systems: [system])))
+            {
+                foreach (long npc in npcs.Reverse())
+                {
+                    start.Add(NpcAggression.Start(npc, s_pilot.ShipId, 7500, f.Clock.Now));
+                }
+                start.Commit();
+            }
+            Assert.Equal(npcs, runtime.Aggressors(s_pilot.ShipId));
+            Assert.Empty(runtime.Aggressors(s_wing.ShipId)!);
+
+            using (var aborted = live.Economy.Begin(new(systems: [system])))
+            {
+                aborted.Set<NpcAggression>().Find(npcs[0])!.TargetShipId = s_wing.ShipId;
+            }
+            Assert.Equal(npcs, runtime.Aggressors(s_pilot.ShipId));
+            Assert.Empty(runtime.Aggressors(s_wing.ShipId)!);
+
+            using (var retarget = live.Economy.Begin(new(systems: [system])))
+            {
+                var aggressions = retarget.Set<NpcAggression>();
+                aggressions.Find(npcs[0])!.TargetShipId = s_wing.ShipId;
+                retarget.Remove(aggressions.Find(npcs[1])!);
+                retarget.Commit();
+            }
+            Assert.Empty(runtime.Aggressors(s_pilot.ShipId)!);
+            Assert.Equal([npcs[0]], runtime.Aggressors(s_wing.ShipId));
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
