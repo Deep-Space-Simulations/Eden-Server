@@ -136,6 +136,11 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
                 }
             );
         }
-        return new(agents.ToImmutableArray(), agents.ToFrozenDictionary(agent => agent.Id), characters.ToFrozenDictionary(), characterNames);
+        return new(
+            agents.ToImmutableArray(),
+            agents.ToFrozenDictionary(agent => agent.Id),
+            characters.ToFrozenDictionary(),
+            characterNames
+        );
     }
 }

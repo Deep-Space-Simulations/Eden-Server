@@ -432,7 +432,8 @@ public sealed class CapsuleerMinerTests(ITestOutputHelper output)
                 if (seconds >= 30000)
                 {
                     Assert.Fail(
-                        $"Completed {departures.Count} departures. Last work {current?.Activity}, trips {current?.Trips}, {current?.WaitingReason}."
+                        $"Completed {departures.Count} departures. Last work {current?.Activity}, trips "
+                            + $"{current?.Trips}, {current?.WaitingReason}."
                     );
                 }
                 if (current is { Activity: MinerActivity.Mining, PaidUntil: > 0 } && current.Trips > filledTrip)

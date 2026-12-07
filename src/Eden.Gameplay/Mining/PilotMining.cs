@@ -48,7 +48,7 @@ public sealed record MiningYield(
     MiningHoldFill HoldFill = default,
     IReadOnlyList<CorporationGoalProgressUpdate>? GoalProgress = null,
     bool ShipDestroyed = false
-  );
+);
 
 public interface IPilotMining
 {

@@ -43,8 +43,7 @@ internal sealed partial class LauncherStore
                     .Set<Pilot>()
                     .Include(p => p.ActiveShip)
                     .Where(p =>
-                        p.AccountId == accountId
-                        && !world.Set<SavedCharacterDeletion>().Any(d => d.PilotId == p.Id && d.DeletedAt != null)
+                        p.AccountId == accountId && !world.Set<SavedCharacterDeletion>().Any(d => d.PilotId == p.Id && d.DeletedAt != null)
                     )
                     .OrderBy(p => p.Id)
                     .ToArray();
@@ -69,12 +68,7 @@ internal sealed partial class LauncherStore
                     {
                         var constellation = database.Catalog.Constellations.GetValueOrDefault(sys.ConstellationId);
                         var region = database.Catalog.Regions.GetValueOrDefault(sys.RegionId);
-                        location = new(
-                            region,
-                            constellation is { } con ? con.Name : null,
-                            sys.Name,
-                            name
-                        );
+                        location = new(region, constellation is { } con ? con.Name : null, sys.Name, name);
                     }
                 }
             }
