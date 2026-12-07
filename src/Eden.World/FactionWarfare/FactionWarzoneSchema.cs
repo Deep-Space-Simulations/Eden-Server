@@ -40,7 +40,8 @@ internal static class FactionWarzoneSchema
         model.Entity<SavedMilitiaHubContribution>().ToTable("WorldMilitiaHubContribution").HasKey(row => new { row.NpcId, row.PilotId });
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world)
+    {
         world.Database.ExecuteSqlRaw(
             """
             CREATE TABLE IF NOT EXISTS WorldMilitiaRank(
@@ -57,13 +58,11 @@ internal static class FactionWarzoneSchema
                 SystemId INTEGER PRIMARY KEY,
                 Occupier INTEGER NOT NULL,
                 VictoryPoints INTEGER NOT NULL,
-                LoyaltyPoints INTEGER NOT NULL DEFAULT 0,
                 CapturedAt INTEGER);
             CREATE TABLE IF NOT EXISTS WorldMilitiaEnlistment(
                 PilotId INTEGER PRIMARY KEY REFERENCES WorldPilot(Id) ON DELETE CASCADE,
                 DirectFaction INTEGER,
-                DirectCooldownUntil INTEGER NOT NULL,
-                DirectEnlistmentStartedAt INTEGER NOT NULL DEFAULT 0);
+                DirectCooldownUntil INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS WorldMilitiaOrganization(
                 OwnerId INTEGER PRIMARY KEY,
                 Kind INTEGER NOT NULL,
@@ -127,4 +126,25 @@ internal static class FactionWarzoneSchema
                 PRIMARY KEY(NpcId, PilotId));
             """
         );
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldWarzoneOccupation')")
+                .AsEnumerable()
+                .Contains("LoyaltyPoints")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldWarzoneOccupation ADD COLUMN LoyaltyPoints INTEGER NOT NULL DEFAULT 0");
+        }
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldMilitiaEnlistment')")
+                .AsEnumerable()
+                .Contains("DirectEnlistmentStartedAt")
+        )
+        {
+            world.Database.ExecuteSqlRaw(
+                "ALTER TABLE WorldMilitiaEnlistment ADD COLUMN DirectEnlistmentStartedAt INTEGER NOT NULL DEFAULT 0"
+            );
+        }
+    }
 }
