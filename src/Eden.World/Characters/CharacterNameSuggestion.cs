@@ -115,10 +115,7 @@ internal sealed class CharacterNameSuggestion(INpcDirectory directory, WorldData
             }
 
             // Must not collide with any existing player character name.
-            bool playerTaken = WorldActionScope.Inspect(
-                database,
-                world => world.HasPilotName(candidate)
-            );
+            bool playerTaken = WorldActionScope.Inspect(database, world => world.HasPilotName(candidate));
             if (playerTaken)
             {
                 continue;

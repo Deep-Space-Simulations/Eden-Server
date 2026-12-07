@@ -76,6 +76,11 @@ internal sealed record StationGuestDeparted(StationGuest Guest) : PilotNotificat
     public override object?[] Arguments => [Guest];
 }
 
+internal sealed record DockingAccepted(long LocationId) : PilotNotification("OnDockingAccepted")
+{
+    public override object?[] Arguments => [LocationId];
+}
+
 internal sealed record ShipLabelChanged(long ShipId, string Label) : PilotNotification("OnCfgDataChanged")
 {
     public override object?[] Arguments => ["evelocations", new List<object?> { ShipId, new BlueUnicode(Label), null, 0d, 0d, 0d, null }];

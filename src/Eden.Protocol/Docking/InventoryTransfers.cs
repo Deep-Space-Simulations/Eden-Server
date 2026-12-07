@@ -267,10 +267,7 @@ internal sealed class InventoryTransfers(
             {
                 InventoryChangesWire.NotifyItemChange(
                     context,
-                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with
-                    {
-                        Previous = detached
-                    } : change,
+                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with { Previous = detached } : change,
                     qaVoidCargo: qaVoidCargo
                 );
             }

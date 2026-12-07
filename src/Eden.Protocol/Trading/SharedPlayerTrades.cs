@@ -367,12 +367,7 @@ internal sealed class SharedPlayerTrades
     }
 
     private static void NotifyStackSize(Trade trade, InventoryRow row, int previous) =>
-        trade.Notify(
-            new ItemChanged(
-                row,
-                new Dictionary<InventoryColumn, long> { [InventoryColumn.StackSize] = previous }
-            )
-        );
+        trade.Notify(new ItemChanged(row, new Dictionary<InventoryColumn, long> { [InventoryColumn.StackSize] = previous }));
 
     private static void NotifyRemovedStack(Trade trade, InventoryRow row) =>
         trade.Notify(

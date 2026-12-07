@@ -232,8 +232,7 @@ public sealed class CorporationGoalRewardTests
             {
                 ContributionMethods =
                 {
-                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types
-                        .MineOreContributionMethod(),
+                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types.MineOreContributionMethod(),
                 },
             },
         }.ToByteString();
@@ -247,39 +246,15 @@ public sealed class CorporationGoalRewardTests
             },
         }.ToByteString();
 
-        var goals = new[]
-        {
-            SavedGoal(1, mineOreConfig),
-            SavedGoal(2, harvestGasConfig),
-        };
+        var goals = new[] { SavedGoal(1, mineOreConfig), SavedGoal(2, harvestGasConfig) };
 
         // Ore mining advances MineOre goal
-        var oreResult = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            1230,
-            30000001,
-            false,
-            100,
-            1
-        );
+        var oreResult = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 1230, 30000001, false, 100, 1);
         Assert.Single(oreResult);
         Assert.Equal(100UL, oreResult[0].CurrentProgress);
 
         // Gas mining advances the HarvestGas goal but not the MineOre goal
-        var gasResult = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            1230,
-            30000001,
-            true,
-            100,
-            1
-        );
+        var gasResult = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 1230, 30000001, true, 100, 1);
         Assert.Single(gasResult);
         Assert.Equal(100UL, gasResult[0].CurrentProgress);
     }
@@ -294,8 +269,7 @@ public sealed class CorporationGoalRewardTests
             {
                 ContributionMethods =
                 {
-                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types
-                        .MineOreContributionMethod
+                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types.MineOreContributionMethod
                     {
                         FreeOreType = false,
                         Ore = new Goal.GoalSelectorIdentifier { Sequential = 1230 },
@@ -311,8 +285,7 @@ public sealed class CorporationGoalRewardTests
             {
                 ContributionMethods =
                 {
-                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types
-                        .MineOreContributionMethod
+                    new Goal.GoalContributionConfiguration.Types.MineOreContributionConfiguration.Types.MineOreContributionMethod
                     {
                         FreeSolarSystem = false,
                         SolarSystem = new Goal.GoalSelectorIdentifier { Sequential = 30000001 },
@@ -321,90 +294,48 @@ public sealed class CorporationGoalRewardTests
             },
         }.ToByteString();
 
-        var goals = new[]
-        {
-            SavedGoal(1, restrictedOreConfig),
-            SavedGoal(2, restrictedSystemConfig),
-        };
+        var goals = new[] { SavedGoal(1, restrictedOreConfig), SavedGoal(2, restrictedSystemConfig) };
 
         // Wrong ore type: system-restricted goal still matches (no ore restriction on it)
-        var wrongOre = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            9999,
-            30000001,
-            false,
-            100,
-            1
-        );
+        var wrongOre = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 9999, 30000001, false, 100, 1);
         Assert.Single(wrongOre);
 
         // Correct ore type advances ore-restricted goal; system-restricted goal also matches
-        var rightOre = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            1230,
-            30000001,
-            false,
-            100,
-            1
-        );
+        var rightOre = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 1230, 30000001, false, 100, 1);
         Assert.Equal(2, rightOre.Count);
 
         // Wrong solar system: ore-restricted goal still matches (no system restriction on it)
-        var wrongSystem = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            1230,
-            99999999,
-            false,
-            100,
-            1
-        );
+        var wrongSystem = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 1230, 99999999, false, 100, 1);
         Assert.Single(wrongSystem);
 
         // Correct solar system advances system-restricted goal; ore-restricted goal also matches
-        var rightSystem = CorporationMiningGoalProgress.Record(
-            goals,
-            () => new long[] { 1000001 },
-            1,
-            1,
-            1230,
-            30000001,
-            false,
-            100,
-            1
-        );
+        var rightSystem = CorporationMiningGoalProgress.Record(goals, () => new long[] { 1000001 }, 1, 1, 1230, 30000001, false, 100, 1);
         Assert.Equal(2, rightSystem.Count);
     }
 
     private static SavedCorporationGoal SavedGoal(int id, ByteString configuration)
     {
         var row = new SavedCorporationGoal { Id = id, CorporationId = 1 };
-        row.Write(new CorporationGoal(
-            Guid.NewGuid(),
-            1,
-            1,
-            1,
-            "Test",
-            "Test",
-            1000,
-            0,
-            ImmutableArray.Create(configuration.ToByteArray()),
-            0,
-            null,
-            null,
-            null,
-            null,
-            CorporationGoalState.Active,
-            null
-        ));
+        row.Write(
+            new CorporationGoal(
+                Guid.NewGuid(),
+                1,
+                1,
+                1,
+                "Test",
+                "Test",
+                1000,
+                0,
+                ImmutableArray.Create(configuration.ToByteArray()),
+                0,
+                null,
+                null,
+                null,
+                null,
+                CorporationGoalState.Active,
+                null
+            )
+        );
         return row;
     }
 }

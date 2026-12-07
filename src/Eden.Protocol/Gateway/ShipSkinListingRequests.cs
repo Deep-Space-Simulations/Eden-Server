@@ -12,15 +12,18 @@ internal static class ShipSkinListingRequests
 
     internal static GatewayReply? Read(string type, ByteString payload)
     {
-        if (type is not (
-            Api + "GetAllRequest"
-            or Api + "GetAllOwnedRequest"
-            or Api + "GetRequest"
-            or Api + "CancelListingRequest"
-            or Api + "InitiateCreateListingRequest"
-            or Api + "InitiatePurchaseListingRequest"
-            or AdminApi + "SetExpirationRequest"
-        ))
+        if (
+            type
+            is not (
+                Api + "GetAllRequest"
+                or Api + "GetAllOwnedRequest"
+                or Api + "GetRequest"
+                or Api + "CancelListingRequest"
+                or Api + "InitiateCreateListingRequest"
+                or Api + "InitiatePurchaseListingRequest"
+                or AdminApi + "SetExpirationRequest"
+            )
+        )
         {
             return null;
         }

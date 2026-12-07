@@ -2188,6 +2188,7 @@ internal sealed partial class FlightSession(
                     {
                         case DockingAttempt.Docked docked:
                             Pilot = docked.Pilot;
+                            NotificationsBeforeFlight.Add(new DockingAccepted(docked.Pilot.DockedLocationId));
                             break;
                         case DockingAttempt.Denied failure:
                             return new PilotCallResult.NamedFailure(
@@ -2201,6 +2202,7 @@ internal sealed partial class FlightSession(
                 else
                 {
                     SetPosition(null);
+                    NotificationsBeforeFlight.Add(new DockingAccepted(station));
                 }
                 LeaveSpace();
                 _navigation.Dock();

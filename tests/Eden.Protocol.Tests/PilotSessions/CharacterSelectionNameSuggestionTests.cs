@@ -33,14 +33,7 @@ public sealed class CharacterSelectionNameSuggestionTests
         );
     }
 
-    private static void AddNpcCharacter(
-        CatalogDbContext catalog,
-        long id,
-        string name,
-        int gender,
-        int bloodline,
-        int corporation
-    )
+    private static void AddNpcCharacter(CatalogDbContext catalog, long id, string name, int gender, int bloodline, int corporation)
     {
         long nameId = id + 1_000_000;
         catalog.Add(
