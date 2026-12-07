@@ -147,6 +147,7 @@ public sealed class ServerPerformanceTests
         Assert.Equal(world.LastCheckpoint.CompletedAt, checkpoint.CompletedAt);
         Assert.Equal(world.LastCheckpoint.Wait, checkpoint.Wait);
         Assert.Equal(world.LastCheckpoint.Capture, checkpoint.Capture);
+        Assert.Equal(world.LastCheckpoint.Copy, checkpoint.Copy);
         Assert.Equal(world.LastCheckpoint.Projection, checkpoint.Projection);
         Assert.Equal(world.LastCheckpoint.Write, checkpoint.Write);
         Assert.True(checkpoint.Bytes > 0);

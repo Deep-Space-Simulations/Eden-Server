@@ -19,9 +19,8 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     DELETE FROM WorldNpcMiningCargo
-                    WHERE EXISTS (SELECT 1 FROM json_each({deleted}) WHERE
-                        WorldNpcMiningCargo.NpcId=json_extract(value,'$.Id') AND
-                        WorldNpcMiningCargo.TypeId=json_extract(value,'$.Part')
+                    WHERE (NpcId,TypeId) IN (
+                        SELECT json_extract(value,'$.Id'),json_extract(value,'$.Part') FROM json_each({deleted})
                     )
                     """
                 );

@@ -49,12 +49,7 @@ internal sealed partial class LiveWorld
             database.Open();
             if (captureFile is not null)
             {
-                // This image can be regenerated after a crash. The completed file
-                // is synced before it replaces the saved world.
-                using var configure = database.CreateCommand();
-                configure.CommandText = "PRAGMA synchronous=OFF";
-                SessionPerformance.CheckpointMetadataCommand(configure.CommandText);
-                configure.ExecuteNonQuery();
+                ConfigureCheckpointScratch(database);
             }
             if (_walCheckpointSource)
             {

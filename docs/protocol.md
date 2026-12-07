@@ -1332,6 +1332,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Session performance and resident state
 
+- [Checkpoint projection and staging writes](protocol/performance.md#checkpoint-projection-and-staging-writes)
 - [Interrupted checkpoint file recovery](protocol/performance.md#interrupted-checkpoint-file-recovery)
 - [Maintenance and checkpoint failure isolation](protocol/performance.md#maintenance-and-checkpoint-failure-isolation)
 - [Runtime admission and checkpoint recovery](protocol/performance.md#runtime-admission-and-checkpoint-recovery)

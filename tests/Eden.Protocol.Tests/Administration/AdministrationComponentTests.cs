@@ -169,6 +169,7 @@ public sealed class AdministrationComponentTests
                 TimeSpan.FromMilliseconds(2),
                 TimeSpan.FromMilliseconds(3),
                 TimeSpan.FromMilliseconds(4),
+                TimeSpan.FromMilliseconds(5),
                 1024 * 1024
             );
             string failed = await Render(
@@ -185,10 +186,9 @@ public sealed class AdministrationComponentTests
             Assert.Contains("1.0 MiB/s", failed);
             Assert.Contains("last checkpoint failed", failed);
             Assert.Contains("generation 42", failed);
-            Assert.Contains("Projection outside owner", failed);
-            Assert.Contains("3.00 ms", failed);
-            Assert.Contains("File write", failed);
-            Assert.Contains("4.00 ms", failed);
+            Assert.Contains("<dt>Database copy</dt><dd>3.00 ms</dd>", failed);
+            Assert.Contains("<dt>Apply resident changes</dt><dd>4.00 ms</dd>", failed);
+            Assert.Contains("<dt>File write and sync</dt><dd>5.00 ms</dd>", failed);
             Assert.DoesNotContain("Resident checkpoint diagnostics are unavailable for this host", failed);
         });
     }

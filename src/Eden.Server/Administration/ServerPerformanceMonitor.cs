@@ -27,6 +27,7 @@ public sealed record ServerCheckpointPerformance(
     DateTimeOffset CompletedAt,
     TimeSpan Wait,
     TimeSpan Capture,
+    TimeSpan Copy,
     TimeSpan Projection,
     TimeSpan Write,
     long Bytes
@@ -104,6 +105,7 @@ internal sealed class ServerPerformanceMonitor(
                         checkpoint.CompletedAt,
                         checkpoint.Wait,
                         checkpoint.Capture,
+                        checkpoint.Copy,
                         checkpoint.Projection,
                         checkpoint.Write,
                         checkpoint.Bytes

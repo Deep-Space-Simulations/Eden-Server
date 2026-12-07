@@ -60,8 +60,9 @@
                 <dl class="readings">
                     <div><dt>Owner wait</dt><dd>@Milliseconds(checkpoint.Wait)</dd></div>
                     <div><dt>Capture under owner</dt><dd>@Milliseconds(checkpoint.Capture)</dd></div>
-                    <div><dt>Projection outside owner</dt><dd>@Milliseconds(checkpoint.Projection)</dd></div>
-                    <div><dt>File write</dt><dd>@Milliseconds(checkpoint.Write)</dd></div>
+                    <div><dt>Database copy</dt><dd>@Milliseconds(checkpoint.Copy)</dd></div>
+                    <div><dt>Apply resident changes</dt><dd>@Milliseconds(checkpoint.Projection)</dd></div>
+                    <div><dt>File write and sync</dt><dd>@Milliseconds(checkpoint.Write)</dd></div>
                     <div><dt>Saved file size</dt><dd>@Memory(checkpoint.Bytes)</dd></div>
                 </dl>
             }

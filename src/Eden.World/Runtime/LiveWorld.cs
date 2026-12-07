@@ -1071,8 +1071,19 @@ internal sealed partial class LiveWorld : IDisposable
     {
         using var disk = WorldConnections.FileConnection(staging);
         disk.Open();
+        ConfigureCheckpointScratch(disk);
         snapshot.BackupDatabase(disk);
         UseStandaloneJournal(disk);
+    }
+
+    private static void ConfigureCheckpointScratch(SqliteConnection disk)
+    {
+        // The scratch image can be regenerated after a crash. Sync the completed
+        // standalone file once, before it replaces the saved world.
+        using var command = disk.CreateCommand();
+        command.CommandText = "PRAGMA synchronous=OFF";
+        SessionPerformance.CheckpointMetadataCommand(command.CommandText);
+        command.ExecuteNonQuery();
     }
 
     private static void UseStandaloneJournal(SqliteConnection disk)

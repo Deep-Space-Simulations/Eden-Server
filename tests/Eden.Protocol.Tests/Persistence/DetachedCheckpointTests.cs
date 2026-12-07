@@ -17,6 +17,51 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class DetachedCheckpointTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckpointDeletesOnlyRemovedMissilesAcrossProjectionBatches(bool diskCapture)
+    {
+        const long first = MissileDefinitions.FirstProjectileId;
+        const int count = 132;
+        TestClock clock = new();
+        using TestWorld fixture = new();
+        long pilot = fixture.Store.FindPilot(1000001)!.PilotId;
+        using (WorldDbContext world = new(fixture.Path))
+        {
+            world.AddRange(
+                Enumerable
+                    .Range(0, count)
+                    .Select(index => new WorldMissile
+                    {
+                        Id = first + index,
+                        PilotId = pilot,
+                        EndedAt = index is 0 or 129 ? null : clock.Now,
+                        Snapshot = "{}",
+                    })
+            );
+            world.SaveChanges();
+        }
+
+        using LiveWorld live = new(new(fixture.Path), new CheckpointClock(clock), _ => { }, diskCheckpointCapture: diskCapture);
+        using (var action = live.Economy.Begin())
+        {
+            action.RemoveRange(action.Filter<WorldMissile>(missile => missile.EndedAt != null));
+            action.Commit();
+        }
+        await live.FlushAsync();
+
+        Assert.Equal(new[] { first, first + 129 }, ReadIds(fixture.Path));
+        Assert.Equal(Enumerable.Range(0, count).Select(index => first + index), ReadIds(fixture.Path + ".previous"));
+
+        static long[] ReadIds(string path)
+        {
+            using var connection = WorldConnections.FileConnection(path);
+            using WorldDbContext saved = new(connection);
+            return saved.Set<WorldMissile>().OrderBy(missile => missile.Id).Select(missile => missile.Id).ToArray();
+        }
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(128)]
     public async Task NpcSlotReplacementsSurviveCheckpointAndDisconnect(int interveningChanges)

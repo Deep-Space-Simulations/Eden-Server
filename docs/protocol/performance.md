@@ -284,6 +284,45 @@ Not performed; agent client testing is disabled.
 The maintenance runner checked for connected players before pausing the public server. The public container
 restarted after the isolated replay and all three game listeners returned.
 
+## Checkpoint projection and staging writes
+
+The World checkpoint panel includes the SQLite copy, the time to apply captured resident changes to that
+copy, and the time to sync and install the save. Disk capture writes the copy directly to a scratch file.
+Memory capture writes the projected copy to a scratch file at the final stage. Both paths sync the completed
+standalone database before atomic replacement. SQLite skips its internal sync on disposable scratch connections.
+
+Missile history, NPC mining membership and cargo, and spatial navigation projection delete the captured keys
+through their primary-key indexes. The previous queries scanned each table for every batch of keys. The cargo
+delete uses both columns of its key, so other cargo types on the same NPC are preserved.
+
+An isolated Windows probe used the frozen December 7 replay save. Removing the same 2,593 missile rows in
+128-key batches took a median of 2,344 ms with the old SQL and 8.1 ms with indexed deletes across seven warmed
+trials per version. Each trial verified the 1,047 surviving rows and restored all 3,640 rows on rollback.
+Prepared query plans on the frozen save confirmed indexed lookups for the three other affected tables as well.
+
+A separate .NET probe copied the same 832.3 MiB memory image to disk and performed a durable flush and atomic
+replacement in every run. Median write time over five alternating trials per version went from 2.99 s to
+2.81 s when SQLite skipped its scratch sync. Individual timings varied with storage load. These probes measure
+the selected delete and file-write stages in isolation.
+
+### Automated validation
+
+`CheckpointDeletesOnlyRemovedMissilesAcrossProjectionBatches` passed both capture modes in 9.67 s. The focused
+selection passed 127 tests in 66.60 s after a warning-free 11.45 s solution build. It covered detached and incremental
+checkpoints, file replacement and recovery, launcher authentication during saves, NPC missile and mining cleanup,
+spatial modules, and the performance panel. Both Python policy suites passed all 18 checks. Changed C# files
+passed CSharpier. The repository-wide checks reported existing formatting and line-width issues in other files.
+
+The Release `ProfileSavedSpaceSessionFrames` comparison used the same disk-backed frozen world and pilot.
+The baseline and updated tests passed in 158.40 s and 119.35 s. Each measured 100 frames and reached the same
+position and velocity. The ten instrumented warm frames on each build issued zero SQL commands, opened zero
+connections, and rebuilt zero fittings. Median frame time was 0.881 ms and 0.733 ms respectively.
+
+The separate checkpoint in each run saved 872,919,040 bytes with 379 SQL commands and zero connection opens.
+Baseline copy, projection, and write times were 1.52 s, 0.293 s, and 1.47 s. The updated run took 1.22 s,
+0.344 s, and 1.42 s. These two checkpoints applied other resident changes. The delete and memory-staging gains
+come from the isolated probes above. Replay outputs are in ignored `artifacts/checkpoint-validation-20261207/`.
+
 ## Saved bot rosters and capacity memory
 
 The sustained replay can prepare a reusable fixture on a private copy of an existing Standard-market world.
