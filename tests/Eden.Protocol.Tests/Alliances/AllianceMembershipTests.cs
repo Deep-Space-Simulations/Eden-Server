@@ -679,4 +679,42 @@ public sealed class AllianceMembershipTests
         Assert.Equal(0, metrics.Connections);
         Assert.Equal(0, metrics.FittingCalculations);
     }
+
+    [Fact]
+    public void EmploymentRecordRowsCarryTheAllianceDeletedFlag()
+    {
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        int corporation = Corporation(world);
+        var alliances = world.Services.GetRequiredService<IAlliances>();
+        var membership = world.Services.GetRequiredService<IAllianceMembership>();
+        int alliance = alliances.Create(Ceo, Details()).Alliance.Id;
+
+        // A corporation whose former alliance has since closed must report the closure, because the
+        // info window reads `deleted` off every employment record and otherwise raises AttributeError.
+        using (var action = world.Services.GetRequiredService<LiveWorld>().Economy.Begin(TransactionParticipants.None))
+        {
+            action.Set<SavedAlliance>().Find(alliance)!.ClosedAt = clock.Now;
+            action.Commit();
+        }
+
+        var history = membership.History(corporation);
+        Assert.Contains(history, row => row.AllianceId == alliance && row.Deleted);
+        Assert.Null(history[^1].AllianceId);
+        Assert.False(history[^1].Deleted);
+
+        using CorporationTestClient client = new(world, 1000001);
+        var reply = Assert.IsType<PilotCallResult.Success>(
+            client.CallService("allianceRegistry", "GetEmploymentRecord", [(long)corporation])
+        );
+        var rows = Assert
+            .IsType<List<object?>>(Assert.IsType<AllianceHistoryReply>(reply.Reply).ToBlue())
+            .Select(row => BlueRead.Fields(Assert.IsType<BlueInstance>(row).State))
+            .ToArray();
+        var joined = Assert.Single(rows, fields => fields["allianceID"] is not null);
+        Assert.Equal(alliance, Convert.ToInt32(joined["allianceID"]));
+        Assert.True(Assert.IsType<bool>(joined["deleted"]));
+        var founded = Assert.Single(rows, fields => fields["allianceID"] is null);
+        Assert.False(Assert.IsType<bool>(founded["deleted"]));
+    }
 }

@@ -266,11 +266,17 @@ internal sealed partial class AllianceStore
             .Find(database.Path)
             ?.Economy.Inspect(world =>
             {
+                var alliances = world.Set<SavedAlliance>();
                 var rows = world
                     .Filter<SavedAllianceHistory>(row => row.CorporationId == corporationId)
                     .OrderByDescending(row => row.StartedAt)
                     .ThenByDescending(row => row.Id)
-                    .Select(row => new AllianceHistory(row.AllianceId, row.StartedAt))
+                    .AsEnumerable()
+                    .Select(row => new AllianceHistory(
+                        row.AllianceId,
+                        row.StartedAt,
+                        row.AllianceId is int id && alliances.Find(id)?.ClosedAt is not null
+                    ))
                     .ToList();
                 if (world.Set<SavedCorporation>().Find(corporationId) is { } corporation)
                 {

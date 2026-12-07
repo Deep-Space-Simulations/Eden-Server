@@ -19,7 +19,8 @@ public sealed record AllianceApplication(
     long? EffectiveAt
 );
 
-public sealed record AllianceHistory(int? AllianceId, long StartedAt);
+// Deleted marks an alliance that has since closed, which the client shows as "Alliance Closed".
+public sealed record AllianceHistory(int? AllianceId, long StartedAt, bool Deleted = false);
 
 public sealed record AllianceChange(
     long Id,
