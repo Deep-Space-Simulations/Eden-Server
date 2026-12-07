@@ -29,6 +29,11 @@ message SetRequest {
 
 message SetResponse {}
 
+message CanEditRequest {}
+message CanEditResponse {
+  bool can_edit = 1;
+}
+
 message PaletteIdentifier {
   CorporationIdentifier corporation = 1;
 }
