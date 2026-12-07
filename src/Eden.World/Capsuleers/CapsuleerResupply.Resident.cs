@@ -511,29 +511,11 @@ internal sealed partial class CapsuleerResupply
         }
         int region = catalog.RequireStation(station).RegionId;
         // Search actual existing orders; shopping never manufactures a remote stock history.
-        var stations = world
-            .Set<NpcMarketOrder>()
-            .Where(o => o.RegionId == region && !o.Bid && o.Remaining > 0 && Enumerable.Contains(types, o.TypeId))
-            .Select(o => o.StationId)
-            .ToArray()
-            .Concat(
-                world
-                    .Set<SavedPersonalOrder>()
-                    .Where(o =>
-                        o.RegionId == region
-                        && o.StationId <= int.MaxValue
-                        && !o.Bid
-                        && o.Remaining > 0
-                        && o.Status == PersonalOrderStatus.Open
-                        && Enumerable.Contains(types, o.TypeId)
-                    )
-                    .Select(o => (int)o.StationId)
-                    .ToArray()
-            )
-            .Distinct()
-            .Where(id => id != station);
+        var stations = world is EconomyTransaction resident
+            ? RegionalSupplyStations(resident, region, types.ToHashSet())
+            : RegionalSupplyStations(world, region, types);
         List<ShoppingCandidate> candidates = [];
-        foreach (int target in stations)
+        foreach (int target in stations.Where(id => id != station))
         {
             var route = CapsuleerTrafficRoutes.ToStation(
                 catalog,
@@ -566,6 +548,45 @@ internal sealed partial class CapsuleerResupply
             .FirstOrDefault()
             ?.Route;
     }
+
+    private static int[] RegionalSupplyStations(EconomyTransaction world, int region, IReadOnlySet<int> types) =>
+        world
+            .RegionalOrdersForTypes(region, types)
+            .Where(order => !order.Bid && order.Remaining > 0)
+            .Select(order => order.StationId)
+            .Concat(
+                world
+                    .RegionalPersonalOrdersForTypes(region, types)
+                    .Where(order =>
+                        order.StationId <= int.MaxValue && !order.Bid && order.Remaining > 0 && order.Status == PersonalOrderStatus.Open
+                    )
+                    .Select(order => (int)order.StationId)
+            )
+            .Distinct()
+            .ToArray();
+
+    private static int[] RegionalSupplyStations(WorldAction world, int region, int[] types) =>
+        world
+            .Set<NpcMarketOrder>()
+            .Where(order => order.RegionId == region && !order.Bid && order.Remaining > 0 && Enumerable.Contains(types, order.TypeId))
+            .Select(order => order.StationId)
+            .ToArray()
+            .Concat(
+                world
+                    .Set<SavedPersonalOrder>()
+                    .Where(order =>
+                        order.RegionId == region
+                        && order.StationId <= int.MaxValue
+                        && !order.Bid
+                        && order.Remaining > 0
+                        && order.Status == PersonalOrderStatus.Open
+                        && Enumerable.Contains(types, order.TypeId)
+                    )
+                    .Select(order => (int)order.StationId)
+                    .ToArray()
+            )
+            .Distinct()
+            .ToArray();
 
     private static long SpendableSupplyFunds(WorldAction world, long pilot, ResupplyProgress progress) =>
         CapsuleerRefitFunding.Applies(world, pilot)

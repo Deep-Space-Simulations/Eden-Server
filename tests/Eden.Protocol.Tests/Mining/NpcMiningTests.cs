@@ -788,6 +788,56 @@ public sealed partial class NpcMiningTests
     }
 
     [Fact]
+    public void RetargetingChoosesTheLowestAvailableBeltAsteroidInTheCurrentAction()
+    {
+        var clock = Clock();
+        using TestWorld db = new(clock: clock, regionalNpcs: true, liveWorld: true);
+        Prepare(db);
+        var miners = Read(db, clock.Now);
+        long originalId = Assert.Single(miners.Select(miner => miner.Activity!.TargetId).Distinct());
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        using (var setup = live.Economy.Begin(new(systems: [SystemId])))
+        {
+            var original = setup.Set<WorldAsteroid>().Find(originalId)!;
+            setup.Add(CopyRock(original, originalId + 1));
+            setup.Commit();
+        }
+
+        clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+        using var catalog = new CatalogDbContext(new WorldDatabase(db.Path).CatalogPath);
+        using var action = live.Economy.Begin(new(systems: [SystemId]));
+        var rocks = action.Set<WorldAsteroid>();
+        var depleted = rocks.Find(originalId)!;
+        depleted.Quantity = 0;
+        action.Remove(rocks.Find(originalId + 1)!);
+        action.Add(CopyRock(depleted, originalId + 3));
+        action.Add(CopyRock(depleted, originalId + 2));
+
+        using var metrics = SessionPerformance.Begin("resident NPC mining retarget", _ => { }, force: true)!;
+        db.Services.GetRequiredService<NpcMiningSeeder>().Seed(action, catalog, SystemId, (long)NpcEmpireFaction.Caldari, 0.949, clock.Now);
+
+        foreach (var miner in miners)
+        {
+            Assert.Equal(originalId + 2, action.Set<WorldNpcMiningMember>().Find(miner.Id)!.AsteroidId);
+        }
+        Assert.Equal((0, 0, 0), (metrics.Commands, metrics.Connections, metrics.FittingCalculations));
+
+        static WorldAsteroid CopyRock(WorldAsteroid from, long id) =>
+            new()
+            {
+                Id = id,
+                BeltId = from.BeltId,
+                SystemId = from.SystemId,
+                TypeId = from.TypeId,
+                Quantity = 1_000,
+                Radius = from.Radius,
+                X = from.X,
+                Y = from.Y,
+                Z = from.Z,
+            };
+    }
+
+    [Fact]
     public void MiningCannotOverfillItsCatalogHold()
     {
         var clock = Clock();

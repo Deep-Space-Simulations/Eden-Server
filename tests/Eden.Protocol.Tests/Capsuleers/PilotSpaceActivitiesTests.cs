@@ -23,6 +23,7 @@ using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Mining;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -198,16 +199,19 @@ public sealed partial class PilotSpaceActivitiesTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void ShoppingChoosesRealAffordableStockAndHonorsThreatMemory(bool overpriced, bool avoided)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public void ShoppingChoosesRealAffordableStockAndHonorsThreatMemory(bool overpriced, bool avoided, bool resident)
     {
         using CapsuleerHaulerTests.Fixture f = new();
         long buyer = FitTraveler(f);
-        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: false);
-        using WorldDbContext world = new(f.Database.Path);
-        using var transaction = world.Database.BeginTransaction();
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: resident);
+        using WorldActionScope action = new(f.Database);
+        var world = action.World;
         using CatalogDbContext catalog = new(f.Database.CatalogPath);
         long seller = world.Set<SavedCapsuleerAgent>().Single(a => a.Career == CapsuleerCareer.Mining).PilotId;
         world.Ships.Find(world.Pilots.Find(seller)!.ActiveShipId)!.StationId = 60003760;
@@ -233,21 +237,17 @@ public sealed partial class PilotSpaceActivitiesTests
         }
         world.SaveChanges();
         ResupplyProgress progress = new(Station, 2500000, 0) { Requirements = [new(215, 250, false, .025)] };
-        var route = host.GetRequiredService<CapsuleerResupply>()
-            .Shop(
-                world,
-                catalog,
-                buyer,
-                Station,
-                Eden.Gameplay.Ships.HullClass.Frigate,
-                progress,
-                avoided ? new HashSet<int> { 30000142 } : new HashSet<int>()
-            );
+        var resupply = host.GetRequiredService<CapsuleerResupply>();
+        HashSet<int> avoidedSystems = avoided ? [30000142] : [];
+        var route = resupply.Shop(world, catalog, buyer, Station, Eden.Gameplay.Ships.HullClass.Frigate, progress, avoidedSystems);
         Assert.Equal(!overpriced && !avoided, route is not null);
         if (route is not null)
         {
             Assert.Equal(60003760, route.DestinationStationId);
             Assert.Equal(new[] { 30000141, 30000142 }, route.Systems);
+            world.Set<SavedPersonalOrder>().Single(order => order.PilotId == seller).Status = PersonalOrderStatus.Cancelled;
+            world.SaveChanges();
+            Assert.Null(resupply.Shop(world, catalog, buyer, Station, Eden.Gameplay.Ships.HullClass.Frigate, progress, avoidedSystems));
         }
     }
 

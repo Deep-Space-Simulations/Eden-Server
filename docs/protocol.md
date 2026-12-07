@@ -1152,6 +1152,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Star map statistics](protocol/navigation.md#star-map-statistics-november-20-2026)
 - [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 - [Concurrent subwarp sampling across systems](protocol/performance.md#concurrent-subwarp-sampling-across-systems)
+- [Bot throughput on the December 7 HostCram workload](protocol/performance.md#bot-throughput-on-the-december-7-hostcram-workload)
 - [Offscreen docked hauler resume](protocol/performance.md#offscreen-docked-hauler-resume)
 - [Disk checkpoints copy a pinned generation](protocol/performance.md#disk-checkpoints-copy-a-pinned-generation)
 - [Saved bot rosters and capacity memory](protocol/performance.md#saved-bot-rosters-and-capacity-memory)

@@ -61,10 +61,7 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
         {
             AsteroidFieldStore.Populate(world, catalog, systemId, now);
             world.SaveChanges();
-            var rock = world
-                .Filter<WorldAsteroid>(a => a.SystemId == systemId && a.BeltId > 0 && a.Quantity > 0)
-                .OrderBy(a => a.Id)
-                .FirstOrDefault();
+            var rock = FirstAvailableRock(world, systemId);
             if (rock is null)
             {
                 return;
@@ -132,10 +129,7 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
                 encounter.NextSpawnAt = operation.ResetAt;
                 return;
             }
-            var rock = world
-                .Filter<WorldAsteroid>(a => a.SystemId == systemId && a.BeltId > 0 && a.Quantity > 0)
-                .OrderBy(a => a.Id)
-                .FirstOrDefault();
+            var rock = FirstAvailableRock(world, systemId);
             if (rock is null)
             {
                 encounter.NextSpawnAt = checked(now + NpcMiningRules.CooldownSeconds * TimeSpan.TicksPerSecond);
@@ -335,8 +329,48 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
             ? volume
             : throw new InvalidDataException("Missing catalog ore volume.");
 
-    private static double CargoVolume(WorldAction world, CatalogDbContext catalog, long npc) =>
-        world.Filter<WorldNpcMiningCargo>(c => c.NpcId == npc).ToArray().Sum(c => c.Quantity * OreVolume(catalog, c.TypeId));
+    private static WorldAsteroid? FirstAvailableRock(WorldAction world, int system, int? belt = null)
+    {
+        if (world.Set<WorldAsteroid>() is EconomySet<WorldAsteroid, EconomyWorldAsteroid> resident)
+        {
+            var candidates = belt is int beltId
+                ? resident.IndexedSnapshots(nameof(WorldAsteroid.BeltId), beltId).Where(rock => rock.BeltId == beltId)
+                : resident
+                    .IndexedSnapshots(nameof(WorldAsteroid.SystemId), system)
+                    .Where(rock => rock.SystemId == system && rock.BeltId > 0);
+            var first = candidates.Where(rock => rock.Quantity > 0).MinBy(rock => rock.Id);
+            return first is null ? null : resident.Find(first.Id);
+        }
+
+        var rocks = belt is int anchor
+            ? world.Filter<WorldAsteroid>(rock => rock.BeltId == anchor && rock.Quantity > 0)
+            : world.Filter<WorldAsteroid>(rock => rock.SystemId == system && rock.BeltId > 0 && rock.Quantity > 0);
+        return rocks.OrderBy(rock => rock.Id).FirstOrDefault();
+    }
+
+    private static double CargoVolume(WorldAction world, CatalogDbContext catalog, long npc)
+    {
+        if (world.Set<WorldNpcMiningCargo>() is EconomySet<WorldNpcMiningCargo, EconomyWorldNpcMiningCargo> resident)
+        {
+            if (resident.Materializations == 0)
+            {
+                return resident
+                    .IndexedSnapshots(nameof(WorldNpcMiningCargo.NpcId), npc)
+                    .Sum(stack => stack.Quantity * OreVolume(catalog, stack.TypeId));
+            }
+            return resident
+                .SelectIndexedRows(
+                    resident.IndexedKeys(nameof(WorldNpcMiningCargo.NpcId), npc),
+                    stack => stack.NpcId == npc,
+                    stack => stack.NpcId == npc
+                )
+                .Sum(stack => stack.Quantity * OreVolume(catalog, stack.TypeId));
+        }
+        return world
+            .Filter<WorldNpcMiningCargo>(stack => stack.NpcId == npc)
+            .ToArray()
+            .Sum(stack => stack.Quantity * OreVolume(catalog, stack.TypeId));
+    }
 
     private static void Mine(
         WorldAction world,
@@ -353,7 +387,7 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
         {
             member.MiningDueAt = null;
             member.MiningStartedAt = null;
-            rock = world.Filter<WorldAsteroid>(a => a.BeltId == npc.BeltId && a.Quantity > 0).OrderBy(a => a.Id).FirstOrDefault();
+            rock = FirstAvailableRock(world, npc.SystemId, npc.BeltId);
             member.AsteroidId = rock?.Id;
         }
         if (rock is null)

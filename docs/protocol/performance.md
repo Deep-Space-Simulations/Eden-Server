@@ -6,6 +6,65 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Bot throughput on the December 7 HostCram workload
+
+HostCram ran `d5d43f12` with Standard market, earned PvP ships, funded refits, and a 15,000-pilot cap.
+The 03:37 UTC checkpoint held 12,251 admitted pilots and 12,142 due jobs. Across 268 seconds of active time,
+10,882 pilots advanced and the oldest job slipped another 44 seconds to 19 minutes 43 seconds late.
+
+Two EventPipe samples during ordinary server activity measured approximately 314 and 342 MB/s of managed
+allocation. Resident economy queries appeared in stacks accounting for 25–26% of sampled allocation and
+about 20% of managed thread samples. NPC fire and fitting accounted for about 16% and 14% of sampled allocation
+respectively. The stack shares overlap. Of 80 slow traffic warnings in a separate 30-minute window, 79 spent at
+least 80% of their elapsed time in a process-wide GC pause. The independent 10-second trace reported zero lost
+events. Raw diagnostics remain in ignored `artifacts/hostcram-12k-20261207/`.
+
+### Indexed NPC mining and resupply
+
+NPC miners select the lowest-ID nondepleted asteroid using the resident system or belt index, with private
+updates, additions, and deletions visible before choosing a target. Cargo volume reads use the NPC index.
+The bot resupply search reads transaction-private, indexed regional orders to find candidate stations.
+The existing station quotes still check price and ownership, and route selection still uses jump count,
+stock coverage, price, and station ID.
+
+The behavior references are [NPC Mining Operations](https://wiki.eveuniversity.org/NPC_Mining_Operations) and
+the local EVE.js `server/src/services/mining/npcMiningCargo.js` paid cargo path. The changes use Eden's existing
+catalog ore volumes and sale and route rules.
+
+#### Automated validation
+
+The exact `ShoppingChoosesRealAffordableStockAndHonorsThreatMemory` filter passed six cases in 24.39 seconds.
+The exact `RetargetingChoosesTheLowestAvailableBeltAsteroidInTheCurrentAction` filter passed in 16.73 seconds and
+observed zero SQL commands, connections, or fitting calculations. The expanded NPC mining, pilot space activity,
+gate performance, and Standard market selection passed 127 of 129 cases in 1 minute 28 seconds including build.
+The two failures in `ResupplyStopsInspectingHangarAfterStockFillsTheRequirement` observed 64 SQL commands
+against an expected 60. Both reproduce on the unmodified `d5d43f12` baseline.
+The Debug and Release builds passed without warnings, both Python policy suites passed, and CSharpier passed
+for the five changed C# files. The repository-wide CSharpier check reports existing findings in untouched files.
+
+The matched `ReplaySustainedBotThroughput` runs used the same 03:57 UTC HostCram checkpoint, three
+in-process observers, four logical processors, and a 4.55 GiB managed heap limit on Windows. Both held 12,251
+scheduled pilots for 150 seconds and advanced every tracked job. The control took 3 minutes 40 seconds and
+the candidate 3 minutes 44 seconds including preparation and final save.
+
+| Measurement | `d5d43f12` | Indexed mining and resupply |
+| --- | ---: | ---: |
+| Completed actions | 233,904 | 233,181 |
+| Paid mining collections / freight deliveries | 5,740 / 4 | 5,728 / 4 |
+| Allocated bytes per completed action | 289,089 | 272,813 |
+| Process CPU time | 133.5 s | 128.2 s |
+| Final-half oldest job age p95 / maximum | 164 / 415 ms | 284 / 454 ms |
+| Warm frame / market p99 | 114 / 53 ms | 85 / 50 ms |
+
+Both runs recorded zero scheduler failures and zero SQL commands, connections, or fitting builds in warm requests.
+Reactivation puts saved jobs back on the simulation clock, so this comparison measures workload cost after
+reopening the save. The windows were shorter than the 300-second checkpoint interval and the final flush was
+timed separately. The lower allocation and CPU costs come from one matched pair. Queue p95 rose in this pair.
+
+#### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Offscreen docked hauler resume
 
 The scheduler can resume an unloaded offscreen hauler from resident state when its active ship is docked and its
