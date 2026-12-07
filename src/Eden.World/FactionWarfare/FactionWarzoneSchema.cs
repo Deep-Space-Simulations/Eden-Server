@@ -24,9 +24,11 @@ internal static class FactionWarzoneSchema
         model.Entity<SavedMilitiaStandingWarning>().ToTable("WorldMilitiaStandingWarning").HasKey(row => row.PilotId);
         model.Entity<SavedMilitiaStandingWarning>().Property(row => row.PilotId).ValueGeneratedNever();
         model.Entity<SavedMilitiaStandingWarning>().HasOne<Pilot>().WithMany().HasForeignKey(row => row.PilotId);
+        model.Entity<SavedMilitiaStandingWarning>().HasIndex(row => row.OwnerId);
         model.Entity<SavedMilitiaNavyPursuit>().ToTable("WorldMilitiaNavyPursuit").HasKey(row => row.PilotId);
         model.Entity<SavedMilitiaNavyPursuit>().Property(row => row.PilotId).ValueGeneratedNever();
         model.Entity<SavedMilitiaNavyPursuit>().HasOne<Pilot>().WithMany().HasForeignKey(row => row.PilotId);
+        model.Entity<SavedMilitiaObjective>().HasIndex(row => row.SystemId);
         model.Entity<SavedMilitiaObjective>().ToTable("WorldMilitiaObjective").HasKey(row => row.Id);
         model.Entity<SavedMilitiaObjective>().Property(row => row.Id).ValueGeneratedNever();
         model.Entity<SavedMilitiaAdvantage>().ToTable("WorldMilitiaAdvantage").HasKey(row => row.SystemId);
