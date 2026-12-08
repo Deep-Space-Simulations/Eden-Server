@@ -13,3 +13,16 @@ message Identifier {
 message GrantedNotice {
   Identifier entitlement = 1;
 }
+
+// Build 3662168 eve_public/entitlement/character/ship/admin/corplogo/api/requests.proto.
+message GrantRequest {
+  Identifier entitlement = 1;
+}
+
+message GrantResponse {}
+
+message RevokeRequest {
+  Identifier entitlement = 1;
+}
+
+message RevokeResponse {}

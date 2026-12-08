@@ -41,4 +41,50 @@ internal sealed class LoyaltyStoreEntitlements(WorldDatabase database) : IAnalys
                         .ToArray()
                     : null
         );
+
+    public void Grant(long accountId, long pilotId, int hullTypeId, ShipEmblemKind kind)
+    {
+        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
+        var world = transaction.World;
+        if (world.Pilots.Find(pilotId)?.AccountId != accountId)
+        {
+            throw new UnauthorizedAccessException("The character does not belong to this account.");
+        }
+        // Use the hull type ID as the license type ID for GM-granted licenses.
+        // This keeps one GM-granted emblem license per hull type per pilot.
+        var existing = world.Set<SavedShipEmblemLicense>().Find(pilotId, hullTypeId);
+        if (existing is not null)
+        {
+            existing.Kind = kind;
+        }
+        else
+        {
+            world.Add(
+                new SavedShipEmblemLicense
+                {
+                    PilotId = pilotId,
+                    LicenseTypeId = hullTypeId,
+                    HullTypeId = hullTypeId,
+                    Kind = kind,
+                }
+            );
+        }
+        transaction.Commit();
+    }
+
+    public void Revoke(long accountId, long pilotId, int hullTypeId, ShipEmblemKind kind)
+    {
+        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
+        var world = transaction.World;
+        if (world.Pilots.Find(pilotId)?.AccountId != accountId)
+        {
+            throw new UnauthorizedAccessException("The character does not belong to this account.");
+        }
+        var existing = world.Set<SavedShipEmblemLicense>().Find(pilotId, hullTypeId);
+        if (existing is not null && existing.Kind == kind)
+        {
+            world.Remove(existing);
+        }
+        transaction.Commit();
+    }
 }
