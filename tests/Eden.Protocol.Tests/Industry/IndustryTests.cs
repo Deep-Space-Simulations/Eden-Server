@@ -64,7 +64,7 @@ public sealed class IndustryTests
         public Clock Clock { get; } = new(new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero));
         public DockedPilot Pilot => Db.Store.FindPilot(1000001)!;
         public IIndustryRandom Random { get; set; } = new IndustryRandom();
-        public PilotIndustryStore Store => new(new(Db.Path), Clock, Random);
+        public PilotIndustryStore Store => new(new(Db.Path), Clock, Random, new IndustryFacilityCache());
 
         public Fixture()
         {

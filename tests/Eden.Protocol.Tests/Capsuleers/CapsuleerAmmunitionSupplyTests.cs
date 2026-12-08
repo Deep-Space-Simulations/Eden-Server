@@ -1511,7 +1511,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         bool Produce(ServiceProvider host)
         {
             var factory = new CapsuleerIndustry(
-                new(fixture.Database, fixture.Clock, random),
+                new(fixture.Database, fixture.Clock, random, new IndustryFacilityCache()),
                 host.GetRequiredService<PilotReprocessingStore>(),
                 host.GetRequiredService<PilotMarketStore>(),
                 host.GetRequiredService<PilotFittingStore>(),

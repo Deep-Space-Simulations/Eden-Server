@@ -43,17 +43,20 @@ internal static class ShipSkinLicenseRequests
                     var license = licenses.Read(pilotId, skinId);
                     if (license is { } lic)
                     {
-                        return new(HttpStatusCode.OK, new GetResponse
-                        {
-                            License = new SkinLicense
+                        return new(
+                            HttpStatusCode.OK,
+                            new GetResponse
                             {
-                                SkinId = lic.SkinId,
-                                Expires = lic.Expires is long fileTime
-                                    ? Timestamp.FromDateTime(DateTime.FromFileTimeUtc(fileTime))
-                                    : new Timestamp(),
-                                IsSingleUse = lic.IsSingleUse,
+                                License = new SkinLicense
+                                {
+                                    SkinId = lic.SkinId,
+                                    Expires = lic.Expires is long fileTime
+                                        ? Timestamp.FromDateTime(DateTime.FromFileTimeUtc(fileTime))
+                                        : new Timestamp(),
+                                    IsSingleUse = lic.IsSingleUse,
+                                },
                             }
-                        });
+                        );
                     }
                 }
                 // Empty 200 response — the client must not receive a 501 for this known request.

@@ -111,9 +111,9 @@ internal sealed class CharacterSelectionHandler(
             ("charUnboundMgr", "ValidateNameEx") when arguments is object?[] { Length: > 0 } name && name[0] is byte[] or string =>
                 CharacterNameWire.Code(creation.ValidateName(BlueMarshal.Text(name[0]))),
             ("charUnboundMgr", "GetCohortsForUser") => BlueEmpty.List,
-            ("charUnboundMgr", "GetSuggestedNames") when arguments is object?[] { Length: >= 2 } fields
-                && fields[0] is long bloodline && fields[1] is long gender
-                => new BlueList<string>(
+            ("charUnboundMgr", "GetSuggestedNames")
+                when arguments is object?[] { Length: >= 2 } fields && fields[0] is long bloodline && fields[1] is long gender =>
+                new BlueList<string>(
                     nameSuggestion.SuggestNames(
                         checked((int)bloodline),
                         checked((int)gender),
@@ -125,9 +125,8 @@ internal sealed class CharacterSelectionHandler(
             // (the compiled client sends it as the sole positional argument). The server
             // stores it in the session context and derives faction from the bloodline's
             // corporation so suggestions are faction- and bloodline-appropriate.
-            ("charUnboundMgr", "GetValidRandomName") when arguments is object?[] { Length: > 0 } args
-                && args[0] is long bloodline
-                => SuggestValidRandomName(context, checked((int)bloodline)),
+            ("charUnboundMgr", "GetValidRandomName") when arguments is object?[] { Length: > 0 } args && args[0] is long bloodline =>
+                SuggestValidRandomName(context, checked((int)bloodline)),
             // Backward-compatible fallback: no parameters → legacy random name.
             ("charUnboundMgr", "GetValidRandomName") => $"Eden {Guid.NewGuid().ToString("N")[..8]}",
             // CharacterSelection._HandleSubscriptionDowngradeStatus tests reply truthiness.
@@ -212,9 +211,8 @@ internal sealed class CharacterSelectionHandler(
         var suggestions = nameSuggestion.SuggestNames(bloodlineId, null, null, 5);
         // The compiled client expects GetValidRandomName to return a single name string,
         // not a list. Pick one random suggestion so repeated clicks vary the result.
-        var suggestion = suggestions.Count > 0
-            ? suggestions[Random.Shared.Next(suggestions.Count)]
-            : $"Eden {Guid.NewGuid().ToString("N")[..8]}";
+        var suggestion =
+            suggestions.Count > 0 ? suggestions[Random.Shared.Next(suggestions.Count)] : $"Eden {Guid.NewGuid().ToString("N")[..8]}";
         return suggestion;
     }
 }

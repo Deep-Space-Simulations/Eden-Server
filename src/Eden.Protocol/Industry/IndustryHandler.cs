@@ -418,11 +418,14 @@ internal sealed class IndustryHandler(
                     var blueprints = industry.Blueprints(pilotId, args[1] is long facility ? facility : null, owner);
                     return new BlueprintOwnerReply(blueprints, BlueprintResultLimit);
                 case ("facilityManager", "GetFacilities") when args.Length == 0:
+                    // The client facility browser does not consume per-facility product lists
+                    // (activities invTypes are unused in the client UI). Send empty products to
+                    // avoid a multi-megabyte payload that freezes the client on first open.
                     var categories = industry.ScienceProductCategories();
                     return new BlueList<IndustryFacilityReply>(
                         industry
                             .FacilitiesWithProducts(pilotId)
-                            .Select(fp => new IndustryFacilityReply(fp.Facility, fp.Products, categories))
+                            .Select(fp => new IndustryFacilityReply(fp.Facility, Array.Empty<int>(), categories))
                             .ToArray()
                     );
                 case ("facilityManager", "GetFacility") when args is [long station]:

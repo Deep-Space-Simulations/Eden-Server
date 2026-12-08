@@ -308,14 +308,28 @@ internal static class CorporationMiningGoalProgress
             // GoalSelectorMineOre: field 1 = solar_systems, field 2 = ores
             if (number == 1 || number == 2)
             {
-                ParseMatcherList(secondPass.ReadBytes().ToByteArray(), number == 1 ? 2 : 1, ref anySystem, ref allowedSystems, ref anyOre, ref allowedOres);
+                ParseMatcherList(
+                    secondPass.ReadBytes().ToByteArray(),
+                    number == 1 ? 2 : 1,
+                    ref anySystem,
+                    ref allowedSystems,
+                    ref anyOre,
+                    ref allowedOres
+                );
                 continue;
             }
 
             // GoalSelectorHarvestGas: field 2 = solar_systems, field 3 = ores
             if (number == 2 || number == 3)
             {
-                ParseMatcherList(secondPass.ReadBytes().ToByteArray(), number == 2 ? 2 : 1, ref anySystem, ref allowedSystems, ref anyOre, ref allowedOres);
+                ParseMatcherList(
+                    secondPass.ReadBytes().ToByteArray(),
+                    number == 2 ? 2 : 1,
+                    ref anySystem,
+                    ref allowedSystems,
+                    ref anyOre,
+                    ref allowedOres
+                );
                 continue;
             }
 
@@ -452,7 +466,8 @@ internal static class CorporationMiningGoalProgress
         ref bool anySystem,
         ref HashSet<int> allowedSystems,
         ref bool anyOre,
-        ref HashSet<int> allowedOres)
+        ref HashSet<int> allowedOres
+    )
     {
         using var input = new CodedInputStream(bytes);
         while (!input.IsAtEnd)

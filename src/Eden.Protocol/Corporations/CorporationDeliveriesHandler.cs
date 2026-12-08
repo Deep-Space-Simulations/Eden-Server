@@ -81,10 +81,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
                         }
                         else if (change.Previous is { } previous)
                         {
-                            InventoryChangesWire.NotifyItemChange(context, new(previous with
-                            {
-                                Quantity = 0
-                            }, previous));
+                            InventoryChangesWire.NotifyItemChange(context, new(previous with { Quantity = 0 }, previous));
                         }
                     }
                 }
@@ -104,11 +101,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
                 _ = storage.Deliveries(context.Pilot.PilotId, bucket);
                 return context.Reference(capsuleer ? CapsuleerDeliveriesService : DeliveriesService, PilotBindingLifetime.Location);
             }
-            if (
-                method == "GetSelfInvItem"
-                && args.Length == 0
-                && (keywords is null or { Count: 0 })
-            )
+            if (method == "GetSelfInvItem" && args.Length == 0 && (keywords is null or { Count: 0 }))
             {
                 _ = storage.Deliveries(context.Pilot.PilotId, bucket);
                 int containerId = capsuleer

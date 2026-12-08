@@ -331,7 +331,7 @@ public sealed partial class CapitalTravelTests
                         ),
                         checkQuote: false
                     );
-                    var science = new PilotIndustryStore(database, clock, new SuccessfulCapitalInvention());
+                    var science = new PilotIndustryStore(database, clock, new SuccessfulCapitalInvention(), new IndustryFacilityCache());
                     return Deliver(science, science.Install(freighterPilot, request with { QuotedSeconds = plan.DurationSeconds }).Job);
                 }
 

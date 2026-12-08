@@ -175,7 +175,7 @@ public sealed partial class ReactionJobTests
         f.Structures.SetServiceOnline(f.PilotId, refinery.Id, reactor, true);
         var docking = f.Db.Services.GetRequiredService<IStationDocking>();
         docking.Dock(f.PilotId, f.ShipId, refinery.Id);
-        var industry = new PilotIndustryStore(new(f.Db.Path), f.Clock, new SuccessfulInvention());
+        var industry = new PilotIndustryStore(new(f.Db.Path), f.Clock, new SuccessfulInvention(), new IndustryFacilityCache());
         var inventory = f.Db.Services.GetRequiredService<IPilotInventory>();
         foreach (int material in new[] { 16640, 16643, 16633, 16636 })
         {

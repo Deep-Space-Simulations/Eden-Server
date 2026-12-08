@@ -4,7 +4,9 @@ using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Exploration;
+using Eden.World.Industry;
 using Eden.World.Market;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,6 +44,20 @@ internal static class ServerStartup
         Measure("price catalog", () => services.GetRequiredService<Eden.Protocol.Industry.EconomicPriceCache>().Warm());
         Measure("NPC catalog", () => services.GetRequiredService<NpcPopulationSeeder>().WarmCatalog(database));
         Measure("capsuleer snapshot fits", () => CapsuleerIndustry.WarmSnapshotPvpFits(database, catalog));
+        Measure(
+            "industry facility cache",
+            () =>
+            {
+                WorldActionScope.Inspect(
+                    database,
+                    world =>
+                    {
+                        using var warmCatalog = new CatalogDbContext(database.CatalogPath);
+                        services.GetRequiredService<PilotIndustryStore>().WarmFacilities(world, warmCatalog);
+                    }
+                );
+            }
+        );
         database.GuardGameplaySql = true;
     }
 }
