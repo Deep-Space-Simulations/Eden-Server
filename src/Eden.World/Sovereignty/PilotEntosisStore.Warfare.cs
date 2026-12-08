@@ -70,6 +70,11 @@ internal sealed partial class PilotEntosisStore
 
     public AlliancePrimeTime PrimeTime(long pilotId) => Live.Economy.Inspect(world => Prime(world, Alliance(world, pilotId), Now));
 
+    public AlliancePrimeTime PrimeTimeForAlliance(int allianceId) => Live.Economy.Inspect(world => Prime(world, allianceId, Now));
+
+    public int? CapitalForAlliance(int allianceId) =>
+        Live.Economy.Inspect(world => SovereigntyDevelopmentPersistence.CapitalAt(world, allianceId, Now));
+
     public void SetPrimeHour(long pilotId, int hour)
     {
         if (hour is < 0 or > 23)
