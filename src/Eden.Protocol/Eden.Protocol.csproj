@@ -33,6 +33,15 @@
       GrpcServices="None"
     />
     <Protobuf Include="Gateway/corporation_goal*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/corporation.proto;Gateway/corporation_loyalty.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/corporation_skill_plan*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/cosmetic_structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf
+      Include="Gateway/structure_paintwork_license_api.proto;Gateway/structure_paintwork_license_admin_api.proto"
+      ProtoRoot="Gateway"
+      GrpcServices="None"
+    />
+    <Protobuf Include="Gateway/character.proto;Gateway/structure_type.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/achievement_reward.proto;Gateway/user_license*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/goal_api_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/plan_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
@@ -48,14 +57,10 @@
     <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/achievement_score.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />
-    <Protobuf
-      Include="Gateway/ship_skin_*.proto;
-        Gateway/ship_skin_license_requests.proto;
-        Gateway/ship_skin_listing_requests.proto;
-        Gateway/ship_skin_listing_admin_requests.proto"
-      ProtoRoot="Gateway"
-      GrpcServices="None"
-    />
+    <Protobuf Include="Gateway/ship_skin_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_skin_license_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_skin_listing_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_skin_listing_admin_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/semanticversion.proto;Gateway/celestial_resource_values.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf
       Include="Gateway/celestial_planet_requests.proto;Gateway/celestial_star_requests.proto"

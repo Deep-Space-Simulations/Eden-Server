@@ -93,6 +93,17 @@ internal static class CorporationPaletteRequests
                     {
                         return new(HttpStatusCode.Forbidden);
                     }
+                case Api + "CanEditRequest":
+                    _ = CanEditRequest.Parser.ParseFrom(payload);
+                    ulong? canEditActor = context?.Identity?.Character?.Sequential;
+                    if (canEditActor is null || canEditActor.Value == 0 || canEditActor.Value > (ulong)long.MaxValue)
+                    {
+                        return new(HttpStatusCode.Unauthorized);
+                    }
+                    bool canEdit =
+                        characters.Corporation((long)canEditActor.Value) is int editCorporationId
+                        && corporations.Read(editCorporationId) is not null;
+                    return new(HttpStatusCode.OK, new CanEditResponse { CanEdit = canEdit });
                 default:
                     return null;
             }
