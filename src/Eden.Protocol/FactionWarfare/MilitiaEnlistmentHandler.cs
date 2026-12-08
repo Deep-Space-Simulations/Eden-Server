@@ -34,6 +34,7 @@ internal sealed class MilitiaEnlistmentHandler(
                     "fwCharacterEnlistmentMgr",
                     "GetMyEnlistment"
                         or "GetMyDirectEnlistmentCooldownTimestamp"
+                        or "GetMyDirectEnlistmentDate"
                         or "GetCorpAllowedEnlistmentFactions"
                         or "SetMyCorpAllowedEnlistmentFactions"
                         or "CreateMyDirectEnlistment"
@@ -77,6 +78,8 @@ internal sealed class MilitiaEnlistmentHandler(
                     return new MilitiaEnlistmentReply(militia.Read(pilot));
                 case ("GetMyDirectEnlistmentCooldownTimestamp", []):
                     return militia.Read(pilot).DirectCooldownUntil;
+                case ("GetMyDirectEnlistmentDate", []):
+                    return militia.DirectEnlistmentStartedAt(pilot) is { } startedAt ? (long?)startedAt : PilotCallResult.None;
                 case ("GetCorpAllowedEnlistmentFactions", [long corporation]) when corporation is > 0 and <= int.MaxValue:
                     return FactionList(militia.AllowedFactions((int)corporation));
                 case ("SetMyCorpAllowedEnlistmentFactions", [List<object?> factions]) when factions.Count <= 4:

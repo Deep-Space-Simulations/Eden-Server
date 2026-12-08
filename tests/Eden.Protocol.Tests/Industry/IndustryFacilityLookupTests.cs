@@ -47,7 +47,7 @@ public sealed class IndustryFacilityLookupTests
             var facility = Assert.Single(Assert.IsType<BlueList<IndustryFacilityReply>>(result).Items);
             Assert.Equal(ContractAssetTestData.RemoteStation, facility.Facility.Id);
             Assert.Equal(pilot.SystemId, facility.Facility.SystemId);
-            Assert.Contains(215, facility.Products);
+            Assert.Empty(facility.Products);
             Assert.Single(Assert.IsType<List<object?>>(BlueMarshal.Decode(BlueMarshal.Encode(result))));
         }
         Assert.DoesNotContain(commands, sql => sql.Contains("World", StringComparison.Ordinal));
@@ -124,6 +124,28 @@ public sealed class IndustryFacilityLookupTests
         );
         Assert.Equal(100, f.Quantity(215));
         Assert.Equal(IndustryJobStatus.Delivered, Assert.Single(context.Notifications.OfType<IndustryJobChanged>()).Job.Status);
+    }
+
+    [Fact]
+    public void BatchProductsComputesProductTypesOncePerBatch()
+    {
+        using Fixture f = new();
+        ContractAssetTestData.AddRemoteStation(f.Db);
+        using var host = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        var job = f.Store.Install(f.Pilot.PilotId, f.Request()).Job;
+        var industry = f.Db.Services.GetRequiredService<IPilotIndustry>();
+
+        var facilities = industry.FacilitiesByIdWithProducts(f.Pilot.PilotId, [job.Facility.Id, ContractAssetTestData.RemoteStation]);
+        Assert.Equal(2, facilities.Count);
+        Assert.All(facilities, fp => Assert.Contains(215, fp.Products));
+
+        // Duplicate and unknown IDs are silently skipped.
+        var withDuplicates = industry.FacilitiesByIdWithProducts(f.Pilot.PilotId, [job.Facility.Id, job.Facility.Id, long.MaxValue]);
+        Assert.Single(withDuplicates);
+        Assert.Contains(215, withDuplicates[0].Products);
+
+        // Empty batch returns empty.
+        Assert.Empty(industry.FacilitiesByIdWithProducts(f.Pilot.PilotId, []));
     }
 
     [Fact]

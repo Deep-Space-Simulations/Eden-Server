@@ -28,9 +28,9 @@ internal static class FactionWarzoneSchema
         model.Entity<SavedMilitiaNavyPursuit>().ToTable("WorldMilitiaNavyPursuit").HasKey(row => row.PilotId);
         model.Entity<SavedMilitiaNavyPursuit>().Property(row => row.PilotId).ValueGeneratedNever();
         model.Entity<SavedMilitiaNavyPursuit>().HasOne<Pilot>().WithMany().HasForeignKey(row => row.PilotId);
+        model.Entity<SavedMilitiaObjective>().HasIndex(row => row.SystemId);
         model.Entity<SavedMilitiaObjective>().ToTable("WorldMilitiaObjective").HasKey(row => row.Id);
         model.Entity<SavedMilitiaObjective>().Property(row => row.Id).ValueGeneratedNever();
-        model.Entity<SavedMilitiaObjective>().HasIndex(row => row.SystemId);
         model.Entity<SavedMilitiaAdvantage>().ToTable("WorldMilitiaAdvantage").HasKey(row => row.SystemId);
         model.Entity<SavedMilitiaAdvantage>().Property(row => row.SystemId).ValueGeneratedNever();
         model.Entity<SavedMilitiaComplex>().ToTable("WorldMilitiaComplex").HasKey(row => row.Slot);
@@ -40,7 +40,8 @@ internal static class FactionWarzoneSchema
         model.Entity<SavedMilitiaHubContribution>().ToTable("WorldMilitiaHubContribution").HasKey(row => new { row.NpcId, row.PilotId });
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world)
+    {
         world.Database.ExecuteSqlRaw(
             """
             CREATE TABLE IF NOT EXISTS WorldMilitiaRank(
@@ -125,4 +126,25 @@ internal static class FactionWarzoneSchema
                 PRIMARY KEY(NpcId, PilotId));
             """
         );
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldWarzoneOccupation')")
+                .AsEnumerable()
+                .Contains("LoyaltyPoints")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldWarzoneOccupation ADD COLUMN LoyaltyPoints INTEGER NOT NULL DEFAULT 0");
+        }
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldMilitiaEnlistment')")
+                .AsEnumerable()
+                .Contains("DirectEnlistmentStartedAt")
+        )
+        {
+            world.Database.ExecuteSqlRaw(
+                "ALTER TABLE WorldMilitiaEnlistment ADD COLUMN DirectEnlistmentStartedAt INTEGER NOT NULL DEFAULT 0"
+            );
+        }
+    }
 }

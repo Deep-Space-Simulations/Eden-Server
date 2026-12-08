@@ -35,12 +35,25 @@ internal sealed partial class PilotIndustryStore(
     WorldDatabase database,
     TimeProvider clock,
     IIndustryRandom random,
+    IndustryFacilityCache facilityCache,
     IStarbaseTowers? starbases = null
 ) : IPilotIndustry
 {
+    private readonly IndustryFacilityCache _facilityCache = facilityCache;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+    private long _pricedRevision;
 
     public long FacilityRevision() => Runtime.LiveWorld.Find(database.Path)?.Economy.IndustryFacilityRevision() ?? 0;
+
+    private void EnsurePricedCacheValid(int regionId, WorldAction world)
+    {
+        var revision = FacilityRevision();
+        if (_pricedRevision != revision)
+        {
+            _facilityCache.InvalidateAllPriced();
+            _pricedRevision = revision;
+        }
+    }
 
     public IReadOnlyDictionary<IndustryActivity, double> MaximumCostIndices() =>
         Runtime.LiveWorld.Find(database.Path)?.Economy.MaximumCostIndices()
@@ -48,7 +61,12 @@ internal sealed partial class PilotIndustryStore(
 
     private static Pilot Pilot(WorldAction world, long id) => world.Filter<Pilot>(p => p.Id == id).Single();
 
-    private static IndustryFacility ReadFacility(CatalogDbContext catalog, IndustryStation station) =>
+    private static IndustryFacility ReadFacility(
+        CatalogDbContext catalog,
+        IndustryStation station,
+        IReadOnlyList<IndustryFacilityModifier>? modifiers = null,
+        IReadOnlyList<int>? reactionProducts = null
+    ) =>
         new(
             station.Id,
             station.TypeId,
@@ -56,10 +74,37 @@ internal sealed partial class PilotIndustryStore(
             station.SolarSystemId,
             Manufacturing: HasService(catalog, station),
             Laboratory: HasService(catalog, station, StationService.Laboratory),
-            ReactionProducts: ReactionProducts(catalog, station)
-        );
+            ReactionProducts: reactionProducts ?? ReactionProducts(catalog, station)
+        )
+        {
+            Modifiers = modifiers ?? [],
+        };
 
-    private IndustryFacility PricedFacility(WorldAction world, CatalogDbContext catalog, IndustryStation station, long pilotId)
+    private IndustryFacility PricedFacility(
+        WorldAction world,
+        CatalogDbContext catalog,
+        IndustryStation station,
+        long pilotId,
+        IReadOnlyList<IndustryFacilityModifier>? modifiers = null,
+        IReadOnlyList<int>? reactionProducts = null
+    )
+    {
+        var baseFacility = BasePricedFacility(world, catalog, station, modifiers, reactionProducts);
+        return ApplyPilotServiceAccess(baseFacility, world, catalog, station, pilotId);
+    }
+
+    /// <summary>
+    /// Computes the base-priced facility without pilot-specific service access rates.
+    /// Suitable for caching since economic indices, online status, and base tax are
+    /// the same for all pilots in the same region.
+    /// </summary>
+    private IndustryFacility BasePricedFacility(
+        WorldAction world,
+        CatalogDbContext catalog,
+        IndustryStation station,
+        IReadOnlyList<IndustryFacilityModifier>? modifiers = null,
+        IReadOnlyList<int>? reactionProducts = null
+    )
     {
         bool enabled = EconomicStore.Enabled(world);
         long now = Now;
@@ -67,39 +112,59 @@ internal sealed partial class PilotIndustryStore(
             activity => activity,
             activity => enabled ? (double)EconomicStore.Index(world, station.SolarSystemId, activity, now) : 0
         );
-        Dictionary<StructureService, double>? serviceAccess = null;
-        if (station.Assembly is null && station.StructureServices is { } services)
-        {
-            serviceAccess = [];
-            if (
-                world.Set<SavedStructure>().Find(station.Id) is { } structure
-                && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
-            )
-            {
-                foreach (var service in services)
-                {
-                    if (
-                        service != StructureService.Reprocessing
-                        && UpwellIndustryFees.Rate(world, structure, pilotId, service) is decimal rate
-                    )
-                    {
-                        serviceAccess[service] = enabled ? (double)rate : 0;
-                    }
-                }
-            }
-        }
-        return ReadFacility(catalog, station) with
+        return ReadFacility(catalog, station, modifiers, reactionProducts) with
         {
             Online =
                 station.Assembly is not { } array || starbases?.Enabled == true && StarbaseTowerStore.AssemblyOnline(world, array, now),
             CostIndex = indices[IndustryActivity.Manufacturing],
             Tax =
                 (station.Assembly is { } local ? (double?)AssemblyTax(local) : null)
-                ?? serviceAccess?.GetValueOrDefault(StructureService.BasicManufacturing)
                 ?? (enabled ? (double)EconomicRules.NpcFacilityTax : 0),
             ActivityCostIndices = indices,
+            ServiceAccess = null,
+            Modifiers = modifiers ?? IndustryFacilityCatalog.Read(catalog, station),
+        };
+    }
+
+    /// <summary>
+    /// Applies pilot-specific service access rates to a base-priced facility.
+    /// Only structures have pilot-specific service access; NPC stations and
+    /// starbase assemblies return the facility unchanged.
+    /// </summary>
+    private IndustryFacility ApplyPilotServiceAccess(
+        IndustryFacility facility,
+        WorldAction world,
+        CatalogDbContext catalog,
+        IndustryStation station,
+        long pilotId
+    )
+    {
+        if (station.Assembly is not null || station.StructureServices is not { } services)
+        {
+            return facility;
+        }
+
+        Dictionary<StructureService, double>? serviceAccess = null;
+        if (
+            world.Set<SavedStructure>().Find(station.Id) is { } structure
+            && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
+        )
+        {
+            serviceAccess = [];
+            bool enabled = EconomicStore.Enabled(world);
+            foreach (var service in services)
+            {
+                if (service != StructureService.Reprocessing && UpwellIndustryFees.Rate(world, structure, pilotId, service) is decimal rate)
+                {
+                    serviceAccess[service] = enabled ? (double)rate : 0;
+                }
+            }
+        }
+
+        return facility with
+        {
+            Tax = serviceAccess?.GetValueOrDefault(StructureService.BasicManufacturing) ?? facility.Tax,
             ServiceAccess = serviceAccess,
-            Modifiers = IndustryFacilityCatalog.Read(catalog, station),
         };
     }
 
@@ -324,42 +389,78 @@ internal sealed partial class PilotIndustryStore(
                 // Browsing depends on the pilot's location, even at a station without industry services.
                 int systemId = ShipSystem(world, catalog, ship);
                 int regionId = catalog.RequireSystem(systemId).RegionId;
-                return catalog
-                    .Definitions.Stations.Values.Where(s => catalog.Definitions.Systems[s.SolarSystemId].RegionId == regionId)
-                    .OrderBy(s => s.Id)
-                    .AsEnumerable()
-                    .Select(IndustryStation.From)
-                    .Concat(
-                        world
-                            .Filter<Eden.Data.World.Structures.SavedStructure>(s =>
-                                s.State != Eden.Gameplay.Structures.StructureState.Destroyed
-                            )
-                            .AsEnumerable()
-                            .Where(s =>
-                                catalog.Definitions.Systems[s.SystemId].RegionId == regionId
-                                && PilotStructureStore.ServiceAccess(world, catalog, s, pilotId)
-                            )
-                            .Select(s => IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, s)))
+                EnsurePricedCacheValid(regionId, world);
+                return FacilityStations(catalog, world, regionId, pilotId)
+                    .Select(t =>
+                        ApplyPilotServiceAccess(
+                            _facilityCache.GetPriced(regionId, t.Station.Id)
+                                ?? PricedFacility(world, catalog, t.Station, pilotId, t.Modifiers, t.ReactionProducts),
+                            world,
+                            catalog,
+                            t.Station,
+                            pilotId
+                        )
                     )
-                    .Concat(
-                        starbases?.Enabled == true
-                            ? world
-                                .Filter<SavedStarbaseAssembly>(row => row.CorporationId == pilot.CorporationId)
-                                .AsEnumerable()
-                                .Where(array => catalog.Definitions.Systems[array.SystemId].RegionId == regionId && ArrayIsAnchored(array))
-                                .Select(IndustryStation.From)
-                            : []
-                    )
-                    .Where(s =>
-                        s.Assembly is not null
-                        || HasService(catalog, s)
-                        || HasService(catalog, s, StationService.Laboratory)
-                        || s.StructureServices?.Contains(Eden.Gameplay.Structures.StructureService.Reactions) == true
-                    )
-                    .Select(s => PricedFacility(world, catalog, s, pilotId))
                     .ToArray();
             }
         );
+    }
+
+    public IReadOnlyList<(IndustryFacility Facility, IReadOnlyList<int> Products)> FacilitiesWithProducts(long pilotId)
+    {
+        starbases?.AdvanceFuel();
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var pilot = Pilot(world, pilotId);
+                var ship = pilot.ActiveShip;
+                // Browsing depends on the pilot's location, even at a station without industry services.
+                int systemId = ShipSystem(world, catalog, ship);
+                int regionId = catalog.RequireSystem(systemId).RegionId;
+                // Compute all product types once, then filter per facility by security/supercapital.
+                var allProducts = ProductTypes(catalog);
+                EnsurePricedCacheValid(regionId, world);
+                var result = new List<(IndustryFacility, IReadOnlyList<int>)>();
+                foreach (var (station, modifiers, reactionProducts) in FacilityStations(catalog, world, regionId, pilotId))
+                {
+                    var facility = ApplyPilotServiceAccess(
+                        _facilityCache.GetPriced(regionId, station.Id)
+                            ?? PricedFacility(world, catalog, station, pilotId, modifiers, reactionProducts),
+                        world,
+                        catalog,
+                        station,
+                        pilotId
+                    );
+                    result.Add((facility, FilterProducts(station, allProducts, catalog, world)));
+                }
+                return result.ToArray();
+            }
+        );
+    }
+
+    private static IReadOnlyList<int> FilterProducts(
+        IndustryStation station,
+        IReadOnlyList<int> allProducts,
+        CatalogDbContext catalog,
+        WorldAction world
+    )
+    {
+        if (station.Assembly is not null)
+        {
+            return [StarbaseAssemblyRules.Product];
+        }
+        if (!HasService(catalog, station))
+        {
+            return [];
+        }
+        double security = ManufacturingCatalog.Security(catalog, station.SolarSystemId);
+        bool supercapital =
+            station.StructureServices?.Contains(StructureService.SupercapitalManufacturing) == true
+            && world.Set<Eden.Data.World.Structures.SavedStructure>().Find(station.Id) is { } shipyard
+            && StructureIndustry.SupercapitalConstruction(world, catalog, shipyard);
+        return allProducts.Where(t => ManufacturingCatalog.Allowed(catalog, t, security, supercapital)).ToArray();
     }
 
     public IReadOnlyList<IndustryFacility> FacilitiesById(long pilotId, IReadOnlyList<long> facilityIds)
@@ -417,6 +518,260 @@ internal sealed partial class PilotIndustryStore(
             }
             return facilities;
         });
+    }
+
+    public IReadOnlyList<(IndustryFacility Facility, IReadOnlyList<int> Products)> FacilitiesByIdWithProducts(
+        long pilotId,
+        IReadOnlyList<long> facilityIds
+    )
+    {
+        starbases?.AdvanceFuel();
+        var live =
+            Eden.World.Runtime.LiveWorld.Find(database.Path)
+            ?? throw new InvalidOperationException("Industry facility batches require a resident world.");
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        // Compute all product types once, then filter per facility by security/supercapital.
+        var allProducts = ProductTypes(catalog);
+        return live.Economy.Inspect<IReadOnlyList<(IndustryFacility, IReadOnlyList<int>)>>(world =>
+        {
+            var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
+            var result = new List<(IndustryFacility, IReadOnlyList<int>)>();
+            foreach (long id in facilityIds.Distinct())
+            {
+                IndustryStation station;
+                if (world.Set<SavedStarbaseAssembly>().Find(id) is { } array)
+                {
+                    if (!CanReadAssembly(world, pilot.Id, array))
+                    {
+                        continue;
+                    }
+                    station = IndustryStation.From(array);
+                }
+                else if (id >= StructureRules.FirstStructureId)
+                {
+                    var structure = world.Set<SavedStructure>().Find(id);
+                    if (
+                        structure is null
+                        || structure.State == StructureState.Destroyed
+                        || !PilotStructureStore.Access(world, structure, pilotId)
+                    )
+                    {
+                        continue;
+                    }
+                    station = IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, structure));
+                }
+                else
+                {
+                    if (catalog.Definitions.FindStation(id) is not { } npc)
+                    {
+                        continue;
+                    }
+                    station = IndustryStation.From(npc);
+                }
+                if (
+                    station.StructureServices is not null
+                    || HasService(catalog, station)
+                    || HasService(catalog, station, StationService.Laboratory)
+                )
+                {
+                    result.Add(
+                        (
+                            ApplyPilotServiceAccess(PricedFacility(world, catalog, station, pilotId), world, catalog, station, pilotId),
+                            FilterProducts(station, allProducts, catalog, world)
+                        )
+                    );
+                }
+            }
+            return result.ToArray();
+        });
+    }
+
+    /// <summary>
+    /// Returns the industry stations in <paramref name="regionId"/>, using the pre-warmed
+    /// cache when available and falling back to a live enumeration otherwise. Results are
+    /// filtered by pilot-specific access and service availability.
+    /// </summary>
+    private IEnumerable<(
+        IndustryStation Station,
+        IReadOnlyList<IndustryFacilityModifier> Modifiers,
+        IReadOnlyList<int>? ReactionProducts
+    )> FacilityStations(CatalogDbContext catalog, WorldAction world, int regionId, long pilotId)
+    {
+        var cached = _facilityCache.Get(regionId);
+        if (cached.Count is 0)
+        {
+            // Cache not yet warmed (e.g. before startup warm-up). Fall back to live enumeration.
+            foreach (var item in LiveFacilityStations(catalog, world, regionId, pilotId))
+            {
+                yield return item;
+            }
+            yield break;
+        }
+        foreach (var (station, modifiers, reactionProducts) in cached)
+        {
+            if (!ShouldIncludeStation(catalog, station))
+            {
+                continue;
+            }
+            if (station.Id >= StructureRules.FirstStructureId && station.Assembly is null)
+            {
+                var structure = world.Set<SavedStructure>().Find(station.Id);
+                if (
+                    structure is null
+                    || structure.State == StructureState.Destroyed
+                    || !PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
+                )
+                {
+                    continue;
+                }
+            }
+            if (station.Assembly is not null)
+            {
+                if (starbases?.Enabled != true)
+                {
+                    continue;
+                }
+                if (
+                    world.Set<SavedStarbaseAssembly>().Find(station.Id) is not { } array
+                    || !ArrayIsAnchored(array)
+                    || !CanReadAssembly(world, pilotId, array)
+                )
+                {
+                    continue;
+                }
+            }
+            yield return (station, modifiers, reactionProducts);
+        }
+    }
+
+    private static bool ShouldIncludeStation(CatalogDbContext catalog, IndustryStation station) =>
+        station.Assembly is not null
+        || HasService(catalog, station)
+        || HasService(catalog, station, StationService.Laboratory)
+        || station.StructureServices?.Contains(Eden.Gameplay.Structures.StructureService.Reactions) == true;
+
+    /// <summary>
+    /// Live enumeration fallback used when the facility cache has not yet been warmed.
+    /// Mirrors the pre-warm enumeration so cached and uncached paths agree.
+    /// </summary>
+    private IEnumerable<(
+        IndustryStation Station,
+        IReadOnlyList<IndustryFacilityModifier> Modifiers,
+        IReadOnlyList<int>? ReactionProducts
+    )> LiveFacilityStations(CatalogDbContext catalog, WorldAction world, int regionId, long pilotId)
+    {
+        foreach (
+            var station in catalog
+                .Definitions.Stations.Values.Where(s => catalog.Definitions.Systems[s.SolarSystemId].RegionId == regionId)
+                .OrderBy(s => s.Id)
+                .AsEnumerable()
+                .Select(IndustryStation.From)
+                .Where(station => ShouldIncludeStation(catalog, station))
+        )
+        {
+            yield return (station, IndustryFacilityCatalog.Read(catalog, station), ReactionProducts(catalog, station));
+        }
+        foreach (
+            var structure in world
+                .Filter<Eden.Data.World.Structures.SavedStructure>(s => s.State != Eden.Gameplay.Structures.StructureState.Destroyed)
+                .AsEnumerable()
+                .Where(s => catalog.Definitions.Systems[s.SystemId].RegionId == regionId)
+        )
+        {
+            var snapshot = PilotStructureStore.Snapshot(world, catalog, structure);
+            var station = IndustryStation.From(snapshot);
+            if (!ShouldIncludeStation(catalog, station))
+            {
+                continue;
+            }
+            yield return (station, IndustryFacilityCatalog.Read(catalog, station), ReactionProducts(catalog, station));
+        }
+        if (starbases?.Enabled == true)
+        {
+            var pilot = Pilot(world, pilotId);
+            foreach (
+                var array in world
+                    .Filter<SavedStarbaseAssembly>(row => row.CorporationId == pilot.CorporationId)
+                    .AsEnumerable()
+                    .Where(array => catalog.Definitions.Systems[array.SystemId].RegionId == regionId && ArrayIsAnchored(array))
+            )
+            {
+                yield return (IndustryStation.From(array), [], [StarbaseAssemblyRules.Product]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pre-warms the facility cache for every region at server startup. Enumerates all
+    /// stations, structures, and starbase assemblies once and caches their static
+    /// catalog-derived data plus base pricing so the first industry tab open is not
+    /// blocked by enumeration or per-facility world lookups.
+    /// </summary>
+    public void WarmFacilities(WorldAction world, CatalogDbContext catalog)
+    {
+        foreach (var (systemId, system) in catalog.Definitions.Systems)
+        {
+            int regionId = system.RegionId;
+            if (_facilityCache.Get(regionId).Count is > 0)
+            {
+                continue;
+            }
+            var facilities = new List<(IndustryStation, IReadOnlyList<IndustryFacilityModifier>, IReadOnlyList<int>?)>();
+            var priced = new Dictionary<long, IndustryFacility>();
+            foreach (
+                var station in catalog
+                    .Definitions.Stations.Values.Where(s => catalog.Definitions.Systems[s.SolarSystemId].RegionId == regionId)
+                    .OrderBy(s => s.Id)
+                    .AsEnumerable()
+                    .Select(IndustryStation.From)
+            )
+            {
+                if (!ShouldIncludeStation(catalog, station))
+                {
+                    continue;
+                }
+                var modifiers = IndustryFacilityCatalog.Read(catalog, station);
+                var reactionProducts = ReactionProducts(catalog, station);
+                facilities.Add((station, modifiers, reactionProducts));
+                priced[station.Id] = BasePricedFacility(world, catalog, station, modifiers, reactionProducts);
+            }
+            foreach (
+                var structure in world
+                    .Filter<Eden.Data.World.Structures.SavedStructure>(s => s.State != Eden.Gameplay.Structures.StructureState.Destroyed)
+                    .AsEnumerable()
+                    .Where(s => catalog.Definitions.Systems[s.SystemId].RegionId == regionId)
+            )
+            {
+                var snapshot = PilotStructureStore.Snapshot(world, catalog, structure);
+                var station = IndustryStation.From(snapshot);
+                if (!ShouldIncludeStation(catalog, station))
+                {
+                    continue;
+                }
+                var modifiers = IndustryFacilityCatalog.Read(catalog, station);
+                var reactionProducts = ReactionProducts(catalog, station);
+                facilities.Add((station, modifiers, reactionProducts));
+                priced[station.Id] = BasePricedFacility(world, catalog, station, modifiers, reactionProducts);
+            }
+            if (starbases?.Enabled == true)
+            {
+                foreach (
+                    var array in world
+                        .Filter<SavedStarbaseAssembly>(row => true)
+                        .AsEnumerable()
+                        .Where(array => catalog.Definitions.Systems[array.SystemId].RegionId == regionId && ArrayIsAnchored(array))
+                )
+                {
+                    var station = IndustryStation.From(array);
+                    var modifiers = Array.Empty<IndustryFacilityModifier>();
+                    var reactionProducts = new[] { StarbaseAssemblyRules.Product };
+                    facilities.Add((station, modifiers, reactionProducts));
+                    priced[station.Id] = BasePricedFacility(world, catalog, station, modifiers, reactionProducts);
+                }
+            }
+            _facilityCache.Warm(regionId, facilities);
+            _facilityCache.WarmPriced(regionId, priced);
+        }
     }
 
     private static IReadOnlyDictionary<DogmaAttributeId, double> Attributes(CatalogDbContext catalog, int typeId) =>

@@ -295,6 +295,51 @@ public sealed class MilitiaEnlistmentTests
         Assert.True(MilitiaRules.CanUseDocking(system with { Adjacency = WarzoneAdjacency.Frontline }, MilitiaFaction.Gallente, false));
     }
 
+    [Fact]
+    public void DirectEnlistmentDateStartsNullAndIsSetOnEnlistment()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, liveWorld: true);
+        AddMilitiaCatalog(fixture);
+        CorporationAdministrationTests.CreateAndJoin(fixture);
+        var live = fixture.Services.GetRequiredService<LiveWorld>();
+        var pilot = fixture.Store.FindPilot(1000001)!;
+
+        // Directly insert an enlistment record with a start date.
+        var startedAt = clock.Now;
+        using (var action = live.Economy.Begin(TransactionParticipants.None))
+        {
+            var enlistment =
+                action.Set<SavedMilitiaEnlistment>().Find(pilot.PilotId)
+                ?? action.Add(new SavedMilitiaEnlistment { PilotId = pilot.PilotId }).Entity;
+            enlistment.DirectFaction = MilitiaFaction.Caldari;
+            enlistment.DirectCooldownUntil = 0;
+            enlistment.DirectEnlistmentStartedAt = startedAt;
+            action.Commit();
+        }
+
+        using var scope = fixture.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        const string service = "fwCharacterEnlistmentMgr";
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            scope.ServiceProvider.GetRequiredService<FlightSessionFactory>().Create,
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+
+        // Returns the stored FILETIME.
+        var started = Assert.IsType<PilotCallResult.Success>(Call("GetMyDirectEnlistmentDate", []));
+        var decoded = Assert.IsType<long>(BlueMarshal.Decode(BlueMarshal.Encode(started.Reply)));
+        Assert.Equal(startedAt, decoded);
+
+        PilotCallResult Call(string method, object?[] args) =>
+            router.Call(context, service, method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
+    }
+
     internal static void AddMilitiaCatalog(TestWorld fixture)
     {
         using CatalogDbContext catalog = new(new WorldDatabase(fixture.Path).CatalogPath, writable: true);

@@ -6,7 +6,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomyMilitiaEnlistment(long PilotId, MilitiaFaction? DirectFaction, long DirectCooldownUntil);
+internal sealed record EconomyMilitiaEnlistment(
+    long PilotId,
+    MilitiaFaction? DirectFaction,
+    long DirectCooldownUntil,
+    long DirectEnlistmentStartedAt
+);
 
 internal sealed partial class ResidentEconomy
 {
@@ -15,17 +20,24 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedMilitiaEnlistment, EconomyMilitiaEnlistment>(
                 "WorldMilitiaEnlistment",
                 row => new(row.PilotId),
-                row => new(row.PilotId, row.DirectFaction, row.DirectCooldownUntil),
+                row => new(row.PilotId, row.DirectFaction, row.DirectCooldownUntil, row.DirectEnlistmentStartedAt),
                 state =>
                     new()
                     {
                         PilotId = state.PilotId,
                         DirectFaction = state.DirectFaction,
                         DirectCooldownUntil = state.DirectCooldownUntil,
+                        DirectEnlistmentStartedAt = state.DirectEnlistmentStartedAt,
                     },
                 ProjectMilitiaEnlistment,
-                "PilotId,DirectFaction,DirectCooldownUntil",
-                reader => new(reader.GetInt64(1), reader.IsDBNull(2) ? null : (MilitiaFaction)reader.GetInt32(2), reader.GetInt64(3)),
+                "PilotId,DirectFaction,DirectCooldownUntil,DirectEnlistmentStartedAt",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        reader.IsDBNull(2) ? null : (MilitiaFaction)reader.GetInt32(2),
+                        reader.GetInt64(3),
+                        reader.GetInt64(4)
+                    ),
                 state => new(state.PilotId),
                 primaryColumn: "PilotId"
             )
@@ -40,11 +52,14 @@ internal sealed partial class ResidentEconomy
             string rows = JsonSerializer.Serialize(batch.Where(change => change.Value is not null).Select(change => change.Value));
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldMilitiaEnlistment(PilotId,DirectFaction,DirectCooldownUntil)
-                SELECT json_extract(value,'$.PilotId'), json_extract(value,'$.DirectFaction'), json_extract(value,'$.DirectCooldownUntil')
+                INSERT INTO WorldMilitiaEnlistment(PilotId,DirectFaction,DirectCooldownUntil,DirectEnlistmentStartedAt)
+                SELECT json_extract(value,'$.PilotId'), json_extract(value,'$.DirectFaction'),
+                    json_extract(value,'$.DirectCooldownUntil'), json_extract(value,'$.DirectEnlistmentStartedAt')
                 FROM json_each({rows}) WHERE 1
                 ON CONFLICT(PilotId) DO UPDATE SET
-                    DirectFaction=excluded.DirectFaction, DirectCooldownUntil=excluded.DirectCooldownUntil
+                    DirectFaction=excluded.DirectFaction,
+                    DirectCooldownUntil=excluded.DirectCooldownUntil,
+                    DirectEnlistmentStartedAt=excluded.DirectEnlistmentStartedAt
                 """
             );
         }

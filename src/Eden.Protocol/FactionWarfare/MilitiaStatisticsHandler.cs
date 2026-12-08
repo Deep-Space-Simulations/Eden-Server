@@ -6,7 +6,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.FactionWarfare;
 
 [Injectable]
-internal sealed class MilitiaStatisticsHandler(IMilitiaProgression progression) : ISelectedPilotCallHandler
+internal sealed class MilitiaStatisticsHandler(IMilitiaProgression progression, IMilitiaLoyaltyPool loyaltyPool, IMilitiaHubs hubs)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -29,17 +30,23 @@ internal sealed class MilitiaStatisticsHandler(IMilitiaProgression progression) 
                     or "GetStats_CorpPilots"
                     or "GetStats_TopAndAllKillsAndVPs"
                     or "CheckForRankChange"
+                    or "GetSolarSystemLPs"
+                    or "GetSolarSystemLPsEx"
+                    or "DonateLPsToSolarSystem"
+                    or "GetControlBunkerIDInSystem"
+                    or "RefreshCorps"
                 )
         )
         {
             return PilotCallResult.Unsupported;
         }
-        if (args.Length != 0 || keywords is { Count: > 0 })
+        if (keywords is { Count: > 0 })
         {
-            return new PilotCallResult.Failure("This militia statistics request takes no arguments.");
+            return new PilotCallResult.Failure("This militia request does not accept keyword arguments.");
         }
 
         long pilot = context.Pilot.PilotId;
+        int systemId = context.Pilot.SystemId;
         return method switch
         {
             "CheckForRankChange" => progression.Rank(pilot) is { } rank ? rank.Rank : PilotCallResult.None,
@@ -49,9 +56,42 @@ internal sealed class MilitiaStatisticsHandler(IMilitiaProgression progression) 
             "GetStats_TopAndAllKillsAndVPs" => new MilitiaLeaderboardReply(progression.Leaderboards()),
             "GetStats_Corp" => new MilitiaStatisticValues(progression.Statistics(pilot, MilitiaStatisticOwner.Corporation)),
             "GetStats_Alliance" => new MilitiaStatisticValues(progression.Statistics(pilot, MilitiaStatisticOwner.Alliance)),
+            "GetSolarSystemLPs" or "GetSolarSystemLPsEx" => GetSystemLoyaltyPoints(args, systemId),
+            "DonateLPsToSolarSystem" => DonateSystemLoyaltyPoints(context, args, pilot, systemId),
+            "GetControlBunkerIDInSystem" => hubs.HubNpcId(systemId) is { } npcId ? (long?)npcId : PilotCallResult.None,
+            "RefreshCorps" => PilotCallResult.None,
             _ => new MilitiaStatisticValues(progression.Statistics(pilot, MilitiaStatisticOwner.Pilot)),
         };
     }
+
+    private PilotCallResult GetSystemLoyaltyPoints(object?[] args, int systemId)
+    {
+        int targetSystem = args.Length > 0 && args[0] is long id && id > 0 ? (int)id : systemId;
+        return loyaltyPool.ReadSystemLoyaltyPoints(targetSystem);
+    }
+
+    private PilotCallResult DonateSystemLoyaltyPoints(PilotCallContext context, object?[] args, long pilotId, int systemId)
+    {
+        if (args.Length != 2 || args[0] is not long points || args[1] is not long toIhub)
+        {
+            return new PilotCallResult.Failure("Donate loyalty points and hub contribution as two integers.");
+        }
+        try
+        {
+            var (oldPoints, newPoints) = loyaltyPool.DonateSystemLoyaltyPoints(pilotId, systemId, (int)points, (int)toIhub);
+            context.Notifications.Add(new SolarSystemLpChange(systemId, oldPoints, newPoints));
+            return PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+}
+
+internal sealed record SolarSystemLpChange(int SolarSystemId, int OldPoints, int NewPoints) : PilotNotification("OnSolarSystemLPChange")
+{
+    public override object?[] Arguments => [OldPoints, NewPoints];
 }
 
 internal sealed record MilitiaRankReply(MilitiaRank Rank) : BlueModel

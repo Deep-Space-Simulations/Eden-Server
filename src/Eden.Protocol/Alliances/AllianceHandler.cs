@@ -1,6 +1,7 @@
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Market;
@@ -10,8 +11,12 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Alliances;
 
 [Injectable]
-internal sealed partial class AllianceHandler(IAlliances alliances, ICorporationWars wars, CorporationHandler monitor)
-    : ISelectedPilotCallHandler
+internal sealed partial class AllianceHandler(
+    IAlliances alliances,
+    ICorporationWars wars,
+    CorporationHandler monitor,
+    IPilotEntosis entosis
+) : ISelectedPilotCallHandler
 {
     private const int DefaultRankingLimit = 100;
 
@@ -111,7 +116,12 @@ internal sealed partial class AllianceHandler(IAlliances alliances, ICorporation
 
     private Alliance Require(int id) => alliances.Read(id) ?? throw new InvalidDataException("Unknown alliance.");
 
-    private AllianceReply Reply(Alliance alliance) => new(alliance, wars.IsEligible(alliance.Id));
+    private AllianceReply Reply(Alliance alliance)
+    {
+        var prime = entosis.PrimeTimeForAlliance(alliance.Id);
+        var capital = entosis.CapitalForAlliance(alliance.Id);
+        return new(alliance, wars.IsEligible(alliance.Id), capital, prime.CurrentHour, prime.NewHour, prime.ValidAfter);
+    }
 
     private AllianceReply Observe(int id, int? viewerAlliance)
     {

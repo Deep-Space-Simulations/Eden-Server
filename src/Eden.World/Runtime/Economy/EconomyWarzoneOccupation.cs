@@ -6,7 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomyWarzoneOccupation(int SystemId, MilitiaFaction Occupier, int VictoryPoints, long? CapturedAt);
+internal sealed record EconomyWarzoneOccupation(
+    int SystemId,
+    MilitiaFaction Occupier,
+    int VictoryPoints,
+    int LoyaltyPoints,
+    long? CapturedAt
+);
 
 internal sealed partial class ResidentEconomy
 {
@@ -18,23 +24,25 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedWarzoneOccupation, EconomyWarzoneOccupation>(
                 "WorldWarzoneOccupation",
                 row => new(row.SystemId),
-                row => new(row.SystemId, row.Occupier, row.VictoryPoints, row.CapturedAt),
+                row => new(row.SystemId, row.Occupier, row.VictoryPoints, row.LoyaltyPoints, row.CapturedAt),
                 state =>
                     new()
                     {
                         SystemId = state.SystemId,
                         Occupier = state.Occupier,
                         VictoryPoints = state.VictoryPoints,
+                        LoyaltyPoints = state.LoyaltyPoints,
                         CapturedAt = state.CapturedAt,
                     },
                 ProjectWarzoneOccupation,
-                "SystemId,Occupier,VictoryPoints,CapturedAt",
+                "SystemId,Occupier,VictoryPoints,LoyaltyPoints,CapturedAt",
                 reader =>
                     new(
                         reader.GetInt32(1),
                         (MilitiaFaction)reader.GetInt32(2),
                         reader.GetInt32(3),
-                        reader.IsDBNull(4) ? null : reader.GetInt64(4)
+                        reader.GetInt32(4),
+                        reader.IsDBNull(5) ? null : reader.GetInt64(5)
                     ),
                 state => new(state.SystemId),
                 changed: (_, _) => Interlocked.Increment(ref _warzoneRevision),
@@ -51,12 +59,14 @@ internal sealed partial class ResidentEconomy
             string rows = JsonSerializer.Serialize(batch.Where(change => change.Value is not null).Select(change => change.Value));
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldWarzoneOccupation(SystemId,Occupier,VictoryPoints,CapturedAt)
+                INSERT INTO WorldWarzoneOccupation(SystemId,Occupier,VictoryPoints,LoyaltyPoints,CapturedAt)
                 SELECT json_extract(value,'$.SystemId'), json_extract(value,'$.Occupier'),
-                    json_extract(value,'$.VictoryPoints'), json_extract(value,'$.CapturedAt')
+                    json_extract(value,'$.VictoryPoints'), json_extract(value,'$.LoyaltyPoints'),
+                    json_extract(value,'$.CapturedAt')
                 FROM json_each({rows}) WHERE 1
                 ON CONFLICT(SystemId) DO UPDATE SET
-                    Occupier=excluded.Occupier, VictoryPoints=excluded.VictoryPoints, CapturedAt=excluded.CapturedAt
+                    Occupier=excluded.Occupier, VictoryPoints=excluded.VictoryPoints,
+                    LoyaltyPoints=excluded.LoyaltyPoints, CapturedAt=excluded.CapturedAt
                 """
             );
         }

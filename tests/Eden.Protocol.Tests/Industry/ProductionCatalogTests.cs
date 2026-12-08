@@ -357,7 +357,7 @@ public sealed class ProductionCatalogTests
             f.Grant(material.TypeID, material.Quantity * 2);
         }
         f.Train(recipe.Skills.Select(s => s.TypeID));
-        PilotIndustryStore industry = new(new(f.Db.Path), f.Clock, new FixedRandom(success ? 0 : 0.99));
+        PilotIndustryStore industry = new(new(f.Db.Path), f.Clock, new FixedRandom(success ? 0 : 0.99), new IndustryFacilityCache());
         Assert.Equal(sourceUnits, industry.Blueprint(f.PilotId, relic).RunsRemaining);
         Assert.Contains(industry.Blueprints(f.PilotId), b => b.Item.Id == relic);
         var request = new IndustryRequest(
@@ -382,7 +382,7 @@ public sealed class ProductionCatalogTests
                 .Move(f.PilotId, [relic], f.StationId, pilot.ShipId, (int)InventoryFlag.Cargo, null)
         );
         WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
-        industry = new(new(f.Db.Path), f.Clock, new FixedRandom(success ? 0.99 : 0));
+        industry = new(new(f.Db.Path), f.Clock, new FixedRandom(success ? 0.99 : 0), new IndustryFacilityCache());
         f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(job.DurationSeconds));
         var completed = cancel ? industry.Cancel(f.PilotId, job.Id, f.SystemId) : industry.Deliver(f.PilotId, job.Id, f.SystemId);
         var copies = completed.Changes.Where(c => c.Item.TypeId == product.TypeID).ToArray();
