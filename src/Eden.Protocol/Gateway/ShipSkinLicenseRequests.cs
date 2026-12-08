@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using Eden.Gameplay.Docking;
 using Eden.Protocol.Gateway.ShipSkinLicenses.Api;
@@ -18,7 +19,7 @@ internal static class ShipSkinLicenseRequests
         IPilotShipSkinLicenses? licenses
     )
     {
-        if (type != Api + "GetOwnedRequest" && type != Api + "GetRequest")
+        if (type != Api + "GetOwnedRequest" && type != Api + "GetRequest" && type != Api + "ActivateRequest")
         {
             return null;
         }
@@ -63,6 +64,25 @@ internal static class ShipSkinLicenseRequests
                 return new(HttpStatusCode.OK, new GetResponse());
             }
 
+            if (type == Api + "ActivateRequest")
+            {
+                var request = ActivateRequest.Parser.ParseFrom(payload);
+                var itemIds = request.ItemIds.Select(id => checked((long)id)).ToArray();
+                var activations = licenses.Activate(pilotId, itemIds);
+                var activateResponse = new ActivateResponse();
+                activateResponse.Licenses.AddRange(
+                    activations.Select(activation => new SkinLicense
+                    {
+                        SkinId = activation.License.SkinId,
+                        Expires = activation.License.Expires is long fileTime
+                            ? Timestamp.FromDateTime(DateTime.FromFileTimeUtc(fileTime))
+                            : new Timestamp(),
+                        IsSingleUse = activation.License.IsSingleUse,
+                    })
+                );
+                return new(HttpStatusCode.OK, activateResponse);
+            }
+
             GetOwnedRequest.Parser.ParseFrom(payload);
             var owned = licenses.List(pilotId);
             var response = new GetOwnedResponse();
@@ -81,6 +101,10 @@ internal static class ShipSkinLicenseRequests
         catch (InvalidProtocolBufferException)
         {
             return new(HttpStatusCode.BadRequest);
+        }
+        catch (InvalidDataException error)
+        {
+            return new(HttpStatusCode.BadRequest, StatusMessage: error.Message);
         }
     }
 }

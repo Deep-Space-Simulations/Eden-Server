@@ -67,6 +67,8 @@ public interface IAnalysisKreditWallet
 public interface IShipEmblemLicenses
 {
     IReadOnlyList<ShipEmblemLicense>? ReadOwned(long accountId, long pilotId);
+    void Grant(long accountId, long pilotId, int hullTypeId, ShipEmblemKind kind);
+    void Revoke(long accountId, long pilotId, int hullTypeId, ShipEmblemKind kind);
 }
 
 public static class LoyaltyStoreRules

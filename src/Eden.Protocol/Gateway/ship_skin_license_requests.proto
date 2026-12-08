@@ -37,3 +37,12 @@ message GetOwnedResponse {
 message GetResponse {
   SkinLicense license = 1;
 }
+
+// Build 3662168 eve_public/cosmetic/ship/skin/thirdparty/license/api/requests.proto.
+message ActivateRequest {
+  repeated int64 item_ids = 1;
+}
+
+message ActivateResponse {
+  repeated SkinLicense licenses = 1;
+}

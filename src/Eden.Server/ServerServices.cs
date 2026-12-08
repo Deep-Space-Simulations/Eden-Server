@@ -2,8 +2,10 @@ using System.Reflection;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Localization;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Tournaments;
@@ -18,6 +20,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Configuration;
 using Eden.World.Docking;
 using Eden.World.Fittings;
+using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -246,6 +249,8 @@ internal static class ServerServices
                 }
             }
         }
+
+        services.AddSingleton<IShipEmblemLicenses, LoyaltyStoreEntitlements>();
 
         if (population is not null)
         {
