@@ -76,6 +76,8 @@ public interface IPilotEntosis
     void SetCapital(long pilotId, int systemId);
     void CancelCapital(long pilotId);
     AlliancePrimeTime PrimeTime(long pilotId);
+    AlliancePrimeTime PrimeTimeForAlliance(int allianceId);
+    int? CapitalForAlliance(int allianceId);
     void SetPrimeHour(long pilotId, int hour);
     IReadOnlyList<SovereigntyHub> AllianceHubs(long pilotId);
     IReadOnlyList<StaticSpaceObject> CommandNodes(int systemId);

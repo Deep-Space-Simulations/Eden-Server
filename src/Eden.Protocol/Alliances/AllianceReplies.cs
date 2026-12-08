@@ -1,4 +1,5 @@
 using Eden.Gameplay.Alliances;
+using Eden.Gameplay.Sovereignty;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Serialization;
 
@@ -25,8 +26,18 @@ internal sealed record AllianceTickerTable(IReadOnlyList<AllianceTickerRow> Rows
     public override object ToBlue() => new object?[] { new object?[] { "allianceID", "shortName" }, new BlueList<AllianceTickerRow>(Rows) };
 }
 
-internal sealed record AllianceReply(Alliance Alliance, bool AllowWar = false) : BlueModel
+internal sealed record AllianceReply(
+    Alliance Alliance,
+    bool AllowWar = false,
+    int? CurrentCapital = null,
+    int CurrentPrimeHour = SovereigntyWarfareRules.DefaultPrimeHour,
+    int? NewPrimeHour = null,
+    long? NewPrimeHourValidAfter = null
+) : BlueModel
 {
+    // Build 3662168's infosvc.UpdateDataAlliance reads currentCapital, currentPrimeHour,
+    // newPrimeHour and newPrimeHourValidAfter in addition to the original 14 columns.
+    // Column order matches Space-Offline's ALLIANCE_COLUMNS.
     internal static BlueConstructor Descriptor() =>
         BlueRows.Descriptor([
             ("allianceID", BlueColumnType.Int32),
@@ -43,6 +54,10 @@ internal sealed record AllianceReply(Alliance Alliance, bool AllowWar = false) :
             ("dictatorial", BlueColumnType.Boolean),
             ("allowWar", BlueColumnType.Boolean),
             ("deleted", BlueColumnType.Boolean),
+            ("currentCapital", BlueColumnType.Int32),
+            ("currentPrimeHour", BlueColumnType.Int32),
+            ("newPrimeHour", BlueColumnType.Int32),
+            ("newPrimeHourValidAfter", BlueColumnType.FileTime),
         ]);
 
     public override object ToBlue() =>
@@ -66,6 +81,10 @@ internal sealed record AllianceReply(Alliance Alliance, bool AllowWar = false) :
                     false,
                     AllowWar,
                     Alliance.ClosedAt.HasValue,
+                    CurrentCapital,
+                    CurrentPrimeHour,
+                    NewPrimeHour,
+                    NewPrimeHourValidAfter,
                 },
             ]
         );
