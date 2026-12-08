@@ -421,8 +421,8 @@ internal sealed class IndustryHandler(
                     var categories = industry.ScienceProductCategories();
                     return new BlueList<IndustryFacilityReply>(
                         industry
-                            .Facilities(pilotId)
-                            .Select(f => new IndustryFacilityReply(f, industry.ProductTypes(f.Id), categories))
+                            .FacilitiesWithProducts(pilotId)
+                            .Select(fp => new IndustryFacilityReply(fp.Facility, fp.Products, categories))
                             .ToArray()
                     );
                 case ("facilityManager", "GetFacility") when args is [long station]:

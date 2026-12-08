@@ -362,6 +362,86 @@ internal sealed partial class PilotIndustryStore(
         );
     }
 
+    public IReadOnlyList<(IndustryFacility Facility, IReadOnlyList<int> Products)> FacilitiesWithProducts(long pilotId)
+    {
+        starbases?.AdvanceFuel();
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var pilot = Pilot(world, pilotId);
+                var ship = pilot.ActiveShip;
+                // Browsing depends on the pilot's location, even at a station without industry services.
+                int systemId = ShipSystem(world, catalog, ship);
+                int regionId = catalog.RequireSystem(systemId).RegionId;
+                // Compute all product types once, then filter per facility by security/supercapital.
+                var allProducts = ProductTypes(catalog);
+                var stations = catalog
+                    .Definitions.Stations.Values.Where(s => catalog.Definitions.Systems[s.SolarSystemId].RegionId == regionId)
+                    .OrderBy(s => s.Id)
+                    .AsEnumerable()
+                    .Select(IndustryStation.From)
+                    .Concat(
+                        world
+                            .Filter<Eden.Data.World.Structures.SavedStructure>(s =>
+                                s.State != Eden.Gameplay.Structures.StructureState.Destroyed
+                            )
+                            .AsEnumerable()
+                            .Where(s =>
+                                catalog.Definitions.Systems[s.SystemId].RegionId == regionId
+                                && PilotStructureStore.ServiceAccess(world, catalog, s, pilotId)
+                            )
+                            .Select(s => IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, s)))
+                    )
+                    .Concat(
+                        starbases?.Enabled == true
+                            ? world
+                                .Filter<SavedStarbaseAssembly>(row => row.CorporationId == pilot.CorporationId)
+                                .AsEnumerable()
+                                .Where(array => catalog.Definitions.Systems[array.SystemId].RegionId == regionId && ArrayIsAnchored(array))
+                                .Select(IndustryStation.From)
+                            : []
+                    )
+                    .Where(s =>
+                        s.Assembly is not null
+                        || HasService(catalog, s)
+                        || HasService(catalog, s, StationService.Laboratory)
+                        || s.StructureServices?.Contains(Eden.Gameplay.Structures.StructureService.Reactions) == true
+                    );
+                var result = new List<(IndustryFacility, IReadOnlyList<int>)>();
+                foreach (var station in stations)
+                {
+                    result.Add((PricedFacility(world, catalog, station, pilotId), FilterProducts(station, allProducts, catalog, world)));
+                }
+                return result.ToArray();
+            }
+        );
+    }
+
+    private static IReadOnlyList<int> FilterProducts(
+        IndustryStation station,
+        IReadOnlyList<int> allProducts,
+        CatalogDbContext catalog,
+        WorldAction world
+    )
+    {
+        if (station.Assembly is not null)
+        {
+            return [StarbaseAssemblyRules.Product];
+        }
+        if (!HasService(catalog, station))
+        {
+            return [];
+        }
+        double security = ManufacturingCatalog.Security(catalog, station.SolarSystemId);
+        bool supercapital =
+            station.StructureServices?.Contains(StructureService.SupercapitalManufacturing) == true
+            && world.Set<Eden.Data.World.Structures.SavedStructure>().Find(station.Id) is { } shipyard
+            && StructureIndustry.SupercapitalConstruction(world, catalog, shipyard);
+        return allProducts.Where(t => ManufacturingCatalog.Allowed(catalog, t, security, supercapital)).ToArray();
+    }
+
     public IReadOnlyList<IndustryFacility> FacilitiesById(long pilotId, IReadOnlyList<long> facilityIds)
     {
         starbases?.AdvanceFuel();

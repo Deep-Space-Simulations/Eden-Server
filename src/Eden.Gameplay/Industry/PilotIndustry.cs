@@ -179,6 +179,10 @@ public interface IPilotIndustry : IPilotIndustrySkills
     void CheckStation(long pilotId, long stationId);
     IReadOnlyList<IndustryFacility> Facilities(long pilotId);
     IReadOnlyList<IndustryFacility> FacilitiesById(long pilotId, IReadOnlyList<long> facilityIds);
+
+    // Returns facilities with their allowed product types computed in a single catalog pass,
+    // avoiding a per-facility catalog context open and recipe recomputation (N+1).
+    IReadOnlyList<(IndustryFacility Facility, IReadOnlyList<int> Products)> FacilitiesWithProducts(long pilotId);
     IndustryFacility Facility(long pilotId, long stationId);
     long FacilityRevision();
     IReadOnlyDictionary<IndustryActivity, double> MaximumCostIndices();
