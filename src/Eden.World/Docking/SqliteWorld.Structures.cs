@@ -89,7 +89,12 @@ public sealed partial class SqliteWorld
 
     private static DockedPilot StructurePilot(WorldAction world, CatalogDbContext catalog, DockedPilot pilot, long structureId)
     {
-        var structure = PilotStructureStore.Require(world, structureId);
+        if (world.Set<SavedStructure>().Find(structureId) is not { State: not StructureState.Destroyed } structure)
+        {
+            // The referenced structure no longer exists or has been destroyed.
+            // Fall back to the station-based home instead of rejecting the session.
+            return pilot;
+        }
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
         var system = catalog.RequireSystem(structure.SystemId);
         var exits = StationUndockCatalog.Read(catalog, structure.TypeId);
