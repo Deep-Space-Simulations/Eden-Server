@@ -1021,6 +1021,12 @@ internal sealed partial class PilotMissionStore(
             RequiresScanner = profile.Definition.Scan is not null,
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
+            // Approach-style stages (careerVisit) complete by reaching the target; their
+            // optional NPC groups must not leave the tracker asking for a clearance.
+            VisitObjective =
+                profile.Kind == MissionKind.Combat
+                && profile.Definition.CareerVisit is not null
+                && !profile.Definition.Waves.Any(wave => wave.Groups.Any(group => group.Required)),
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),
             RemoteAccept = profile.RemoteAccept,
             RemoteComplete = profile.RemoteComplete,

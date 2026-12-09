@@ -53,11 +53,6 @@ public static class MissionTrackingRules
             && position is { } point
             && entry.Rooms.Any(room => room.DistanceTo(point) <= MissionRules.ArrivalRange);
         var complete = new MissionTrackerObjective(MissionObjectiveKind.Complete, offer.Agent.Id);
-        if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is long destination)
-        {
-            var talk = new MissionTrackerObjective(MissionObjectiveKind.TalkToAgent, offer.Agent.Id, TargetId: destination);
-            return new(talk, [talk], false);
-        }
         if (offer.Kind == MissionKind.Choice)
         {
             return new(complete, [complete], false);
@@ -122,6 +117,25 @@ public static class MissionTrackingRules
                     : [travel, mine, returnToAgent, complete],
                 inDungeon
             );
+        }
+        if (offer.VisitObjective)
+        {
+            // Fly to the stage's approach point. Without this the tracker fell through to
+            // DestroyAll and told the pilot to clear optional escorts that never end the stage.
+            var visit = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
+            if (!offer.ObjectiveComplete)
+            {
+                return new(visit, [visit, complete], inDungeon);
+            }
+            var returnToAgent = new MissionTrackerObjective(
+                MissionObjectiveKind.Travel,
+                offer.Agent.Id,
+                offer.Agent.MissionLocationId ?? offer.Agent.StationId ?? offer.SystemId
+            );
+            bool atReturnAgent = offer.Agent.Space is { } returnAgent
+                ? FixedAgentRules.InRange(returnAgent, systemId, position)
+                : position is null && stationId == offer.Agent.StationId;
+            return new(atReturnAgent ? complete : returnToAgent, [visit, returnToAgent, complete], inDungeon);
         }
         var destroy = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
         var target = position is { } at
