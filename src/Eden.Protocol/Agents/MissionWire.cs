@@ -542,7 +542,14 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
         if (offer.EpicArcTargetAgentId.HasValue && offer.Kind == MissionKind.AgentHandoff)
         {
             // The legacy objective uses "objective"; the Opportunities card uses "objective.destination".
-            return [new EpicArcHandoffBookmark(offer, "objective"), new EpicArcHandoffBookmark(offer, "objective.destination")];
+            // TravelTo only looks for a "dungeon" bookmark, so the same contact also ships as one:
+            // without it the tracker row hides its warp/set-destination button.
+            return
+            [
+                new EpicArcHandoffBookmark(offer, "dungeon", 2),
+                new EpicArcHandoffBookmark(offer, "objective"),
+                new EpicArcHandoffBookmark(offer, "objective.destination"),
+            ];
         }
         if (offer is { State: MissionState.Accepted, Cargo: { } cargo })
         {

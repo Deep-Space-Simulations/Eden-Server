@@ -1,3 +1,4 @@
+using System.Globalization;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Flight;
 using Eden.Protocol.Agents;
@@ -115,7 +116,7 @@ public sealed class EpicArcWireTests
         Assert.Equal(0L, row[5]);
         var bookmarks = Assert.IsType<List<object?>>(row[6]).Select(Fields).ToArray();
         Assert.Equal(
-            new[] { "objective", "objective.destination" },
+            new[] { "dungeon", "objective", "objective.destination" },
             bookmarks.Select(bookmark => BlueMarshal.Text(bookmark["locationType"]))
         );
         Assert.All(bookmarks, bookmark => Assert.Equal(station ? DestinationStation : DestinationAgent, bookmark["itemID"]));
@@ -123,10 +124,10 @@ public sealed class EpicArcWireTests
 
         var state = MissionTrackingRules.Read(new(offer, []), DestinationSystem, null, null);
         var detail = Assert.IsType<object?[]>(RoundTrip(new MissionTrackerObjectiveReply(state.Current)));
-        Assert.Equal("TalkToAgent", BlueMarshal.Text(detail[0]));
-        Assert.Equal(DestinationAgent, detail[1]);
+        Assert.Equal("TravelTo", BlueMarshal.Text(detail[0]));
+        Assert.Equal(station ? (long)DestinationStation : (long)DestinationSystem, detail[1]);
         var legacy = Assert.IsType<List<object?>>(RoundTrip(new MissionTrackerObjectiveReply(state.Current, true)));
-        Assert.Equal(DestinationAgent, legacy[1]);
+        Assert.Equal((station ? DestinationStation : DestinationSystem).ToString(CultureInfo.InvariantCulture), BlueMarshal.Text(legacy[1]));
     }
 
     [Fact]

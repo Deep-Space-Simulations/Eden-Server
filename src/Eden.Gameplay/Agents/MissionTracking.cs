@@ -53,10 +53,17 @@ public static class MissionTrackingRules
             && position is { } point
             && entry.Rooms.Any(room => room.DistanceTo(point) <= MissionRules.ArrivalRange);
         var complete = new MissionTrackerObjective(MissionObjectiveKind.Complete, offer.Agent.Id);
-        if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is long destination)
+        if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is not null)
         {
-            var talk = new MissionTrackerObjective(MissionObjectiveKind.TalkToAgent, offer.Agent.Id, TargetId: destination);
-            return new(talk, [talk], false);
+            // The tracker builds its objective rows without the mission's bookmark list, so a
+            // TalkToAgent row cannot be constructed there at all. Report the hand-off as travel
+            // to the contact instead; its dungeon bookmark drives the warp/dock button.
+            var contact = new MissionTrackerObjective(
+                MissionObjectiveKind.Travel,
+                offer.Agent.Id,
+                offer.EpicArcTargetStation ?? offer.EpicArcTargetSystem ?? 0
+            );
+            return new(contact, [contact, complete], false);
         }
         if (offer.Kind == MissionKind.Choice)
         {
