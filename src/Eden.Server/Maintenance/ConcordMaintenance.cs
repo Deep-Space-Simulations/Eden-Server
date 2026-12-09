@@ -51,13 +51,28 @@ internal sealed class ConcordMaintenance(
         }
         using (synchronization.Enter("Empire enforcement"))
         {
-            concord.Sweep(now);
-            militiaNavy?.Sweep(now);
-            militiaHubs?.Sweep(now);
+            Run("CONCORD enforcement", () => concord.Sweep(now));
+            Run("militia navy", () => militiaNavy?.Sweep(now));
+            Run("militia hubs", () => militiaHubs?.Sweep(now));
         }
-        militiaComplexes?.Tick(now);
-        observatories?.Advance(now);
-        agencyActivities?.Advance(now);
+        Run("militia complexes", () => militiaComplexes?.Tick(now));
+        Run("observatories", () => observatories?.Advance(now));
+        Run("agency activities", () => agencyActivities?.Advance(now));
+    }
+
+    // One failing subsystem must not strand the rest of the tick: before this,
+    // a single bad NPC profile in CONCORD enforcement also froze militia patrols,
+    // complexes, observatories and agency activities for every following second.
+    private static void Run(string name, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error)
+        {
+            ServerLog.Console.Error($"{name} failed; retrying next interval: {error.Message}");
+        }
     }
 
     private async Task Run(PeriodicTimer timer)
