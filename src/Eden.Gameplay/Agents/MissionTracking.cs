@@ -193,8 +193,17 @@ public static class MissionTrackingRules
                 TargetId: target.ItemId
             ))
             .ToArray();
-        List<MissionTrackerObjective> objectives = [travel, destroy];
-        objectives.AddRange(goals);
+        List<MissionTrackerObjective> objectives = inDungeon ? [] : [travel];
+        // A blanket DestroyAll and one Destroy per target both render with the same bookmark
+        // header, so ship whichever is more specific instead of both.
+        if (goals.Length == 0)
+        {
+            objectives.Add(destroy);
+        }
+        else
+        {
+            objectives.AddRange(goals);
+        }
         if (fetch is not null)
         {
             objectives.Add(fetch);
