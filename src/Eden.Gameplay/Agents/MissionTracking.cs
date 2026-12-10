@@ -123,6 +123,33 @@ public static class MissionTrackingRules
                 inDungeon
             );
         }
+        if (offer.ContainerObjective && offer.Retrieval is { } pickup)
+        {
+            // The stage completes by emptying a mission container, not by clearing its
+            // (optional) escorts. Without this the tracker asked for a clearance that can
+            // never be met and never mentioned the cargo the agent actually wants.
+            var fetchPickup = new MissionTrackerObjective(
+                MissionObjectiveKind.Fetch,
+                offer.Agent.Id,
+                TypeId: pickup.TypeId,
+                Quantity: pickup.Quantity
+            );
+            var returnPickup = fetchPickup with
+            {
+                Kind = MissionObjectiveKind.TransportPresent,
+                LocationId = offer.Agent.MissionLocationId ?? offer.Agent.StationId ?? offer.SystemId,
+            };
+            bool atPickupAgent = offer.Agent.Space is { } pickupAgent
+                ? FixedAgentRules.InRange(pickupAgent, systemId, position)
+                : position is null && stationId == offer.Agent.StationId;
+            return new(
+                !offer.ObjectiveComplete ? fetchPickup
+                    : atPickupAgent ? complete
+                    : returnPickup,
+                [fetchPickup, returnPickup, complete],
+                inDungeon
+            );
+        }
         var destroy = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
         var target = position is { } at
             ? entry.Targets.FirstOrDefault(target => target.Position.DistanceTo(at) <= MissionRules.ArrivalRange)

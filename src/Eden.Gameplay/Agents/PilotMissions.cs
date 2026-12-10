@@ -147,6 +147,9 @@ public sealed record MissionOffer(
     public bool NonExpiring => ExpiresAt == long.MaxValue;
     public double? ResearchPoints { get; init; }
     public bool RequiresScanner { get; init; }
+
+    // The objective is a pickup from a mission container rather than a kill count.
+    public bool ContainerObjective { get; init; }
     public int? EpicArcId { get; init; }
     public bool WarnOnArcAbandonment { get; init; }
     public bool RemoteAccept { get; init; }
