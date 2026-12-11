@@ -156,6 +156,33 @@ public static class MissionTrackingRules
                 : position is null && stationId == offer.Agent.StationId;
             return new(atReturnAgent ? complete : returnToAgent, [visit, returnToAgent, complete], inDungeon);
         }
+        if (offer.ContainerObjective && offer.Retrieval is { } containerPickup)
+        {
+            // The stage completes by emptying a mission container, not by clearing its
+            // (optional) escorts. Without this the tracker asked for a clearance that can
+            // never be met and never mentioned the cargo the agent actually wants.
+            var fetchPickup = new MissionTrackerObjective(
+                MissionObjectiveKind.Fetch,
+                offer.Agent.Id,
+                TypeId: containerPickup.TypeId,
+                Quantity: containerPickup.Quantity
+            );
+            var returnPickup = fetchPickup with
+            {
+                Kind = MissionObjectiveKind.TransportPresent,
+                LocationId = offer.Agent.MissionLocationId ?? offer.Agent.StationId ?? offer.SystemId,
+            };
+            bool atPickupAgent = offer.Agent.Space is { } pickupAgent
+                ? FixedAgentRules.InRange(pickupAgent, systemId, position)
+                : position is null && stationId == offer.Agent.StationId;
+            return new(
+                !offer.ObjectiveComplete ? fetchPickup
+                    : atPickupAgent ? complete
+                    : returnPickup,
+                [fetchPickup, returnPickup, complete],
+                inDungeon
+            );
+        }
         var destroy = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
         var target = position is { } at
             ? entry.Targets.FirstOrDefault(target => target.Position.DistanceTo(at) <= MissionRules.ArrivalRange)
@@ -199,8 +226,17 @@ public static class MissionTrackingRules
                 TargetId: target.ItemId
             ))
             .ToArray();
-        List<MissionTrackerObjective> objectives = [travel, destroy];
-        objectives.AddRange(goals);
+        List<MissionTrackerObjective> objectives = inDungeon ? [] : [travel];
+        // A blanket DestroyAll and one Destroy per target both render with the same bookmark
+        // header, so ship whichever is more specific instead of both.
+        if (goals.Length == 0)
+        {
+            objectives.Add(destroy);
+        }
+        else
+        {
+            objectives.AddRange(goals);
+        }
         if (fetch is not null)
         {
             objectives.Add(fetch);

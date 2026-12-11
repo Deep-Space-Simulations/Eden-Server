@@ -1019,6 +1019,7 @@ internal sealed partial class PilotMissionStore(
             CareerGift = profile.CareerGift,
             AdditionalGifts = profile.Definition.AdditionalGifts,
             RequiresScanner = profile.Definition.Scan is not null,
+            ContainerObjective = profile.RequiresContainerLoot,
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
             // Approach-style stages (careerVisit) complete by reaching the target; their
