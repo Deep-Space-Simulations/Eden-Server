@@ -127,7 +127,10 @@ public sealed class EpicArcWireTests
         Assert.Equal("TravelTo", BlueMarshal.Text(detail[0]));
         Assert.Equal(station ? (long)DestinationStation : (long)DestinationSystem, detail[1]);
         var legacy = Assert.IsType<List<object?>>(RoundTrip(new MissionTrackerObjectiveReply(state.Current, true)));
-        Assert.Equal((station ? DestinationStation : DestinationSystem).ToString(CultureInfo.InvariantCulture), BlueMarshal.Text(legacy[1]));
+        Assert.Equal(
+            (station ? DestinationStation : DestinationSystem).ToString(CultureInfo.InvariantCulture),
+            BlueMarshal.Text(legacy[1])
+        );
     }
 
     [Fact]

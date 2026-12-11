@@ -24,7 +24,10 @@ public static class MissionBookmarkRules
         // Once the objective is settled the pocket has nothing left to do; the client's
         // warp entry should lead back to the issuing contact instead of the deadspace,
         // whichever bookmark role the menu asks for.
-        if (offer.ObjectiveComplete && role is MissionBookmarkRole.Dungeon or MissionBookmarkRole.Objective or MissionBookmarkRole.Destination)
+        if (
+            offer.ObjectiveComplete
+            && role is MissionBookmarkRole.Dungeon or MissionBookmarkRole.Objective or MissionBookmarkRole.Destination
+        )
         {
             return ReturnDestination(offer, systemId);
         }
