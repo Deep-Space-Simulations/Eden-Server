@@ -54,10 +54,9 @@ public sealed class MissionEncounterTests
             [DogmaAttributeId.SpeedFactor] = -75,
         };
         Assert.Equal(expected, Assert.Single(NpcEwarRules.Profile(effects, attributes, sentry: true)).Chance);
-        if (raw > 1)
-        {
-            Assert.Throws<InvalidDataException>(() => NpcEwarRules.Profile(effects, attributes));
-        }
+        // Percent-form chances are pinned on ordinary hulls too (17605-17612 and friends),
+        // so a ship profile normalizes the same way instead of rejecting the data.
+        Assert.Equal(expected, Assert.Single(NpcEwarRules.Profile(effects, attributes)).Chance);
     }
 
     [Theory]

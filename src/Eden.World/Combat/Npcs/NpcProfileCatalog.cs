@@ -33,19 +33,23 @@ public sealed class NpcProfileCatalog(bool cache = true)
         var type = catalog.RequireItem(typeId);
         var source = ReadAttributes(catalog, typeId);
         var attributes = (NpcMiningRules.Types.Contains(typeId) ? NpcMiningRules.CombatAttributes(source) : source).ToImmutableDictionary();
-        return new(
-            type,
-            attributes,
-            ShipHealth.DefenseFrom(attributes),
-            NpcEwarRules
+        ImmutableArray<NpcEwarAbility> ewar;
+        try
+        {
+            ewar = NpcEwarRules
                 .Profile(
                     FittingCatalog.Effects(catalog, typeId),
                     attributes,
                     type.GroupId is NpcEncounterDefinitions.SentryGroup or NpcEncounterDefinitions.OverseerSentryGroup,
                     concord: typeId == ConcordRules.CaptainType
                 )
-                .ToImmutableArray()
-        )
+                .ToImmutableArray();
+        }
+        catch (InvalidDataException error)
+        {
+            throw new InvalidDataException($"NPC type {typeId} ({type.Name}) has unusable electronic warfare data: {error.Message}", error);
+        }
+        return new(type, attributes, ShipHealth.DefenseFrom(attributes), ewar)
         {
             StandingThresholds = ReadStandingThresholds(catalog, typeId),
         };

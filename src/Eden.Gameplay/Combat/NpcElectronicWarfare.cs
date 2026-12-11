@@ -110,9 +110,10 @@ public static class NpcEwarRules
                 return;
             }
             double probability = chance is { } chanceAttribute ? Value(chanceAttribute) : 1;
-            // Pinned destructible/overseer sentries use 50/100 for legacy web
-            // chances. Ship profiles retain their ordinary 0..1 representation.
-            if (sentry && chance == DogmaAttributeId.EntityWebChance && probability is > 1 and <= Percent)
+            // Legacy NPC EWAR chances appear both as fractions (0..1) and as
+            // percentages (0..100). Destructible and overseer sentries are not the
+            // only hulls that carry the percentage form, so normalize either way.
+            if (probability is > 1 and <= Percent)
             {
                 probability /= Percent;
             }
@@ -127,14 +128,22 @@ public static class NpcEwarRules
             );
             if (
                 !double.IsFinite(ability.DurationMilliseconds)
-                || ability.DurationMilliseconds <= 0
                 || !double.IsFinite(ability.Optimal)
-                || ability.Optimal <= 0
                 || !double.IsFinite(ability.Falloff)
-                || ability.Falloff < 0
                 || !double.IsFinite(ability.Chance)
-                || ability.Chance is < 0 or > 1
             )
+            {
+                throw new InvalidDataException("Invalid NPC electronic warfare timing, range or chance.");
+            }
+            if (ability.DurationMilliseconds <= 0 || ability.Optimal <= 0)
+            {
+                // Several hulls carry the effect with zero timing or zero reach
+                // (for example customs officials and some sentry towers). The
+                // ability cannot ever fire, so it is simply not part of the profile
+                // instead of failing the whole world tick.
+                return;
+            }
+            if (ability.Chance is < 0 or > 1 || ability.Falloff < 0)
             {
                 throw new InvalidDataException("Invalid NPC electronic warfare timing, range or chance.");
             }
