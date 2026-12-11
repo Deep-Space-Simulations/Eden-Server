@@ -1027,6 +1027,7 @@ internal sealed partial class PilotMissionStore(
                 profile.Kind == MissionKind.Combat
                 && profile.Definition.CareerVisit is not null
                 && !profile.Definition.Waves.Any(wave => wave.Groups.Any(group => group.Required)),
+            ReturnPoint = row.ObjectiveComplete ? ReturnPoint(catalog, agent) : null,
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),
             RemoteAccept = profile.RemoteAccept,
             RemoteComplete = profile.RemoteComplete,
@@ -1053,6 +1054,20 @@ internal sealed partial class PilotMissionStore(
                     )
                     : null,
         };
+    }
+
+    private static MissionReturnPoint? ReturnPoint(CatalogDbContext catalog, CatalogAgent agent)
+    {
+        if (agent.Space is { } space)
+        {
+            return new(checked((int)agent.Id), space.TypeId, space.SystemId, space.Position);
+        }
+        if (agent.StationId is int stationId)
+        {
+            var station = catalog.RequireStation(stationId);
+            return new(station.Id, station.TypeId, station.SolarSystemId, SpacePosition.Zero);
+        }
+        return null;
     }
 
     private static MissionBonus? Bonus(SavedMission row, bool hasItem = false) =>

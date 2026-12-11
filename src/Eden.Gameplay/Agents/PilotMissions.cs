@@ -99,6 +99,10 @@ public sealed record MissionCargo(int TypeId, int Quantity, double Volume, int P
 
 public sealed record MissionRetrieval(int TypeId, int Quantity, double Volume, bool HasCargo, int StationTypeId);
 
+// Where a finished mission sends the pilot for the hand-in: the issuing contact's
+// station or space agent, in the same shape the client's agent-base bookmark uses.
+public sealed record MissionReturnPoint(int ItemId, int TypeId, int SystemId, SpacePosition Position);
+
 public readonly record struct MissionDialogue(
     int Offered,
     int Accepted,
@@ -149,6 +153,7 @@ public sealed record MissionOffer(
     public bool RequiresScanner { get; init; }
     public int? EpicArcId { get; init; }
     public bool VisitObjective { get; init; }
+    public MissionReturnPoint? ReturnPoint { get; init; }
     public bool WarnOnArcAbandonment { get; init; }
     public bool RemoteAccept { get; init; }
     public bool RemoteComplete { get; init; }

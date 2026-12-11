@@ -452,6 +452,33 @@ internal sealed record MissionBookmark(MissionOffer Offer) : BlueModel
         );
 }
 
+// The contact's own base, shipped alongside the dungeon bookmark once the objective is
+// settled: the client files bookmarks carrying isAgentBase under the agent's home base.
+internal sealed record MissionAgentBaseBookmark(MissionOffer Offer, MissionReturnPoint Point) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["agentID"] = Offer.Agent.Id,
+                ["bookmarkID"] = MissionRules.FirstSiteId + Offer.Id + 3,
+                ["locationID"] = Point.SystemId,
+                ["itemID"] = Point.ItemId,
+                ["typeID"] = Point.TypeId,
+                ["locationType"] = "objective.destination",
+                ["isAgentBase"] = 1,
+                ["locationNumber"] = 0,
+                ["solarsystemID"] = Point.SystemId,
+                ["hint"] = "UI/Agents/Bookmarks/Objective/AgentBase",
+                ["memo"] = Offer.Name,
+                ["x"] = Point.Position.X,
+                ["y"] = Point.Position.Y,
+                ["z"] = Point.Position.Z,
+            }
+        );
+}
+
 internal sealed record MissionObjectiveBookmark(
     MissionOffer Offer,
     int ItemId,
@@ -557,6 +584,10 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
             ];
         }
         List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner ? [new MissionBookmark(offer)] : [];
+        if (offer.ReturnPoint is { } back)
+        {
+            bookmarks.Add(new MissionAgentBaseBookmark(offer, back));
+        }
         if (
             offer is
             { State: MissionState.Accepted, Retrieval: { } retrieval, Agent: { MissionLocationId: int location, SystemId: int system } }
