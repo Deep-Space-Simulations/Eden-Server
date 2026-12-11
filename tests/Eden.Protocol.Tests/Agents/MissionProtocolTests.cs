@@ -810,7 +810,15 @@ public sealed class MissionProtocolTests
             bookmarks,
             source => AssertStop(source, "objective.source", cargo.PickupStation, cargo.PickupSystemId, cargo.PickupTypeId),
             destination =>
-                AssertStop(destination, "objective.destination", cargo.DestinationStation, offer.SystemId, cargo.DestinationTypeId)
+                AssertStop(destination, "objective.destination", cargo.DestinationStation, offer.SystemId, cargo.DestinationTypeId),
+            pickupDungeon =>
+            {
+                // The tracker's travel row only accepts a "dungeon" bookmark as its anchor.
+                var bookmark = BlueRead.Fields(Assert.IsType<BlueInstance>(pickupDungeon).State);
+                Assert.Equal("dungeon", BlueMarshal.Text(bookmark["locationType"]));
+                Assert.Equal((long)cargo.PickupStation, bookmark["itemID"]);
+                Assert.Equal((long)cargo.PickupSystemId, bookmark["solarsystemID"]);
+            }
         );
         Move(cargo.PickupSystemId);
         Assert.NotEqual(offer.SystemId, cargo.PickupSystemId);

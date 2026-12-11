@@ -458,7 +458,8 @@ internal sealed record MissionObjectiveBookmark(
     int TypeId,
     int SystemId,
     bool Pickup,
-    SpacePosition? Position = null
+    SpacePosition? Position = null,
+    string? LocationType = null
 ) : BlueModel
 {
     internal static MissionObjectiveBookmark Courier(MissionOffer offer, MissionCargo cargo, bool pickup) =>
@@ -482,7 +483,7 @@ internal sealed record MissionObjectiveBookmark(
                 ["locationID"] = SystemId,
                 ["itemID"] = ItemId,
                 ["typeID"] = TypeId,
-                ["locationType"] = Pickup ? "objective.source" : "objective.destination",
+                ["locationType"] = LocationType ?? (Pickup ? "objective.source" : "objective.destination"),
                 ["isAgentBase"] = Pickup ? 0 : 1,
                 ["locationNumber"] = 0,
                 ["solarsystemID"] = SystemId,
@@ -550,6 +551,9 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
             [
                 MissionObjectiveBookmark.Courier(offer, cargo, pickup: true),
                 MissionObjectiveBookmark.Courier(offer, cargo, pickup: false),
+                // The tracker's travel objective only takes a "dungeon" bookmark as its
+                // warp/destination anchor, so the pickup also ships under that type.
+                new MissionObjectiveBookmark(offer, cargo.PickupStation, cargo.PickupTypeId, cargo.PickupSystemId, true, null, "dungeon"),
             ];
         }
         List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner ? [new MissionBookmark(offer)] : [];
