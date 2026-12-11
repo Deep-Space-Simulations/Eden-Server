@@ -72,15 +72,22 @@ public static class MissionTrackingRules
                 cargo.TypeId,
                 cargo.Quantity
             );
+            // The pickup line carries no location of its own, so a pickup in another system
+            // left the tracker with a row the pilot could not act on. Guide the flight first;
+            // the pickup entry takes over once the pilot arrives.
+            var pickup =
+                cargo.PickupSystemId != systemId
+                    ? new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, cargo.PickupSystemId)
+                    : null;
             var present = missing with { Kind = MissionObjectiveKind.TransportPresent };
             bool atDestination = space is null
                 ? position is null && stationId == cargo.DestinationStation
                 : FixedAgentRules.InRange(space, systemId, position);
             var current =
-                !offer.ObjectiveComplete ? missing
+                !offer.ObjectiveComplete ? pickup ?? missing
                 : atDestination ? complete
                 : present;
-            return new(current, [missing, present, complete], false);
+            return new(current, pickup is null ? [missing, present, complete] : [pickup, missing, present, complete], false);
         }
         var travel = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
         if ((offer.Kind == MissionKind.Trade || offer.RequiresScanner) && offer.Retrieval is { } trade)

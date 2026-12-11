@@ -146,10 +146,10 @@ public sealed class MissionTrackerTests
         );
         Assert.Equal(MissionObjectiveKind.Complete, MissionTrackingRules.Read(entry, accepted.SystemId, null, boundary).Current.Kind);
         var missing = entry with { Offer = entry.Offer with { ObjectiveComplete = false } };
-        Assert.Equal(
-            MissionObjectiveKind.TransportMissing,
-            MissionTrackingRules.Read(missing, accepted.SystemId, null, boundary).Current.Kind
-        );
+        int pickupSystem = missing.Offer.Cargo!.PickupSystemId;
+        Assert.Equal(MissionObjectiveKind.TransportMissing, MissionTrackingRules.Read(missing, pickupSystem, null, boundary).Current.Kind);
+        // The pickup line has no location, so an out-of-system pickup is tracked as travel.
+        Assert.Equal(MissionObjectiveKind.Travel, MissionTrackingRules.Read(missing, pickupSystem + 1, null, boundary).Current.Kind);
     }
 
     [Fact]
