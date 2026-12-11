@@ -140,22 +140,24 @@ internal sealed record EpicArcAgentLocation(long AgentId, long LocationId, int T
         };
 }
 
-internal sealed record EpicArcHandoffBookmark(MissionOffer Offer, string LocationType) : BlueModel
+internal sealed record EpicArcHandoffBookmark(MissionOffer Offer, string LocationType, int Offset = 0) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
-                ["agentID"] = Offer.Agent.Id,
-                ["bookmarkID"] = MissionRules.FirstSiteId + Offer.Id,
+                ["agentID"] = Offer.EpicArcTargetAgentId ?? Offer.Agent.Id,
+                ["bookmarkID"] = MissionRules.FirstSiteId + Offer.Id + Offset,
                 ["locationID"] = Offer.EpicArcTargetSystem,
                 ["itemID"] = Offer.EpicArcTargetStation is int station ? station : Offer.EpicArcTargetAgentId,
                 ["typeID"] = Offer.EpicArcTargetTypeId,
                 ["locationType"] = LocationType,
                 ["locationNumber"] = 0,
                 ["solarsystemID"] = Offer.EpicArcTargetSystem,
-                ["hint"] = Offer.Name,
+                // The client renders the bookmark hint as the row header and treats it as a
+                // localisation key, so a raw mission name prints "[no label: <name>]".
+                ["hint"] = "UI/Agents/Bookmarks/Objective/AgentBase",
                 ["memo"] = Offer.Name,
                 ["x"] = Offer.EpicArcTargetPosition?.X ?? 0,
                 ["y"] = Offer.EpicArcTargetPosition?.Y ?? 0,
