@@ -88,7 +88,7 @@ internal sealed record ShipLabelChanged(long ShipId, string Label) : PilotNotifi
 
 internal sealed record LocationRow(long Id, string? Name, int? SystemId, double X, double Y, double Z) : BlueModel
 {
-    public override object ToBlue() => new object?[] { Id, Name, SystemId, X, Y, Z, null };
+    public override object ToBlue() => new object?[] { Id, Name is null ? null : new BlueUnicode(Name), SystemId, X, Y, Z, null };
 }
 
 internal sealed record LocationTable(IReadOnlyList<LocationRow> Locations) : BlueModel

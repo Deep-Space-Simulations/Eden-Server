@@ -422,7 +422,7 @@ internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem
             // None selects the office type's ordinary catalog graphic.
             fields["level"] = null;
         }
-        fields["name"] = Wreck.Name;
+        fields["name"] = new BlueUnicode(Wreck.Name);
         fields["corpID"] = Wreck.CorporationId;
         fields["charID"] = null;
         fields["launcherID"] = Wreck.SourceId;
@@ -498,7 +498,10 @@ internal sealed record ShipSlimItem(ShipContact Ship) : SlimItem
         var pilot = Ship.Pilot;
         long ownerId = Ship.Vacant ? Ship.VacantOwnerId : pilot.PilotId;
         var fields = Fields(pilot.ShipId, pilot.ShipTypeId, ownerId, pilot.ShipGroupId, pilot.ShipCategoryId);
-        fields["name"] = pilot.ShipName;
+        // Ship and wreck names are player-authored text and may be non-ASCII.
+        // Carbon's TY_UTF8 (BlueUnicode) is what builds a Python unicode string;
+        // a plain string arrives as a byte string and renders as mojibake.
+        fields["name"] = new BlueUnicode(pilot.ShipName);
         fields["charID"] = Ship.Vacant ? null : pilot.PilotId;
         fields["corpID"] = Ship.Vacant ? null : pilot.CorpId;
         fields["allianceID"] = pilot.AllianceId;
