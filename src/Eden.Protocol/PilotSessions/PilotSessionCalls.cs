@@ -228,6 +228,13 @@ internal sealed class PilotSessionCalls(
             var pilot = context.Pilot;
             skills.Advance(context);
             await output.WriteAsync(new PilotSessionChange(accountId, clientId, pilot).ToBlue());
+            // Send the initial ballpark so the client can render the space view with its ego ball.
+            // Without this SetState the client waits for the ballpark forever and shows a black screen.
+            // A docked pilot stays in the station/hangar view and does not receive a ballpark snapshot.
+            if (pilot.Position is not null && !pilot.InStructure)
+            {
+                context.Flight.Snapshot();
+            }
             (diagnostics?.Information ?? report)(
                 $"Accepted selection of {pilot.Name} ({pilot.PilotId}) at {pilot.LocationId} in ship {pilot.ShipId}."
             );

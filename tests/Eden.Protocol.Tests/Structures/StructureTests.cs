@@ -22,6 +22,7 @@ using Eden.Protocol.Tests.PilotSessions;
 using Eden.Protocol.Tests.Reprocessing;
 using Eden.World.Catalog;
 using Eden.World.Storage;
+using Eden.World.Structures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Clock = Eden.Protocol.Tests.Fixtures.TestClock;
@@ -106,6 +107,12 @@ public sealed class StructureTests
             if (typeId == MetenoxRules.StructureType)
             {
                 MetenoxTests.SeedMoon(this);
+            }
+            using CatalogDbContext catalog = new(new WorldDatabase(Db.Path).CatalogPath);
+            var profile = StructureCatalog.Require(catalog, typeId);
+            if (profile.BuiltinCoreTypeId is int coreTypeId)
+            {
+                Item(coreTypeId);
             }
             return Structures.Deploy(PilotId, new(Item(typeId), Point, 0, "Eden Home")).Structure;
         }

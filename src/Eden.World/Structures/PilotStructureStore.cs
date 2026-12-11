@@ -687,20 +687,16 @@ internal sealed partial class PilotStructureStore(
         StructureAccessProfileStore.DeploymentProfile(world, structure, deployment.AccessProfileId);
         PilotJumpBridgeStore.Place(world, catalog, structure, deployment.DestinationSystemId, now);
         Consume(world, item, 1);
-        world.SaveChanges();
-        if (profile.BuiltinCoreTypeId is int builtinCore)
+        if (profile.BuiltinCoreTypeId is int coreTypeId)
         {
-            InventoryPersistence.MergeOutput(
-                world,
-                catalog,
-                structure.CorporationId,
-                structure.Id,
-                StructureRules.CoreRoomFlag,
-                builtinCore,
-                1
-            );
-            world.SaveChanges();
+            var coreItem =
+                world
+                    .Set<OwnedItem>()
+                    .FirstOrDefault(i => i.OwnerId == pilotId && i.LocationId == ship.Id && i.TypeId == coreTypeId && i.Quantity >= 1)
+                ?? throw new InvalidDataException("The ship must contain the matching core license.");
+            Consume(world, coreItem, 1);
         }
+        world.SaveChanges();
         if (profile.BuiltinModuleTypeId is int builtin)
         {
             var module = new OwnedItem

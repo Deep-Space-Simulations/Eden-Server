@@ -223,6 +223,21 @@ def build(root, archive, destination):
             read_sde(db, archive)
             read_client(db, root, work)
             db.executescript((HERE / "project.sql").read_text())
+            # The pinned client SDE omits builtInCoreTypeID (attribute 5701) for most
+            # Upwell structures. Without it, StructureCatalog.Load sets
+            # BuiltinCoreTypeId = None, HasCore = false, and structures can never
+            # complete the Onlining → ShieldVulnerable transition. Add the missing
+            # attribute using the same value as structureRequiresDeedType (3101).
+            db.execute("""
+                INSERT INTO TypeAttribute(ItemTypeId, AttributeId, Value)
+                SELECT t.ItemTypeId, 5701, t.Value
+                FROM TypeAttribute t
+                WHERE t.AttributeId = 3101
+                AND NOT EXISTS (
+                    SELECT 1 FROM TypeAttribute t2
+                    WHERE t2.ItemTypeId = t.ItemTypeId AND t2.AttributeId = 5701
+                )
+            """)
             verify_inventory(db)
             compare(db)
             create_model_views(db)
