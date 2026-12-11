@@ -148,6 +148,7 @@ public sealed record MissionOffer(
     public double? ResearchPoints { get; init; }
     public bool RequiresScanner { get; init; }
     public int? EpicArcId { get; init; }
+    public bool VisitObjective { get; init; }
     public bool WarnOnArcAbandonment { get; init; }
     public bool RemoteAccept { get; init; }
     public bool RemoteComplete { get; init; }
