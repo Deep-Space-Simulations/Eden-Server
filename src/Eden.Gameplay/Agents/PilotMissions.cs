@@ -99,6 +99,9 @@ public sealed record MissionCargo(int TypeId, int Quantity, double Volume, int P
 
 public sealed record MissionRetrieval(int TypeId, int Quantity, double Volume, bool HasCargo, int StationTypeId);
 
+// Cargo the agent hands over in the station hangar that has to reach a mission container.
+public sealed record MissionDepositCargo(int TypeId, int Quantity, bool HasCargo);
+
 // Where a finished mission sends the pilot for the hand-in: the issuing contact's
 // station or space agent, in the same shape the client's agent-base bookmark uses.
 public sealed record MissionReturnPoint(int ItemId, int TypeId, int SystemId, SpacePosition Position);
@@ -154,6 +157,9 @@ public sealed record MissionOffer(
 
     // The objective is a pickup from a mission container rather than a kill count.
     public bool ContainerObjective { get; init; }
+
+    // Cargo the pilot has to carry to the site and deposit; it starts in the station hangar.
+    public MissionDepositCargo? Deposit { get; init; }
     public int? EpicArcId { get; init; }
     public bool VisitObjective { get; init; }
     public MissionReturnPoint? ReturnPoint { get; init; }

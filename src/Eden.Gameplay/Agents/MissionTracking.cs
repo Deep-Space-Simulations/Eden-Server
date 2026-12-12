@@ -69,6 +69,18 @@ public static class MissionTrackingRules
         {
             return new(complete, [complete], false);
         }
+        if (offer.Deposit is { HasCargo: false } depositCargo && !offer.ObjectiveComplete)
+        {
+            // The agent hands the cargo over in the station hangar, so the first step is
+            // loading it into the ship - the tracker used to send the pilot straight out.
+            var load = new MissionTrackerObjective(
+                MissionObjectiveKind.Fetch,
+                offer.Agent.Id,
+                TypeId: depositCargo.TypeId,
+                Quantity: depositCargo.Quantity
+            );
+            return new(load, [load, complete], inDungeon);
+        }
         if (offer.Cargo is { } cargo)
         {
             var space = cargo.DestinationStation == offer.Agent.Id ? offer.Agent.Space : null;
