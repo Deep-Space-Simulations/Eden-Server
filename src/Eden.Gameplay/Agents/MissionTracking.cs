@@ -21,6 +21,7 @@ public enum MissionObjectiveKind
     ReturnCargo,
     Complete,
     TalkToAgent,
+    DropInContainer,
 }
 
 public sealed record MissionTrackerObjective(
@@ -29,7 +30,8 @@ public sealed record MissionTrackerObjective(
     int LocationId = 0,
     int TypeId = 0,
     int Quantity = 0,
-    long TargetId = 0
+    long TargetId = 0,
+    int ContainerType = 0
 );
 
 public sealed record MissionTrackingState(
@@ -68,6 +70,42 @@ public static class MissionTrackingRules
         if (offer.Kind == MissionKind.Choice)
         {
             return new(complete, [complete], false);
+        }
+        if (offer.Deposit is not null && offer.ObjectiveComplete)
+        {
+            // The tracker builds its rows without the mission's bookmarks, so AllObjectivesComplete
+            // cannot be constructed there (its header dereferences the bookmark). Send the pilot back
+            // to the contact as travel instead, exactly as the hand-off stage does.
+            var hand = offer.ReturnPoint is { } back
+                ? new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, back.ItemId)
+                : complete;
+            return new(hand, [hand], inDungeon);
+        }
+        if (offer.Deposit is { } depositCargo && !offer.ObjectiveComplete)
+        {
+            // The agent hands the cargo over in the station hangar, so the first step is loading it
+            // into the ship; once it is aboard the stage is a drop into the mission container, not a
+            // clearance - the escorts are optional and killing them all never moves the tracker on.
+            var load = new MissionTrackerObjective(
+                MissionObjectiveKind.Fetch,
+                offer.Agent.Id,
+                TypeId: depositCargo.TypeId,
+                Quantity: depositCargo.Quantity
+            );
+            var drop = new MissionTrackerObjective(
+                MissionObjectiveKind.DropInContainer,
+                offer.Agent.Id,
+                TypeId: depositCargo.TypeId,
+                Quantity: depositCargo.Quantity,
+                TargetId: depositCargo.ContainerId,
+                ContainerType: depositCargo.ContainerType
+            );
+            var fly = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
+            var current =
+                !depositCargo.HasCargo ? load
+                : inDungeon ? drop
+                : fly;
+            return new(current, [load, drop, complete], inDungeon);
         }
         if (offer.Cargo is { } cargo)
         {
