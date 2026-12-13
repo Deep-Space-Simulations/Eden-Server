@@ -1020,6 +1020,7 @@ internal sealed partial class PilotMissionStore(
             AdditionalGifts = profile.Definition.AdditionalGifts,
             RequiresScanner = profile.Definition.Scan is not null,
             ContainerObjective = profile.RequiresContainerLoot,
+            Deposit = DepositCargo(world, profile, pilot, row),
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
             // Approach-style stages (careerVisit) complete by reaching the target; their
@@ -1079,6 +1080,30 @@ internal sealed partial class PilotMissionStore(
                 row.AcceptedAt is long accepted ? checked(accepted + row.BonusWindowTicks) : null
             )
             : null;
+
+    // The dossier container object only exists as a dungeon object id; the client resolves the
+    // drop-off target through the ballpark, so it needs the mission container identity Eden spawns.
+    private static MissionDepositCargo? DepositCargo(WorldAction world, MissionProfile profile, Pilot pilot, SavedMission row) =>
+        profile
+            .Definition.Containers.Select((container, index) => (Container: container, Index: index))
+            .FirstOrDefault(entry => entry.Container.DepositTypeId > 0 && entry.Container.DepositQuantity > 0)
+            is { Container: { } delivery, Index: var index }
+            ? new(
+                delivery.DepositTypeId,
+                delivery.DepositQuantity,
+                HasDepositCargo(world, pilot, delivery.DepositTypeId, delivery.DepositQuantity),
+                MissionContainerRules.Id(row.Id, index),
+                delivery.TypeId > 0 ? delivery.TypeId : MissionStructureRules.RecoveryContainerType
+            )
+            : null;
+
+    private static bool HasDepositCargo(WorldAction world, Pilot pilot, int typeId, int quantity) =>
+        world
+            .Set<OwnedItem>()
+            .Where(i =>
+                i.OwnerId == pilot.Id && i.TypeId == typeId && i.LocationId == pilot.ActiveShipId && i.FlagId == (int)InventoryFlag.Cargo
+            )
+            .Sum(i => (long)i.Quantity) >= quantity;
 
     private static OwnedItem[] Cargo(
         WorldAction world,
