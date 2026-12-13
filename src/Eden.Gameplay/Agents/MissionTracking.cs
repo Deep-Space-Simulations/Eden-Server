@@ -20,7 +20,6 @@ public enum MissionObjectiveKind
     Mine,
     ReturnCargo,
     Complete,
-    TalkToAgent,
 }
 
 public sealed record MissionTrackerObjective(
@@ -56,8 +55,9 @@ public static class MissionTrackingRules
         if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is not null)
         {
             // The tracker builds its objective rows without the mission's bookmark list, so a
-            // TalkToAgent row cannot be constructed there at all. Report the hand-off as travel
-            // to the contact instead; its dungeon bookmark drives the warp/dock button.
+            // talk-to-agent row cannot be constructed there at all: its constructor reads
+            // bookmark.itemID, which the tracker never supplies. Report the hand-off as travel to
+            // the contact instead; its dungeon bookmark drives the warp/dock button.
             var contact = new MissionTrackerObjective(
                 MissionObjectiveKind.Travel,
                 offer.Agent.Id,

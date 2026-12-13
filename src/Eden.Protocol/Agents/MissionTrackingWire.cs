@@ -12,7 +12,6 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
         object?[] values = Objective.Kind switch
         {
             MissionObjectiveKind.Travel => ["TravelTo", Objective.LocationId],
-            MissionObjectiveKind.TalkToAgent => ["TalkToAgent", Objective.TargetId],
             MissionObjectiveKind.TransportMissing => ["TransportItemsMissing", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.TransportPresent => ["TransportItemsPresent", Objective.TypeId, Objective.LocationId, Objective.Quantity],
             MissionObjectiveKind.DestroyAll => ["DestroyAll"],
@@ -39,10 +38,7 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
         {
             return values;
         }
-        // The TalkToAgent objective forwards its target directly to the agent service without parsing.
-        return Objective.Kind == MissionObjectiveKind.TalkToAgent
-            ? values.ToList()
-            : values.Select(value => value is IFormattable number ? number.ToString(null, CultureInfo.InvariantCulture) : value).ToList();
+        return values.Select(value => value is IFormattable number ? number.ToString(null, CultureInfo.InvariantCulture) : value).ToList();
     }
 }
 
