@@ -12,7 +12,8 @@ internal sealed partial class LiveReadModels
         "WorldPilot",
         "WorldMissionMember",
         "WorldMissionStructure",
-        "WorldMissionTargetUnavailable"
+        "WorldMissionTargetUnavailable",
+        "WorldNpc"
     );
 
     internal MissionTrackingView MissionTracking(long pilot, long now, Func<MissionTrackingView> load) =>
@@ -32,6 +33,7 @@ internal sealed partial class LiveReadModels
                     ),
                     "WorldMissionMember" or "WorldMissionStructure" => view.Entries.Count != 0,
                     "WorldMissionTargetUnavailable" => view.Entries.Any(entry => entry.Targets.Any(target => target.ItemId == change.Id)),
+                    "WorldNpc" => view.Entries.Count != 0,
                     _ => true,
                 }
         );
