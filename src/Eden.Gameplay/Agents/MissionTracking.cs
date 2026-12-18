@@ -4,9 +4,15 @@ namespace Eden.Gameplay.Agents;
 
 public sealed record MissionTrackingTarget(int TypeId, long ItemId, SpacePosition Position);
 
+public sealed record MissionTrackingGate(int RoomIndex, long GateId, int DestinationRoom);
+
 public sealed record MissionTrackingEntry(MissionOffer Offer, IReadOnlyList<SpacePosition> Rooms)
 {
     public IReadOnlyList<MissionTrackingTarget> Targets { get; init; } = [];
+
+    public IReadOnlyList<MissionTrackingGate> Gates { get; init; } = [];
+
+    public int LiveEnemies { get; init; }
 }
 
 public enum MissionObjectiveKind
@@ -21,6 +27,9 @@ public enum MissionObjectiveKind
     ReturnCargo,
     Complete,
     TalkToAgent,
+    DropInContainer,
+    Approach,
+    GoToGate,
 }
 
 public sealed record MissionTrackerObjective(
@@ -29,7 +38,8 @@ public sealed record MissionTrackerObjective(
     int LocationId = 0,
     int TypeId = 0,
     int Quantity = 0,
-    long TargetId = 0
+    long TargetId = 0,
+    int ContainerType = 0
 );
 
 public sealed record MissionTrackingState(
@@ -40,6 +50,18 @@ public sealed record MissionTrackingState(
 
 public static class MissionTrackingRules
 {
+    private static int IndexOfRoom(IReadOnlyList<SpacePosition> rooms, SpacePosition position)
+    {
+        for (int index = 0; index < rooms.Count; index++)
+        {
+            if (rooms[index].DistanceTo(position) <= MissionRules.ArrivalRange)
+            {
+                return index;
+            }
+        }
+        return -1;
+    }
+
     public static MissionTrackingState Read(MissionTrackingEntry entry, int systemId, long? stationId, SpacePosition? position)
     {
         var offer = entry.Offer;
@@ -53,21 +75,47 @@ public static class MissionTrackingRules
             && position is { } point
             && entry.Rooms.Any(room => room.DistanceTo(point) <= MissionRules.ArrivalRange);
         var complete = new MissionTrackerObjective(MissionObjectiveKind.Complete, offer.Agent.Id);
-        if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is not null)
+        if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is long destination)
         {
-            // The tracker builds its objective rows without the mission's bookmark list, so a
-            // TalkToAgent row cannot be constructed there at all. Report the hand-off as travel
-            // to the contact instead; its dungeon bookmark drives the warp/dock button.
-            var contact = new MissionTrackerObjective(
-                MissionObjectiveKind.Travel,
-                offer.Agent.Id,
-                offer.EpicArcTargetStation ?? offer.EpicArcTargetSystem ?? 0
-            );
-            return new(contact, [contact, complete], false);
+            // TalkToAgentObjective reads its bookmark in the constructor and takes the one typed
+            // "objective", which the hand-off journal ships for the target contact. It also knows
+            // the difference between "fly there" and "report to the agent" once docked.
+            var talk = new MissionTrackerObjective(MissionObjectiveKind.TalkToAgent, offer.Agent.Id, TargetId: destination);
+            return new(talk, [talk, complete], false);
         }
         if (offer.Kind == MissionKind.Choice)
         {
             return new(complete, [complete], false);
+        }
+        if (offer.Deposit is not null && offer.ObjectiveComplete)
+        {
+            return new(complete, [complete], inDungeon);
+        }
+        if (offer.Deposit is { } depositCargo && !offer.ObjectiveComplete)
+        {
+            // The agent hands the cargo over in the station hangar, so the first step is loading it
+            // into the ship; once it is aboard the stage is a drop into the mission container, not a
+            // clearance - the escorts are optional and killing them all never moves the tracker on.
+            var load = new MissionTrackerObjective(
+                MissionObjectiveKind.Fetch,
+                offer.Agent.Id,
+                TypeId: depositCargo.TypeId,
+                Quantity: depositCargo.Quantity
+            );
+            var drop = new MissionTrackerObjective(
+                MissionObjectiveKind.DropInContainer,
+                offer.Agent.Id,
+                TypeId: depositCargo.TypeId,
+                Quantity: depositCargo.Quantity,
+                TargetId: depositCargo.ContainerId,
+                ContainerType: depositCargo.ContainerType
+            );
+            var fly = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
+            var current =
+                !depositCargo.HasCargo ? load
+                : inDungeon ? drop
+                : fly;
+            return new(current, [load, drop, complete], inDungeon);
         }
         if (offer.Cargo is { } cargo)
         {
@@ -141,7 +189,11 @@ public static class MissionTrackingRules
         {
             // Fly to the stage's approach point. Without this the tracker fell through to
             // DestroyAll and told the pilot to clear optional escorts that never end the stage.
-            var visit = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
+            // The stage's target is the acceleration gate leading into the room (its arrival beacon
+            // is not a visible object), and the client resolves it through the ballpark by scene id.
+            var visit = offer.CareerVisit is { ObjectId: > 0 } gate
+                ? new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: gate.ObjectId)
+                : new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
             if (!offer.ObjectiveComplete)
             {
                 return new(visit, [visit, complete], inDungeon);
@@ -190,6 +242,16 @@ public static class MissionTrackingRules
         var combat = target is null
             ? destroy
             : new MissionTrackerObjective(MissionObjectiveKind.Destroy, offer.Agent.Id, TypeId: target.TypeId, TargetId: target.ItemId);
+        if (inDungeon && entry.LiveEnemies == 0 && position is { } here)
+        {
+            // The room is cleared but the mission continues in the next one: point at the gate that
+            // leads on instead of demanding a clearance that is already done.
+            int room = IndexOfRoom(entry.Rooms, here);
+            if (entry.Gates.FirstOrDefault(gate => gate.RoomIndex == room && gate.DestinationRoom != room) is { } next)
+            {
+                combat = new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: next.GateId);
+            }
+        }
         var fetch = offer.Retrieval is { } retrieval
             ? new MissionTrackerObjective(
                 MissionObjectiveKind.Fetch,
@@ -231,7 +293,7 @@ public static class MissionTrackingRules
         // header, so ship whichever is more specific instead of both.
         if (goals.Length == 0)
         {
-            objectives.Add(destroy);
+            objectives.Add(combat);
         }
         else
         {

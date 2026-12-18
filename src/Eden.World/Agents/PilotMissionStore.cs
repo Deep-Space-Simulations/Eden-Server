@@ -366,23 +366,52 @@ internal sealed partial class PilotMissionStore(
             .ToLookup(target => target.MissionId);
         return Array.AsReadOnly(
             offers
-                .Select(offer => new MissionTrackingEntry(
-                    offer,
-                    Array.AsReadOnly(
-                        MissionCatalog.Find(catalog, offer.MissionId).Rooms.Select(room => offer.Position + room.Position).ToArray()
-                    )
-                )
+                .Select(offer =>
                 {
-                    Targets = Array.AsReadOnly(
-                        targets[offer.Id]
-                            .OrderBy(target => target.Id)
-                            .Select(target => new MissionTrackingTarget(
-                                target.TypeId,
-                                target.Id,
-                                new(target.HomeX, target.HomeY, target.HomeZ)
-                            ))
+                    var profile = MissionCatalog.Find(catalog, offer.MissionId);
+                    var indices = profile
+                        .Rooms.SelectMany(room => room.Objects)
+                        .Select((o, index) => KeyValuePair.Create(o.Id, index))
+                        .ToDictionary();
+                    var rooms = profile.Rooms.Select(room => room.Id).ToArray();
+                    var gates = profile
+                        .Rooms.SelectMany(
+                            (room, index) =>
+                                room
+                                    .Gates.Where(gate => indices.ContainsKey(gate.ObjectId))
+                                    .Select(gate => new MissionTrackingGate(
+                                        index,
+                                        SceneObjectId(profile, offer.Id, gate.ObjectId, indices[gate.ObjectId]),
+                                        Array.IndexOf(rooms, gate.DestinationRoomId)
+                                    ))
+                        )
+                        .ToArray();
+                    return new MissionTrackingEntry(
+                        offer,
+                        Array.AsReadOnly(profile.Rooms.Select(room => offer.Position + room.Position).ToArray())
+                    )
+                    {
+                        Targets = Array.AsReadOnly(
+                            targets[offer.Id]
+                                .OrderBy(target => target.Id)
+                                .Select(target => new MissionTrackingTarget(
+                                    target.TypeId,
+                                    target.Id,
+                                    new(target.HomeX, target.HomeY, target.HomeZ)
+                                ))
+                                .ToArray()
+                        ),
+                        Gates = Array.AsReadOnly(gates),
+                        LiveEnemies = world
+                            .Filter<SavedMissionMember>(member =>
+                                member.MissionId == offer.Id && (member.Required || member.CompletesMission)
+                            )
+                            .Select(member => member.NpcId)
                             .ToArray()
-                    ),
+                            .Select(id => npcs.Find(id))
+                            .OfType<WorldNpc>()
+                            .Count(npc => npc is { DestroyedAt: null, RetiredAt: null }),
+                    };
                 })
                 .ToArray()
         );
@@ -1020,6 +1049,7 @@ internal sealed partial class PilotMissionStore(
             AdditionalGifts = profile.Definition.AdditionalGifts,
             RequiresScanner = profile.Definition.Scan is not null,
             ContainerObjective = profile.RequiresContainerLoot,
+            Deposit = DepositCargo(world, profile, pilot, row),
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
             // Approach-style stages (careerVisit) complete by reaching the target; their
@@ -1028,6 +1058,7 @@ internal sealed partial class PilotMissionStore(
                 profile.Kind == MissionKind.Combat
                 && profile.Definition.CareerVisit is not null
                 && !profile.Definition.Waves.Any(wave => wave.Groups.Any(group => group.Required)),
+            CareerVisit = VisitTarget(profile, row),
             ReturnPoint = row.ObjectiveComplete ? ReturnPoint(catalog, agent) : null,
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),
             RemoteAccept = profile.RemoteAccept,
@@ -1079,6 +1110,55 @@ internal sealed partial class PilotMissionStore(
                 row.AcceptedAt is long accepted ? checked(accepted + row.BonusWindowTicks) : null
             )
             : null;
+
+    // The dossier container object only exists as a dungeon object id; the client resolves the
+    // drop-off target through the ballpark, so it needs the mission container identity Eden spawns.
+    private static MissionDepositCargo? DepositCargo(WorldAction world, MissionProfile profile, Pilot pilot, SavedMission row) =>
+        profile
+            .Definition.Containers.Select((container, index) => (Container: container, Index: index))
+            .FirstOrDefault(entry => entry.Container.DepositTypeId > 0 && entry.Container.DepositQuantity > 0)
+            is { Container: { } delivery, Index: var index }
+            ? new(
+                delivery.DepositTypeId,
+                delivery.DepositQuantity,
+                HasDepositCargo(world, pilot, delivery.DepositTypeId, delivery.DepositQuantity),
+                MissionContainerRules.Id(row.Id, index),
+                delivery.TypeId > 0 ? delivery.TypeId : MissionStructureRules.RecoveryContainerType
+            )
+            : null;
+
+    // A visit stage is marked by an arrival beacon inside its last room, which is not something
+    // the pilot can fly to; the acceleration gate leading into that room is. Report the gate under
+    // its scene identity so the client can resolve it through the ballpark.
+    private static MissionVisitPoint? VisitTarget(MissionProfile profile, SavedMission row)
+    {
+        if (profile.Rooms.Select(room => room.CareerVisit).FirstOrDefault(visit => visit is not null) is not { } visit)
+        {
+            return null;
+        }
+        var objects = profile.Rooms.SelectMany(room => room.Objects).ToArray();
+        var room = profile.Rooms.FirstOrDefault(candidate => candidate.Objects.Any(o => o.Id == visit.ObjectId));
+        var gate = profile
+            .Rooms.SelectMany(candidate => candidate.Gates.Select(g => (Gate: g, Room: candidate)))
+            .FirstOrDefault(entry => room is not null && entry.Gate.DestinationRoomId == room.Id);
+        var target = gate.Gate is { } destination
+            ? objects.FirstOrDefault(o => o.Id == destination.ObjectId)
+            : objects.FirstOrDefault(o => o.Id == visit.ObjectId);
+        if (target is null)
+        {
+            return visit;
+        }
+        int index = Array.IndexOf(objects, target);
+        return visit with { ObjectId = SceneObjectId(profile, row.Id, target.Id, index), TypeId = target.TypeId, Radius = target.Radius };
+    }
+
+    private static bool HasDepositCargo(WorldAction world, Pilot pilot, int typeId, int quantity) =>
+        world
+            .Set<OwnedItem>()
+            .Where(i =>
+                i.OwnerId == pilot.Id && i.TypeId == typeId && i.LocationId == pilot.ActiveShipId && i.FlagId == (int)InventoryFlag.Cargo
+            )
+            .Sum(i => (long)i.Quantity) >= quantity;
 
     private static OwnedItem[] Cargo(
         WorldAction world,

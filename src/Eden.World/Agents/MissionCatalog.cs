@@ -616,8 +616,8 @@ internal static class MissionCatalog
             var origin = Position(entry.Position!);
             var offset = roomPositions[binding.RoomId];
             MissionVisitPoint? BindPoint(long objectId, double range) =>
-                room.Objects.Values.SingleOrDefault(o => o.ObjectID == objectId)?.Position is { } position
-                    ? new(offset + Position(position) - origin, range, objectId)
+                room.Objects.Values.SingleOrDefault(o => o.ObjectID == objectId) is { Position: { } position } target
+                    ? new(offset + Position(position) - origin, range, objectId, TypeId: checked((int)(target.TypeID ?? 0)))
                     : null;
             var visit = definition.CareerVisit is { } visitTarget ? BindPoint(visitTarget.ObjectId, visitTarget.Range) : null;
             var hazard = definition.CareerHazard is { } hazardTarget ? BindPoint(hazardTarget.ObjectId, hazardTarget.Range) : null;

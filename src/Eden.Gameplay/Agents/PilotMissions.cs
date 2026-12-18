@@ -99,6 +99,9 @@ public sealed record MissionCargo(int TypeId, int Quantity, double Volume, int P
 
 public sealed record MissionRetrieval(int TypeId, int Quantity, double Volume, bool HasCargo, int StationTypeId);
 
+// Cargo the agent hands over in the station hangar that has to reach a mission container.
+public sealed record MissionDepositCargo(int TypeId, int Quantity, bool HasCargo, long ContainerId = 0, int ContainerType = 0);
+
 // Where a finished mission sends the pilot for the hand-in: the issuing contact's
 // station or space agent, in the same shape the client's agent-base bookmark uses.
 public sealed record MissionReturnPoint(int ItemId, int TypeId, int SystemId, SpacePosition Position);
@@ -154,8 +157,14 @@ public sealed record MissionOffer(
 
     // The objective is a pickup from a mission container rather than a kill count.
     public bool ContainerObjective { get; init; }
+
+    // Cargo the pilot has to carry to the site and deposit; it starts in the station hangar.
+    public MissionDepositCargo? Deposit { get; init; }
     public int? EpicArcId { get; init; }
     public bool VisitObjective { get; init; }
+
+    // The approach beacon of a visit stage, when the mission has one.
+    public MissionVisitPoint? CareerVisit { get; init; }
     public MissionReturnPoint? ReturnPoint { get; init; }
     public bool WarnOnArcAbandonment { get; init; }
     public bool RemoteAccept { get; init; }
@@ -213,7 +222,7 @@ public sealed record MissionSite(
     public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
 
-public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
+public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0, int TypeId = 0)
 {
     public bool Contains(SpacePosition position, double shipRadius = 0) => Position.DistanceTo(position) - Radius - shipRadius <= Range;
 }

@@ -429,32 +429,41 @@ internal sealed record MissionJournalInfo(MissionOffer Offer, long Now) : BlueMo
 
 internal sealed record MissionBookmark(MissionOffer Offer) : BlueModel
 {
-    public override object ToBlue() =>
-        new BlueInstance(
+    // A visit stage has a gate leading into its last room; pointing the bookmark at it gives the
+    // tracker row a ball to approach. Everything else stays anchored on the solar system. The gate
+    // position is an offset from the site origin, so it is added to the site position.
+    private MissionVisitPoint? Visit => Offer.CareerVisit;
+
+    public override object ToBlue()
+    {
+        SpacePosition spot = Visit is { } visit ? Offer.Position + visit.Position : Offer.Position;
+        return new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
                 ["agentID"] = Offer.Agent.Id,
                 ["bookmarkID"] = MissionRules.FirstSiteId + Offer.Id,
                 ["locationID"] = Offer.SystemId,
-                ["itemID"] = Offer.SystemId,
-                ["typeID"] = MissionLocation.SolarSystemType,
+                ["itemID"] = Visit?.ObjectId ?? Offer.SystemId,
+                ["typeID"] = Visit?.TypeId ?? MissionLocation.SolarSystemType,
                 ["locationType"] = "dungeon",
                 ["locationNumber"] = 0,
                 ["solarsystemID"] = Offer.SystemId,
                 ["hint"] =
                     Offer.Kind == MissionKind.Mining ? "UI/Agents/Bookmarks/Mining/Mining" : "UI/Agents/Bookmarks/Encounter/Deadspace",
                 ["memo"] = Offer.Name,
-                ["x"] = Offer.Position.X,
-                ["y"] = Offer.Position.Y,
-                ["z"] = Offer.Position.Z,
+                ["x"] = spot.X,
+                ["y"] = spot.Y,
+                ["z"] = spot.Z,
             }
         );
+    }
 }
 
 // The contact's own base, shipped alongside the dungeon bookmark once the objective is
 // settled: the client files bookmarks carrying isAgentBase under the agent's home base.
-internal sealed record MissionAgentBaseBookmark(MissionOffer Offer, MissionReturnPoint Point) : BlueModel
+internal sealed record MissionAgentBaseBookmark(MissionOffer Offer, MissionReturnPoint Point, string LocationType = "objective.destination")
+    : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
@@ -466,7 +475,7 @@ internal sealed record MissionAgentBaseBookmark(MissionOffer Offer, MissionRetur
                 ["locationID"] = Point.SystemId,
                 ["itemID"] = Point.ItemId,
                 ["typeID"] = Point.TypeId,
-                ["locationType"] = "objective.destination",
+                ["locationType"] = LocationType,
                 ["isAgentBase"] = 1,
                 ["locationNumber"] = 0,
                 ["solarsystemID"] = Point.SystemId,
@@ -590,7 +599,11 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
                 new MissionObjectiveBookmark(offer, cargo.PickupStation, cargo.PickupTypeId, cargo.PickupSystemId, true, null, "dungeon"),
             ];
         }
-        List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner ? [new MissionBookmark(offer)] : [];
+        // Once the objective is done the deadspace site is cleared, so keeping its bookmark would
+        // leave the tracker row without a warppable target. Publish the hand-in contact as the
+        // "dungeon" point instead: that is what TravelTo reads for the warp/dock button.
+        bool handIn = offer.ReturnPoint is not null;
+        List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner && !handIn ? [new MissionBookmark(offer)] : [];
         if (offer.ReturnPoint is { } back)
         {
             bookmarks.Add(new MissionAgentBaseBookmark(offer, back));
