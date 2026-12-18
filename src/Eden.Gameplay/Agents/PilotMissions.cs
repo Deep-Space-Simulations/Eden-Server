@@ -162,6 +162,9 @@ public sealed record MissionOffer(
     public MissionDepositCargo? Deposit { get; init; }
     public int? EpicArcId { get; init; }
     public bool VisitObjective { get; init; }
+
+    // The approach beacon of a visit stage, when the mission has one.
+    public MissionVisitPoint? CareerVisit { get; init; }
     public MissionReturnPoint? ReturnPoint { get; init; }
     public bool WarnOnArcAbandonment { get; init; }
     public bool RemoteAccept { get; init; }
@@ -219,7 +222,7 @@ public sealed record MissionSite(
     public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
 
-public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
+public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0, int TypeId = 0)
 {
     public bool Contains(SpacePosition position, double shipRadius = 0) => Position.DistanceTo(position) - Radius - shipRadius <= Range;
 }

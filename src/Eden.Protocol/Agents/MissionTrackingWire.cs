@@ -33,6 +33,8 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
                 Objective.Quantity,
             ],
             MissionObjectiveKind.Complete => ["AllObjectivesComplete", Objective.AgentId],
+            MissionObjectiveKind.Approach => ["Approach", Objective.TypeId, Objective.TargetId],
+            MissionObjectiveKind.GoToGate => ["GoToGate", Objective.TargetId],
             MissionObjectiveKind.DropInContainer =>
             [
                 "DropItemInMissionContainer",
