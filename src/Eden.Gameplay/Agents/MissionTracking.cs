@@ -77,9 +77,10 @@ public static class MissionTrackingRules
         var complete = new MissionTrackerObjective(MissionObjectiveKind.Complete, offer.Agent.Id);
         if (offer.Kind == MissionKind.AgentHandoff && offer.EpicArcTargetAgentId is not null)
         {
-            // The tracker builds its objective rows without the mission's bookmark list, so a
-            // TalkToAgent row cannot be constructed there at all. Report the hand-off as travel
-            // to the contact instead; its dungeon bookmark drives the warp/dock button.
+            // A talk-to-agent row resolves its bookmark in the constructor; the tracker objective
+            // data carries none of the location type that objective accepts, so the row throws and
+            // is dropped. Report the hand-off as travel to the contact instead; its dungeon
+            // bookmark drives the warp/dock button.
             var contact = new MissionTrackerObjective(
                 MissionObjectiveKind.Travel,
                 offer.Agent.Id,
@@ -93,13 +94,7 @@ public static class MissionTrackingRules
         }
         if (offer.Deposit is not null && offer.ObjectiveComplete)
         {
-            // The tracker builds its rows without the mission's bookmarks, so AllObjectivesComplete
-            // cannot be constructed there (its header dereferences the bookmark). Send the pilot back
-            // to the contact as travel instead, exactly as the hand-off stage does.
-            var hand = offer.ReturnPoint is { } back
-                ? new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, back.ItemId)
-                : complete;
-            return new(hand, [hand], inDungeon);
+            return new(complete, [complete], inDungeon);
         }
         if (offer.Deposit is { } depositCargo && !offer.ObjectiveComplete)
         {

@@ -606,7 +606,6 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
         List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner && !handIn ? [new MissionBookmark(offer)] : [];
         if (offer.ReturnPoint is { } back)
         {
-            bookmarks.Add(new MissionAgentBaseBookmark(offer, back, "dungeon"));
             bookmarks.Add(new MissionAgentBaseBookmark(offer, back));
         }
         if (
