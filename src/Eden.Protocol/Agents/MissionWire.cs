@@ -581,11 +581,13 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
             // The legacy objective uses "objective"; the Opportunities card uses "objective.destination".
             // TravelTo only looks for a "dungeon" bookmark, so the same contact also ships as one:
             // without it the tracker row hides its warp/set-destination button.
+            // Three bookmarks of the same mission need three ids: the client keys bookmarks by
+            // bookmarkID, so two entries at +0 collapsed and the "objective" one vanished.
             return
             [
                 new EpicArcHandoffBookmark(offer, "dungeon", 2),
-                new EpicArcHandoffBookmark(offer, "objective"),
-                new EpicArcHandoffBookmark(offer, "objective.destination"),
+                new EpicArcHandoffBookmark(offer, "objective", 0),
+                new EpicArcHandoffBookmark(offer, "objective.destination", 1),
             ];
         }
         if (offer is { State: MissionState.Accepted, Cargo: { } cargo })
