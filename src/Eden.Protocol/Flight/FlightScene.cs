@@ -76,8 +76,8 @@ internal sealed class FlightScene(
     private readonly Dictionary<long, MoonSurveyProbeBall> _moonSurveyProbes = [];
     private DoomsdayFieldContact[] _doomsdayFields = [];
 
-    private FlightNpcScene Npcs => _npcScene ??= new(space, clock, encounters, effects, update, send);
-    private FlightDroneScene Drones => _droneScene ??= new(space, clock, drones, update);
+    private FlightNpcScene Npcs => _npcScene ??= new(clock, encounters, effects, update, send);
+    private FlightDroneScene Drones => _droneScene ??= new(clock, drones, update);
 
     internal IReadOnlyList<StaticSpaceObject> VisibleAsteroids => _visibleAsteroids;
 
@@ -315,7 +315,7 @@ internal sealed class FlightScene(
         var added = current.ExceptBy(_missiles.Select(m => m.Id), m => m.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddMissiles(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddMissiles(added, context.SimulatedStamp)));
             foreach (var missile in added.Where(m => !m.Cosmetic && !m.Flight.Orphaned))
             {
                 update(new DestinyCommand.AttackIndicator(missile.SourceShipId, missile.Id, missile.TargetId, true));
@@ -480,7 +480,7 @@ internal sealed class FlightScene(
         if (context.InBallpark && contact.SystemId == context.Pilot.SystemId && !_wrecks.Any(wreck => wreck.Id == contact.Id))
         {
             _wrecks = [.. _wrecks, contact];
-            update(new DestinyCommand.AddBalls(Ballpark.AddWrecks([contact], space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddWrecks([contact], context.SimulatedStamp)));
         }
     }
 
@@ -498,7 +498,7 @@ internal sealed class FlightScene(
         var added = current.ExceptBy(_wrecks.Select(w => w.Id), w => w.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddWrecks(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddWrecks(added, context.SimulatedStamp)));
         }
         foreach (var wreck in current)
         {
@@ -507,7 +507,7 @@ internal sealed class FlightScene(
                 if (previous.TypeId != wreck.TypeId)
                 {
                     update(new DestinyCommand.RemoveBall(wreck.Id, false));
-                    update(new DestinyCommand.AddBalls(Ballpark.AddWrecks([wreck], space.Stamp(clock))));
+                    update(new DestinyCommand.AddBalls(Ballpark.AddWrecks([wreck], context.SimulatedStamp)));
                 }
                 else
                 {
@@ -563,7 +563,7 @@ internal sealed class FlightScene(
         var added = objects.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
         }
     }
 
@@ -594,7 +594,7 @@ internal sealed class FlightScene(
         {
             update(
                 previous is null
-                    ? new DestinyCommand.AddBalls(Ballpark.AddObjects([contact], space.Stamp(clock)))
+                    ? new DestinyCommand.AddBalls(Ballpark.AddObjects([contact], context.SimulatedStamp))
                     : new DestinyCommand.OnSlimItemChange(contact.Id, new StaticSlimItem(contact))
             );
         }
@@ -626,7 +626,7 @@ internal sealed class FlightScene(
         var addedFields = added.Where(body => body.StarbaseForceField is not null).ToArray();
         if (addedFields.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(addedFields, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(addedFields, context.SimulatedStamp)));
         }
         foreach (var changed in structures)
         {
@@ -663,7 +663,7 @@ internal sealed class FlightScene(
         var otherAdditions = added.Where(body => body.StarbaseForceField is null).ToArray();
         if (otherAdditions.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(otherAdditions, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(otherAdditions, context.SimulatedStamp)));
         }
     }
 
@@ -709,7 +709,7 @@ internal sealed class FlightScene(
         var beacons = added.Select(field => field.Beacon).OfType<StaticSpaceObject>().ToArray();
         if (beacons.Length != 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(beacons, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(beacons, context.SimulatedStamp)));
         }
         foreach (var field in added)
         {
@@ -816,7 +816,7 @@ internal sealed class FlightScene(
         var added = current.ExceptBy(previous.Select(body => body.Id), body => body.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
             foreach (var body in added)
             {
                 ReplayAnchoring(body, now);
@@ -876,7 +876,7 @@ internal sealed class FlightScene(
         var added = contacts.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
         }
     }
 
@@ -904,7 +904,7 @@ internal sealed class FlightScene(
         var added = contacts.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
         }
     }
 
@@ -931,7 +931,7 @@ internal sealed class FlightScene(
         var added = contacts.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
         }
     }
 
@@ -956,7 +956,7 @@ internal sealed class FlightScene(
         var added = current.ExceptBy(_visibleAsteroids.Select(o => o.Id), o => o.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, context.SimulatedStamp)));
         }
         _visibleAsteroids = current;
     }
@@ -1114,7 +1114,7 @@ internal sealed class FlightScene(
         }
         else
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddShip(arrival, arrival.Stamp)));
+            update(new DestinyCommand.AddBalls(Ballpark.AddShip(arrival, context.SimulatedStamp)));
         }
         _peerOrderSequences.Remove(arrival.Pilot.ShipId);
         _peers = _peers.Where(ship => ship.Pilot.ShipId != arrival.Pilot.ShipId).ToArray();
@@ -1280,7 +1280,17 @@ internal sealed class FlightScene(
             long after = _peerOrderSequences.GetValueOrDefault(ship.Pilot.ShipId);
             var orders = space.ReadOrders(ship.Pilot.ShipId);
             long latest = orders.Sequence;
-            bool missing = orders.MissingOrders(after) || ship.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks;
+            bool expired = ship.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks;
+            bool missing =
+                orders.MissingOrders(after)
+                || expired
+                    && (
+                        after != latest
+                        || previous.Pilot.Position is not { } position
+                        || previous.Velocity != SpacePosition.Zero
+                        || previous.Heading is not null
+                        || !space.StayedAtRest(ship.Pilot.ShipId, previous.Stamp, ship.Stamp, position)
+                    );
             bool changedWarp = ship.Warp != previous.Warp;
             bool changedAlignment = ship.AlignTo != previous.AlignTo;
             bool reconcileMotion =

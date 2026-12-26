@@ -548,7 +548,51 @@ internal sealed partial class SharedSpace(
         );
     }
 
-    private readonly ConcurrentDictionary<long, IReadOnlyList<ShipMotionResult>> _history = new();
+    // Keep proof of continuous rest even after the first stationary samples age out.
+    private sealed record MotionHistory(int StationarySince, ShipMotionResult[] Samples);
+
+    private readonly ConcurrentDictionary<long, MotionHistory> _history = new();
+
+    internal bool StayedAtRest(long id, int from, int through, SpacePosition position) =>
+        _history.TryGetValue(id, out var history)
+        && history.StationarySince <= from
+        && history.Samples[^1].Ship.Stamp >= through
+        && history.Samples[^1].Ship.Position == position;
+
+    private static bool AtRest(NavigationState navigation) =>
+        navigation.Velocity == SpacePosition.Zero
+        && navigation.Direction is null
+        && navigation.FollowTarget is null
+        && navigation.Warp is null
+        && navigation.WarpDestination is null;
+
+    private void RecordSample(ShipMotionResult result)
+    {
+        var ship = result.Ship;
+        var history = _history.GetValueOrDefault(ship.Id);
+        int stationarySince = ship.Stamp;
+        if (
+            !result.Bumped
+            && !result.ShieldCorrected
+            && result.Changes.Count == 0
+            && AtRest(ship.Navigation)
+            && _motion.TryGetValue(ship.Id, out var previous)
+            && previous.Stamp == ship.Stamp - 1
+            && previous.Position == ship.Position
+            && AtRest(previous.Navigation)
+        )
+        {
+            stationarySince =
+                history is not null
+                && history.Samples[^1].Ship.Stamp == previous.Stamp
+                && history.Samples[^1].Ship.Position == previous.Position
+                    ? history.StationarySince
+                    : previous.Stamp;
+        }
+        var samples = (history?.Samples ?? []).Append(result).Where(tick => tick.Ship.Stamp >= ship.Stamp - MovementHistoryTicks).ToArray();
+        _history[ship.Id] = new(stationarySince, samples);
+        _motion[ship.Id] = ship;
+    }
 
     internal SpacePosition? MotionHeading(int systemId, long shipId) =>
         _motion.TryGetValue(shipId, out var motion) && motion.SystemId == systemId
@@ -645,11 +689,7 @@ internal sealed partial class SharedSpace(
                     {
                         RecordPositionChange(ship.Id, ship.Position, ship.Navigation.Velocity, stamp, stop: false);
                     }
-                    _motion[ship.Id] = ship;
-                    _history[ship.Id] = (_history.GetValueOrDefault(ship.Id) ?? [])
-                        .Append(result)
-                        .Where(tick => tick.Ship.Stamp >= stamp - MovementHistoryTicks)
-                        .ToArray();
+                    RecordSample(result);
                     if (_ships.TryGetValue(ship.Id, out var contact))
                     {
                         _sightGrid.Move(ship.Id, contact.Pilot.SystemId, contact.Pilot.Position, ship.SystemId, ship.Position);
@@ -674,7 +714,7 @@ internal sealed partial class SharedSpace(
                     }
                 }
             }
-            return _history.GetValueOrDefault(own.Id)?.Where(t => t.Ship.Stamp > own.Stamp).ToArray() ?? [];
+            return _history.GetValueOrDefault(own.Id)?.Samples.Where(t => t.Ship.Stamp > own.Stamp).ToArray() ?? [];
         }
     }
 

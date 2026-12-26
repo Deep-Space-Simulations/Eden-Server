@@ -1110,6 +1110,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Navigation and travel
 
 - [Locations window and scanner bookmark parity](protocol/navigation.md#locations-window-and-scanner-bookmark-parity)
+- [Reinforcement order and stationary ships](protocol/navigation.md#reinforcement-order-and-stationary-ships)
 - [Probe Scanner anomaly bookmarks and autopilot gate retry](protocol/navigation.md#probe-scanner-anomaly-bookmarks-and-autopilot-gate-retry)
 
 - [Hosted solar-system security changes](protocol/navigation.md#hosted-solar-system-security-changes)

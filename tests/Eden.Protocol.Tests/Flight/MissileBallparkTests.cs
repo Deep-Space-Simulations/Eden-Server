@@ -1,13 +1,104 @@
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Mining;
 using Eden.Protocol.Flight;
+using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Skills;
+using Eden.Protocol.Tests.Combat;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Flight;
 
 public sealed class MissileBallparkTests
 {
+    private sealed class Waves : INpcEncounters
+    {
+        internal IReadOnlyList<NpcContact> Visible { get; set; } = [];
+
+        public IReadOnlyList<NpcContact> List(int systemId, long now) => Visible;
+
+        public bool WasDestroyed(long npcId) => false;
+    }
+
+    private sealed class EmptyField : IAsteroidField
+    {
+        public IReadOnlyList<StaticSpaceObject> List(int systemId) => [];
+    }
+
+    [Fact]
+    public async Task EachWavePublishesTheNewFollowerTargetBeforeItsMissile()
+    {
+        using NpcCombatTests.Fixture fixture = new(liveWorld: true, useTestClock: true);
+        using var scope = fixture.Db.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var pilot = fixture.Pilot;
+        var space = services.GetRequiredService<SharedSpace>();
+        Waves waves = new();
+        Missiles missiles = new();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(fixture.Db.Store, p, fixture.Clock, space, [], encounters: waves, missiles: missiles),
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        context.Flight.Snapshot();
+        context.Flight.Updates.Clear();
+        PilotSessionTick tick = new(
+            fixture.Clock,
+            services.GetRequiredService<PilotUpdateCoordinator>(),
+            services.GetRequiredService<SkillHandler>(),
+            new EmptyField()
+        );
+        List<StampedDestinyUpdate> frame = [];
+        PilotSessionOutput transport = new(
+            context,
+            1000001,
+            42,
+            _ =>
+            {
+                if (frame.Count == 0)
+                {
+                    frame.AddRange(context.Flight.Updates);
+                }
+                return Task.CompletedTask;
+            },
+            _ => { }
+        );
+        for (int wave = 0; wave < 3; wave++)
+        {
+            long id = fixture.Npc.Id + wave;
+            var npc = fixture.Npc with { Id = id, Health = fixture.Npc.Health with { ShipId = id }, Weapon = null };
+            var missile = Contact();
+            waves.Visible = [npc];
+            missiles.Current =
+            [
+                missile with
+                {
+                    Id = missile.Id + wave,
+                    TargetId = id,
+                    SourceShipId = pilot.ShipId,
+                    LaunchStamp = wave + 1,
+                    Flight = missile.Flight with { Position = pilot.Position!, Goto = npc.Position },
+                },
+            ];
+            frame.Clear();
+            fixture.Clock.Seconds++;
+            await tick.AdvanceAsync(context, transport, _ => { }, 1000001, 42);
+            Assert.DoesNotContain(frame, update => update.Command is DestinyCommand.SetState);
+            var additions = frame.Select(u => u.Command).OfType<DestinyCommand.AddBalls>().SelectMany(a => a.Addition.Slims);
+            Assert.Collection(
+                additions,
+                slim => Assert.Equal(id, Assert.IsType<NpcSlimItem>(slim).Npc.Id),
+                slim => Assert.Equal(id, Assert.IsType<MissileSlimItem>(slim).Missile.TargetId)
+            );
+        }
+    }
+
     private sealed class Missiles : IPilotMissiles
     {
         internal IReadOnlyList<MissileContact> Current { get; set; } = [];

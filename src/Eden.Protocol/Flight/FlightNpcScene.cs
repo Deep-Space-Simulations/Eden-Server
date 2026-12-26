@@ -8,7 +8,6 @@ using Eden.Protocol.Combat;
 namespace Eden.Protocol.Flight;
 
 internal sealed class FlightNpcScene(
-    SharedSpace space,
     TimeProvider clock,
     INpcEncounters? encounters,
     FlightEffects effects,
@@ -75,7 +74,7 @@ internal sealed class FlightNpcScene(
         var previousContacts = _contacts.ToArray();
         if (current.Count != previousContacts.Length || current.Any(n => !_contactIndices.ContainsKey(n.Id)))
         {
-            UpdateMembership(current);
+            UpdateMembership(current, context.SimulatedStamp);
         }
         foreach (var npc in current)
         {
@@ -138,7 +137,7 @@ internal sealed class FlightNpcScene(
                 // Native AddBalls reads partial full state even for existing IDs.
                 // Replay the timed warp directly: WarpTo would start alignment again.
                 // Landing restores position, velocity and solidity in the same update.
-                update(new DestinyCommand.AddBalls(Ballpark.AddNpcs([npc], space.Stamp(clock))));
+                update(new DestinyCommand.AddBalls(Ballpark.AddNpcs([npc], context.SimulatedStamp)));
             }
             if (previous?.Warp is not null && npc.Warp is null)
             {
@@ -175,7 +174,7 @@ internal sealed class FlightNpcScene(
         ReplaceContacts(current);
     }
 
-    private void UpdateMembership(IReadOnlyList<NpcContact> current)
+    private void UpdateMembership(IReadOnlyList<NpcContact> current, int stamp)
     {
         foreach (var departed in Contacts.ExceptBy(current.Select(n => n.Id), n => n.Id))
         {
@@ -200,7 +199,7 @@ internal sealed class FlightNpcScene(
         var added = current.Where(n => !_contactIndices.ContainsKey(n.Id)).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddNpcs(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddNpcs(added, stamp)));
         }
     }
 

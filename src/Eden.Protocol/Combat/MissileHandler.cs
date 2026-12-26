@@ -154,6 +154,11 @@ internal sealed class MissileHandler(
         {
             MagazineWire.NotifyState(context, launch.Magazine, now);
         }
+        if (target is null)
+        {
+            // An auto-targeting launch can acquire a reinforcement between session ticks.
+            context.Flight.RefreshNpcs();
+        }
         context.Flight.RefreshMissiles();
     }
 
