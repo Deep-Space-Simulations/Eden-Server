@@ -182,6 +182,34 @@ internal sealed partial class NpcCombatStore(
         );
     }
 
+    public IReadOnlyList<long> IncomingLocks(long shipId, long now)
+    {
+        if (LiveWorld.Find(database.Path)?.CombatForShip(shipId)?.Aggressors(shipId, now) is { } resident)
+        {
+            return resident;
+        }
+        // Detection reserves a target. Site NPCs finish locking at their initial reaction deadline.
+        // A turret shot or a ready weapon keeps the lock through subsequent weapon cycles.
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+                world
+                    .Set<NpcAggression>()
+                    .Where(a =>
+                        a.TargetShipId == shipId
+                        && (
+                            a.LastShotAt != null
+                            || a.ReadyAt <= now
+                            || a.MissileReadyAt <= now
+                            || world.Set<WorldNpc>().Any(n => n.Id == a.NpcId && n.AnchorKind != NpcAnchorKind.Anomaly)
+                        )
+                    )
+                    .OrderBy(a => a.NpcId)
+                    .Select(a => a.NpcId)
+                    .ToArray()
+        );
+    }
+
     public void Disengage(long shipId, long? npcId = null)
     {
         LiveWorld.ExecuteForShip(

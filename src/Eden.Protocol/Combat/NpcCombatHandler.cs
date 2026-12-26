@@ -164,7 +164,7 @@ internal sealed class NpcCombatHandler(
             context.Flight.RefreshMissiles();
         }
         var visible = context.Flight.VisibleNpcs.Where(n => n.Warp is null).Select(n => n.Id).ToHashSet();
-        var current = combat.Aggressors(_shipId).Where(visible.Contains).ToArray();
+        var current = combat.IncomingLocks(_shipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).Where(visible.Contains).ToArray();
         foreach (long npc in _aggressors.Except(current))
         {
             locks.Remove(npc, _shipId);

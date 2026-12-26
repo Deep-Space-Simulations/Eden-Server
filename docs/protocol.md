@@ -926,6 +926,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Automatic signature resolution](protocol/information.md#automatic-signature-resolution--november-15-2026)
 - [DED complexes and Ghost Sites](protocol/information.md#ded-complexes-and-ghost-sites)
 - [DED catalog expansion and escalations](protocol/information.md#ded-catalog-expansion-and-escalations)
+- [DED guards and cleanup](protocol/information.md#ded-guards-and-cleanup)
 - [Resident combat and resource sites](protocol/information.md#resident-combat-and-resource-sites)
 - [Resident probes and pirate exploration](protocol/information.md#resident-probes-and-pirate-exploration)
 - [Resident ship information modules and drone commands](protocol/information.md#resident-ship-information-modules-and-drone-commands)

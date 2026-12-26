@@ -104,6 +104,145 @@ public sealed class DedAndGhostSiteTests
         Assert.Equal(-11_864.2109, depot.Position.Z, 3);
     }
 
+    [Fact]
+    public void MazeGuardsDisperseAroundSharedAnchorsWithoutMovingTheStronghold()
+    {
+        using Fixture f = new();
+        var (store, site, room) = EnterMaze(f);
+        store.Arrive(f.PilotId, site.SystemId, site.Position + room.Offset, f.Clock.Now);
+        using WorldDbContext world = new(f.Db.Path);
+        var members = world.Set<WorldNpc>().Where(n => n.EncounterId == site.Id).OrderBy(n => n.SpawnSlot).ToArray();
+        Assert.Equal(room.Members.Sum(m => m.Binding.Count), members.Length);
+        var stronghold = room.Members.Single(m => m.Binding.TypeId == 25528);
+        using CatalogDbContext catalog = new(f.CatalogPath);
+        double radius = catalog.RequireItem(stronghold.Binding.TypeId).Radius!.Value;
+        int slot = 0;
+        foreach (var member in room.Members)
+        {
+            var anchor = site.Position + member.Position;
+            var group = members.Skip(slot).Take(member.Binding.Count).ToArray();
+            slot += group.Length;
+            Assert.All(
+                group,
+                npc =>
+                {
+                    Assert.Equal(member.Binding.TypeId, npc.TypeId);
+                    Assert.Equal(npc.X, npc.HomeX);
+                    Assert.Equal(npc.Y, npc.HomeY);
+                    Assert.Equal(npc.Z, npc.HomeZ);
+                    var position = new SpacePosition(npc.X, npc.Y, npc.Z);
+                    if (member.Binding.Structure)
+                    {
+                        Assert.Equal(anchor, position);
+                    }
+                    else
+                    {
+                        Assert.InRange(position.DistanceTo(anchor), member.Position == stronghold.Position ? radius : 0, 15_000);
+                    }
+                }
+            );
+            if (group.Length >= 3)
+            {
+                Assert.True(group.Select(n => n.Y).Distinct().Count() > 1);
+                Assert.True(group.Select(n => n.Z).Distinct().Count() > 1);
+            }
+        }
+        Assert.Equal(members.Length, members.Select(n => (n.X, n.Y, n.Z)).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MazeCompletionLeavesGuardsInCombatAfterTheJournalCloses(bool resident)
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadMissileTiers(f.CatalogPath, new HashSet<int> { 203, 209, 210, 211, 266, 267, 17859 });
+        var (store, site, room) = EnterMaze(f);
+        WorldDatabase database = new(f.Db.Path);
+        using (var live = resident ? new LiveWorld(database, f.Clock, _ => { }) : null)
+        {
+            using CatalogDbContext catalog = new(f.CatalogPath);
+            using (var action = new WorldActionScope(database, new(systems: [site.SystemId])))
+            {
+                var world = action.World;
+                var boss = world.Set<WorldNpc>().Single(n => n.EncounterId == site.Id && n.TypeId == 25528);
+                boss.DestroyedAt = f.Clock.Now;
+                CombatAnomalyStore.Killed(world, catalog, boss, f.Clock.Now, f.PilotId);
+                action.Commit();
+            }
+            Assert.Empty(store.Journal(f.PilotId, f.Clock.Now));
+            Assert.Empty(store.Sites(f.PilotId, site.SystemId, f.Clock.Now));
+            var encounters = f.Db.Services.GetRequiredService<INpcEncounters>();
+            var guards = encounters.List(site.SystemId, f.Clock.Now).Where(n => n.TypeId == 16983).ToArray();
+            Assert.Equal(18, guards.Length);
+            var combat = f.Db.Services.GetRequiredService<INpcCombat>();
+            long ship = f.ShipId;
+            combat.Acquire([new(f.PilotId, ship)], f.Clock.Now);
+            var aggressors = combat.Aggressors(ship);
+            Assert.Contains(guards, n => aggressors.Contains(n.Id));
+            Assert.Empty(combat.IncomingLocks(ship, f.Clock.Now).Intersect(guards.Select(n => n.Id)));
+            var position = site.Position + room.Offset;
+            long later = f.Clock.Now + TimeSpan.TicksPerMinute;
+            Assert.NotEmpty(store.CompletedDedObjects(f.PilotId, site.SystemId, position, later));
+            Assert.Equal(site.Position, store.WarpDestination(site.SystemId, SpacePosition.Zero, position, later, f.PilotId));
+            Assert.Empty(store.CompletedDedObjects(f.PilotId + 1, site.SystemId, position, later + TimeSpan.TicksPerMinute));
+        }
+        long deadline;
+        using (WorldDbContext saved = new(f.Db.Path))
+        {
+            var guards = saved.Set<WorldNpc>().Where(n => n.EncounterId == site.Id && n.DestroyedAt == null).ToArray();
+            Assert.Equal(room.Members.Sum(m => m.Binding.Count) - 1, guards.Length);
+            Assert.All(guards, guard => Assert.Null(guard.RetiredAt));
+            deadline = saved.Set<WorldCombatAnomaly>().Find(site.Id)!.NextWaveAt!.Value;
+            Assert.InRange(deadline - f.Clock.Now, 4 * TimeSpan.TicksPerMinute, 4 * TimeSpan.TicksPerMinute + 5 * TimeSpan.TicksPerSecond);
+        }
+        var reopened = new CombatAnomalyStore(database);
+        var destination = site.Position + room.Offset;
+        using (var live = resident ? new LiveWorld(database, f.Clock, _ => { }) : null)
+        {
+            Assert.Equal(site.Position, reopened.WarpDestination(site.SystemId, SpacePosition.Zero, destination, deadline - 1, f.PilotId));
+            Assert.NotEmpty(reopened.CompletedDedObjects(f.PilotId, site.SystemId, destination, deadline - 1, cloaked: true));
+            Assert.Equal(destination, reopened.WarpDestination(site.SystemId, SpacePosition.Zero, destination, deadline, f.PilotId));
+        }
+        using WorldDbContext check = new(f.Db.Path);
+        Assert.Null(check.Set<WorldCombatAnomaly>().Find(site.Id)!.NextWaveAt);
+        Assert.DoesNotContain(check.Set<WorldNpc>(), n => n.EncounterId == site.Id && n.DestroyedAt == null && n.RetiredAt == null);
+        Assert.Empty(check.Set<NpcAggression>());
+    }
+
+    private static (CombatAnomalyStore Store, CombatAnomaly Site, DedRoom Room) EnterMaze(Fixture f)
+    {
+        PassiveCatalogFixture.LoadDedAndGhost(f.CatalogPath);
+        int system = CombatAnomalyRules.SystemId;
+        const int maze = 2257;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Add(
+                new WorldCombatAnomaly
+                {
+                    Id = CombatAnomalyRules.FirstSiteId + 1000,
+                    SystemId = system,
+                    DungeonId = maze,
+                    Slot = DedComplexRules.EscalationSlot,
+                    EscalationPilotId = f.PilotId,
+                    EscalationExpiresAt = f.Clock.Now + TimeSpan.TicksPerDay,
+                    X = 1e11,
+                    Y = 2e11,
+                    Z = 3e11,
+                }
+            );
+            world.SaveChanges();
+        }
+        var store = new CombatAnomalyStore(new(f.Db.Path));
+        var site = Assert.Single(store.Sites(f.PilotId, system, f.Clock.Now));
+        using CatalogDbContext catalog = new(f.CatalogPath);
+        var room = DedComplexCatalog.Find(catalog, maze).Rooms[^1];
+        var position = site.Position + room.Offset;
+        f.Db.Store.SetPosition(f.ShipId, position, system);
+        store.Arrive(f.PilotId, system, position, f.Clock.Now);
+        return (store, site, room);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -416,6 +555,20 @@ public sealed class DedAndGhostSiteTests
         Assert.Contains(items, i => i.TypeId == 19407);
         Assert.Single(items, i => i.TypeId is 19187 or 19213);
         Assert.DoesNotContain(store.Signatures(system, f.Clock.Now), s => s.Id == site.Id);
+        long now = f.Clock.Now;
+        for (int minute = 0; minute <= CombatAnomalyRules.ReplacementSeconds / 60; minute++)
+        {
+            now = f.Clock.Now + minute * TimeSpan.TicksPerMinute;
+            Assert.Contains(store.CompletedDedObjects(f.PilotId, system, inner.Destination, now), o => o.Id == inner.Id);
+        }
+        Assert.DoesNotContain(store.Signatures(system, now), s => s.Ded);
+        Assert.Empty(store.CompletedDedObjects(f.PilotId, system, SpacePosition.Zero, now + TimeSpan.TicksPerMinute));
+        long replaced = now + 3 * TimeSpan.TicksPerMinute;
+        Assert.NotEqual(site.Id, Assert.Single(store.Signatures(system, replaced), s => s.Ded).Id);
+        Assert.Empty(store.CompletedDedObjects(f.PilotId, system, inner.Destination, replaced));
+        using WorldDbContext after = new(f.Db.Path);
+        Assert.NotNull(after.Set<WorldWreck>().Find(cache.Id));
+        Assert.Contains(after.Set<OwnedItem>(), i => i.LocationId == cache.Id && i.TypeId == 19407);
     }
 
     private static void SeedDed(Fixture fixture, int system, int dungeon)

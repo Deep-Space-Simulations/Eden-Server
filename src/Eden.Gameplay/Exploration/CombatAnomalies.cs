@@ -33,6 +33,7 @@ public interface ICombatAnomalies
     IReadOnlyList<CombatAnomaly> List(int systemId, long now);
     IReadOnlyList<CombatAnomaly> Incursions(int systemId, long now) => [];
     IReadOnlyList<CombatAnomaly> Signatures(int systemId, long now) => [];
+    IReadOnlyList<StaticSpaceObject> CompletedDedObjects(long pilotId, int systemId, SpacePosition position, long now, bool cloaked) => [];
     void Arrive(int systemId, SpacePosition position, long now);
     void ArriveUncloaked(int systemId, SpacePosition position, long now) { }
     void Activate(int systemId, SpacePosition target, long now) { }

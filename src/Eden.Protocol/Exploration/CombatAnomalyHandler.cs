@@ -175,12 +175,17 @@ internal sealed class CombatAnomalyHandler(
         var current = Anomalies(system, now, training);
         var signatures = Signatures(system, now, training);
         TrackDungeon(context, position, signatures, missionSites);
+        var completed =
+            position is null || !context.Flight.InBallpark || context.Flight.InWarp
+                ? []
+                : sites.CompletedDedObjects(context.Pilot.PilotId, system, position, now, context.Flight.Cloaked);
         context.Flight.RefreshAnomalies(
             current
                 .Concat(signatures)
                 .Where(site => !site.CareerTraining)
                 .Concat(escalations?.Sites(context.Pilot.PilotId, system, now) ?? [])
                 .SelectMany(s => s.Objects)
+                .Concat(completed)
                 .Concat(missionSites.SelectMany(s => s.Objects))
                 .Where(o =>
                     position is not null

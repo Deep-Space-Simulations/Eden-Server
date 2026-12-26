@@ -866,6 +866,28 @@ FullyQualifiedName~Eden.Protocol.Tests.Exploration|FullyQualifiedName~MissionGat
 **Optional maintainer checks.** Open a newly awarded escalation in Opportunities, then travel to its system and warp
 from the card. Follow The Maze's reported route and return through an incorrect gate.
 
+## DED guards and cleanup
+
+Build **3662168** supplies room anchors. Eden places mobile guards in a deterministic spiral with vertical spread,
+sharing slots across hull types at each position and allowing for the radius of an anchored structure. Sentries and
+structures use their authored positions. This formation is an approximation. The reference implementation also
+separates group anchors from individual spawn positions. [EVE.js anchors at a57aa324](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/space/npc/npcAnchors.js#L368-L460)
+
+For anomaly and DED NPCs, detection reserves the target. Eden uses the initial catalog reaction interval as the
+pending lock time. The client receives `OnTarget(otheradd)` once that interval ends. Range, weapon cycles and
+missile travel still govern damage. [EVE.js targeting at a57aa324](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/space/npc/npcBehaviorLoop.js#L3736-L3822)
+
+Completing a DED objective closes the probe signature or private journal entry and settles follow-ups once.
+Remaining guards keep fighting. Visited rooms retain their gates and warp restrictions. Each uncloaked pilot on
+any room grid extends a shared two-minute grace period, rounded up to the next five-second boundary. On the next
+system site read after expiry, guards and scenery retire and wrecks keep their own lifetimes. The public slot
+also waits for its ordinary replacement deadline. Completed DED rows use the existing `NextWaveAt` timer for
+cleanup. A null timer means the site has already retired, including older saves.
+[Deadspace despawn](https://wiki.eveuniversity.org/Deadspace#Spawn_and_despawn) · [The Maze](https://wiki.eveuniversity.org/The_Maze)
+
+The `DedAndGhostSiteTests` Maze and Scout Outpost cases cover placement, post-objective aggression, returning pilots,
+cloaking, restart, replacement and loot. `NpcAggressionTests` exercises incoming locks and warp disengagement.
+
 ## Celestial Show Info resource reads — November 9, 2026
 
 The continued evejs comparison found a public-gateway dependency missing from Sun and Planet Show Info. In pinned

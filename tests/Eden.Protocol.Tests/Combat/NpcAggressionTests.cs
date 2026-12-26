@@ -20,6 +20,7 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Market;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -342,9 +343,23 @@ public sealed class NpcAggressionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SessionDetectionNotifiesIncomingLockAndWarpDisengagesWithoutAPaidShot(bool resident)
+    public void SessionDetectionNotifiesIncomingLockAndWarpDisengagesWithoutAPaidShot(bool resident) =>
+        CheckSessionLock(resident, anomaly: false);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SiteLockWaitsForTheInitialReactionAndPersistsDuringReload(bool resident) => CheckSessionLock(resident, anomaly: true);
+
+    private static void CheckSessionLock(bool resident, bool anomaly)
     {
         using NpcCombatTests.Fixture f = new(liveWorld: resident);
+        if (anomaly)
+        {
+            using var action = new WorldActionScope(new(f.Db.Path), new(systems: [f.Npc.SystemId]));
+            action.World.Set<WorldNpc>().Find(f.Npc.Id)!.AnchorKind = NpcAnchorKind.Anomaly;
+            action.Commit();
+        }
         SharedSpace space = new();
         SharedTargetLocks locks = new();
         var fitting = f.Db.Services.GetRequiredService<IPilotFitting>();
@@ -398,9 +413,25 @@ public sealed class NpcAggressionTests
         context.Flight.Snapshot();
         handler.Advance(context);
         targeting.Advance(context);
+        if (anomaly)
+        {
+            Assert.Contains(f.Npc.Id, f.Combat.Aggressors(s_pilot.ShipId));
+            Assert.False(locks.Contains(f.Npc.Id, s_pilot.ShipId));
+            Assert.DoesNotContain(context.Notifications, n => n.Name == "OnTarget" && Equals(n.Arguments[0], "otheradd"));
+            f.Clock.Milliseconds = 7499;
+            handler.Advance(context);
+            Assert.False(locks.Contains(f.Npc.Id, s_pilot.ShipId));
+            f.Clock.Milliseconds = 7500;
+            handler.Advance(context);
+            targeting.Advance(context);
+            Assert.True(locks.Contains(f.Npc.Id, s_pilot.ShipId));
+            f.Clock.Milliseconds++;
+            handler.Advance(context);
+            targeting.Advance(context);
+        }
         Assert.True(locks.Contains(f.Npc.Id, s_pilot.ShipId));
         Assert.Contains(context.Notifications, n => n.Name == "OnTarget" && Equals(n.Arguments[0], "otheradd"));
-        Assert.Empty(context.NotificationsBeforeFlight);
+        Assert.Equal(anomaly, context.NotificationsBeforeFlight.Count != 0);
         Assert.Null(context.Flight.CallWire("beyonce", "CmdWarpToStuff", ["item", destination.Id]));
         Assert.True(context.Flight.CanTarget);
         f.Clock.Seconds += 10;
@@ -411,6 +442,6 @@ public sealed class NpcAggressionTests
         Assert.Empty(f.Combat.Aggressors(s_pilot.ShipId));
         Assert.False(locks.Contains(f.Npc.Id, s_pilot.ShipId));
         using WorldDbContext saved = new(f.Db.Path);
-        Assert.Empty(saved.Set<ShipHealthState>());
+        Assert.Equal(anomaly, saved.Set<ShipHealthState>().Any());
     }
 }
