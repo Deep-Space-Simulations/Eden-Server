@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Eden.Data.Catalog.Exploration;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
@@ -21,13 +22,26 @@ namespace Eden.World.Exploration;
 
 internal sealed partial class CombatAnomalyStore
 {
+    private sealed class CompletedDed(CombatAnomaly contact, DedComplex profile, long? owner, long deadline)
+    {
+        public CombatAnomaly Contact => contact;
+        public DedComplex Profile => profile;
+        public long Deadline { get; set; } = deadline;
+
+        public bool VisibleTo(long pilotId) => owner is null || owner == pilotId;
+
+        public bool OnGrid(SpacePosition position) =>
+            profile.Rooms.Any(room => position.DistanceTo(contact.Position + room.Offset) <= NpcEncounterDefinitions.VisibilityRange);
+    }
+
     private sealed record DedView(
         long Version,
         long Catalog,
         long Deadline,
         bool Pirates,
         DedComplex? Profile,
-        IReadOnlyList<CombatAnomaly> Sites
+        IReadOnlyList<CombatAnomaly> Sites,
+        IReadOnlyList<CompletedDed> Completed
     );
 
     private readonly ConcurrentDictionary<int, DedView> _dedViews = [];
@@ -49,7 +63,12 @@ internal sealed partial class CombatAnomalyStore
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var definitions = DedComplexCatalog.Read(catalog);
-        var summary = definitions.IsEmpty ? null : catalog.FindSystem(system);
+        if (definitions.IsEmpty)
+        {
+            _dedViews[system] = new(version, generation, long.MaxValue, pirates, null, [], []);
+            return [];
+        }
+        var summary = catalog.FindSystem(system);
         var faction = summary is null ? null : NpcRegions.Pirates(summary.RegionId);
         var security =
             summary is null || WormholeRules.IsWormholeSystem(system)
@@ -63,13 +82,16 @@ internal sealed partial class CombatAnomalyStore
                 )
                 .ToArray()
             : [];
-        if (!pirates || eligible.Length == 0)
-        {
-            _dedViews[system] = new(version, generation, long.MaxValue, pirates, null, []);
-            return _dedViews[system].Sites;
-        }
         using WorldActionScope transaction = new(database, new(systems: [system]));
         var world = transaction.World;
+        var completed = CompletedDedSites(world, catalog, system, now);
+        long deadline = completed.Select(c => c.Deadline).DefaultIfEmpty(long.MaxValue).Min();
+        if (!pirates || eligible.Length == 0)
+        {
+            transaction.Commit();
+            _dedViews[system] = new(version, generation, deadline, pirates, null, [], completed);
+            return _dedViews[system].Sites;
+        }
         long? siteId = world
             .Filter<WorldCombatAnomaly>(s => s.SystemId == system && s.Slot == DedComplexRules.SiteSlot)
             .Select(s => (long?)s.Id)
@@ -77,13 +99,15 @@ internal sealed partial class CombatAnomalyStore
             .FirstOrDefault();
         var site = siteId is long selected ? world.Set<WorldCombatAnomaly>().Find(selected) : null;
         var definition = site is null ? null : definitions.FirstOrDefault(d => d.Binding.DungeonId == site.DungeonId);
-        if (site is null || site.ReplaceAt <= now || definition is null || !eligible.Contains(definition))
+        bool replace = site is { NextWaveAt: null } && site.ReplaceAt <= now;
+        if (site is null || replace || definition is null || !eligible.Contains(definition))
         {
             long? previousId = site?.Id;
             var anchor = catalog.CelestialsInSystem(system).OrderBy(c => c.Id).FirstOrDefault();
             if (anchor is null)
             {
-                _dedViews[system] = new(version, generation, long.MaxValue, pirates, null, []);
+                transaction.Commit();
+                _dedViews[system] = new(version, generation, deadline, pirates, null, [], completed);
                 return _dedViews[system].Sites;
             }
             int previous = Array.IndexOf(eligible, definition);
@@ -114,8 +138,93 @@ internal sealed partial class CombatAnomalyStore
         }
         transaction.Commit();
         IReadOnlyList<CombatAnomaly> contacts = site.CompletedAt is null ? [DedContact(site, definition)] : [];
-        _dedViews[system] = new(version, generation, site.ReplaceAt ?? long.MaxValue, pirates, definition, contacts);
+        if (site.NextWaveAt is null && site.ReplaceAt is long rotation)
+        {
+            deadline = Math.Min(deadline, rotation);
+        }
+        _dedViews[system] = new(version, generation, deadline, pirates, definition, contacts, completed);
         return contacts;
+    }
+
+    private IReadOnlyList<CompletedDed> CompletedDedSites(WorldAction world, CatalogDbContext catalog, int system, long now)
+    {
+        var pending = world
+            .Filter<WorldCombatAnomaly>(s =>
+                s.SystemId == system
+                && (s.Slot == DedComplexRules.SiteSlot || s.Slot == DedComplexRules.EscalationSlot)
+                && s.CompletedAt != null
+                && s.NextWaveAt != null
+            )
+            .ToArray();
+        List<CompletedDed> result = [];
+        foreach (var site in pending)
+        {
+            if (site.NextWaveAt <= now)
+            {
+                RetireDedMembers(world, site, now);
+                site.NextWaveAt = null;
+                world.AfterCommit(() => _dedStarted.TryRemove(site.Id, out _));
+                continue;
+            }
+            var profile = DedComplexCatalog.Find(catalog, site.DungeonId);
+            result.Add(new(DedContact(site, profile), profile, site.EscalationPilotId, site.NextWaveAt!.Value));
+        }
+        return result;
+    }
+
+    public IReadOnlyList<StaticSpaceObject> CompletedDedObjects(
+        long pilotId,
+        int systemId,
+        SpacePosition position,
+        long now,
+        bool cloaked = false
+    )
+    {
+        if (_dedViews.TryGetValue(systemId, out var view) && view.Completed.Count == 0 && view.Version == Version(systemId))
+        {
+            return [];
+        }
+        return LiveWorld.Execute(
+            database.Path,
+            systemId,
+            () =>
+            {
+                using var ownership = LiveWorld.Find(database.Path)?.Enter();
+                using var movement = database.EnterMovement();
+                DedSignatures(systemId, now);
+                var site = _dedViews[systemId].Completed.FirstOrDefault(s => s.OnGrid(position));
+                if (site is null)
+                {
+                    return Array.Empty<StaticSpaceObject>();
+                }
+                if (!cloaked)
+                {
+                    KeepDedOpen(site, now);
+                }
+                return site.VisibleTo(pilotId) ? site.Contact.Objects : [];
+            },
+            nameof(CompletedDedObjects)
+        );
+    }
+
+    private void KeepDedOpen(CompletedDed site, long now)
+    {
+        // All uncloaked observers in all rooms share a single saved deadline. Round up
+        // so a busy grid needs at most one write per five seconds and gets the full grace.
+        const long sample = 5 * TimeSpan.TicksPerSecond;
+        long until = checked((now + sample - 1) / sample * sample + DedComplexRules.DespawnDelay);
+        if (until <= site.Deadline)
+        {
+            return;
+        }
+        using WorldActionScope transaction = new(database, new(systems: [site.Contact.SystemId]));
+        var saved = transaction.World.Set<WorldCombatAnomaly>().Find(site.Contact.Id)!;
+        if (saved.NextWaveAt > now && saved.NextWaveAt < until)
+        {
+            saved.NextWaveAt = until;
+        }
+        transaction.Commit();
+        site.Deadline = until;
     }
 
     private static SpacePosition DedOrigin(WorldCombatAnomaly site) => new(site.X, site.Y, site.Z);
@@ -219,8 +328,14 @@ internal sealed partial class CombatAnomalyStore
         int stage = 0
     )
     {
+        var members = profile.Rooms[index].Members;
+        var structures = members
+            .Where(m => m.Binding.Structure)
+            .GroupBy(m => m.Position)
+            .ToDictionary(g => g.Key, g => g.Max(m => catalog.RequireItem(m.Binding.TypeId).Radius ?? 0));
+        Dictionary<SpacePosition, int> guardSlots = [];
         int slot = 0;
-        foreach (var member in profile.Rooms[index].Members)
+        foreach (var member in members)
         {
             var binding = member.Binding;
             if (binding.Stage != stage)
@@ -237,7 +352,13 @@ internal sealed partial class CombatAnomalyStore
                     : checked((int)catalog.Require(CatalogData.Client.Factions, (long)faction).CorporationID!.Value);
             for (int i = 0; i < binding.Count; i++)
             {
-                var point = DedOrigin(site) + member.Position + new SpacePosition(i * NpcSpawnRules.MemberSpacing, 0, 0);
+                var point = DedOrigin(site) + member.Position;
+                if (!binding.Structure && !sentry)
+                {
+                    int guard = guardSlots.GetValueOrDefault(member.Position);
+                    point += DedComplexRules.GuardOffset(guard, binding.AnchorId, structures.GetValueOrDefault(member.Position));
+                    guardSlots[member.Position] = guard + 1;
+                }
                 long id = world.AvailableNpcId(
                     checked(
                         CombatAnomalyRules.FirstNpcId
@@ -368,7 +489,7 @@ internal sealed partial class CombatAnomalyStore
         if (
             site is null
             || !DedComplexRules.IsSite(site.Slot)
-            || site.CompletedAt is not null
+            || site.CompletedAt is not null && !(site.NextWaveAt > now)
             || site.EscalationPilotId is long owner && (owner != pilotId || site.EscalationExpiresAt <= now)
             || ship.Position is not { } position
             || (position.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId) != site.SystemId
@@ -384,6 +505,10 @@ internal sealed partial class CombatAnomalyStore
             throw new InvalidDataException("The DED acceleration gate is unavailable.");
         }
         var source = profile.Rooms[room].Gates.Single(g => g.Slot == slot);
+        if (site.CompletedAt is not null && (Visited(site) & (1L << source.Destination)) == 0)
+        {
+            throw new InvalidDataException("This acceleration gate leads to an unopened room of a completed complex.");
+        }
         if (source.RequiredSkill != 0 && PilotSkillReader.Level(world, catalog, pilotId, source.RequiredSkill) < source.RequiredLevel)
         {
             throw new InvalidDataException(
@@ -473,6 +598,13 @@ internal sealed partial class CombatAnomalyStore
                 return entry;
             }
         }
+        foreach (var completed in _dedViews[systemId].Completed)
+        {
+            if (completed.VisibleTo(pilotId) && RedirectDedWarp(completed.Contact, completed.Profile, origin, destination) is { } entry)
+            {
+                return entry;
+            }
+        }
         var privateSites = pilotId == 0 ? [] : Escalations(pilotId, now).Sites;
         if (privateSites.Any(s => s.SystemId == systemId))
         {
@@ -541,7 +673,9 @@ internal sealed partial class CombatAnomalyStore
             }
         }
         Complete(site, now);
-        RetireDedMembers(world, site, now, npc.Id);
+        // DED stages advance on kills. After completion the existing site timer schedules
+        // cleanup only. Older completed rows have a null timer and stay retired.
+        site.NextWaveAt = checked(now + DedComplexRules.DespawnDelay);
         return true;
     }
 
@@ -579,13 +713,18 @@ internal sealed partial class CombatAnomalyStore
 
     private static void RetireDedMembers(WorldAction world, WorldCombatAnomaly site, long now, long killed = 0)
     {
-        foreach (
-            var member in world
-                .Filter<WorldNpc>(n => n.EncounterId == site.Id && n.Id != killed && n.DestroyedAt == null && n.RetiredAt == null)
-                .ToArray()
-        )
+        var members = world
+            .Filter<WorldNpc>(n => n.EncounterId == site.Id && n.Id != killed && n.DestroyedAt == null && n.RetiredAt == null)
+            .ToArray();
+        foreach (var member in members)
         {
             member.RetiredAt = now;
+        }
+        if (members.Length > 0)
+        {
+            var ids = members.Select(n => n.Id).ToArray();
+            world.RemoveRange(world.Filter<NpcAggression>(a => Enumerable.Contains(ids, a.NpcId)));
+            world.RemoveRange(world.Filter<SavedCombatDamage>(d => Enumerable.Contains(ids, d.VictimId)));
         }
     }
 

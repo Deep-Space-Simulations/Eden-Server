@@ -367,12 +367,12 @@ internal sealed partial class LiveCombatRuntime(
         }
     }
 
-    internal IReadOnlyList<long>? Aggressors(long shipId)
+    internal IReadOnlyList<long>? Aggressors(long shipId, long? lockedAt = null)
     {
-        return Execute(() => AggressorsOwned(shipId), nameof(Aggressors));
+        return Execute(() => AggressorsOwned(shipId, lockedAt), nameof(Aggressors));
     }
 
-    private IReadOnlyList<long>? AggressorsOwned(long shipId)
+    private IReadOnlyList<long>? AggressorsOwned(long shipId, long? lockedAt)
     {
         using var ownership = owner.Enter();
         if (!CanRun)
@@ -380,14 +380,21 @@ internal sealed partial class LiveCombatRuntime(
             return null;
         }
         Trim();
-        var targeting = Aggression().Targeting(shipId);
+        var aggression = Aggression();
+        var targeting = aggression.Targeting(shipId);
         if (targeting.Count == 0)
         {
             return [];
         }
-        var ordered = targeting.ToArray();
+        var ordered = lockedAt is long now ? targeting.Where(id => Locked(aggression[id], now)).ToArray() : targeting.ToArray();
         Array.Sort(ordered);
         return ordered;
+
+        bool Locked(LiveAggression attack, long time) =>
+            attack.LastShotAt.HasValue
+            || attack.ReadyAt <= time
+            || attack.MissileReadyAt <= time
+            || Npc(attack.NpcId, time)?.AnchorKind != NpcAnchorKind.Anomaly;
     }
 
     internal ShipHealth? Health(long pilotId, long now)

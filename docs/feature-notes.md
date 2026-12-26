@@ -773,6 +773,9 @@ Recalled or recovered drones with intact armor and hull can be repackaged in per
 
 ## Combat and NPC populations
 
+- **DED complexes.** Guards spread around their group anchors. After the objective falls, surviving guards can still
+  attack while you loot. Leave the complex for at least two minutes to clear the remaining defenders and gates.
+  [DED guards and cleanup](protocol/information.md#ded-guards-and-cleanup)
 - **CONCORD Rogue Analysis Beacon.** On an enabled host, eligible capitals can link a deployed beacon using character energy
   and local interference capacity. Defeat its Rogue Drone defender and finish the scan to uncover its reward.
   [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
