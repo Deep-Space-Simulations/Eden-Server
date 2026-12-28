@@ -12,7 +12,23 @@ During an edit, run the exact rule method through the feature runner:
 .\tools\Test-Feature.ps1 -Filter 'FullyQualifiedName=Eden.Protocol.Tests.Flight.ShipCollisionTests.FixedBodyReflectsRadialVelocityUsingCarbonsDampedImpulse'
 ```
 
+For a faster edit loop on one test method, add `-Focused` to that command. The runner indexes test type names
+and compiles the selected class, its partial declarations, shared fixtures and referenced test helpers. Analyzers
+and project references stay enabled. All data rows matching the method still run. The build uses separate
+`Eden.Protocol.Tests.Focused` output and intermediate directories. The regular test DLL is left untouched.
+
+The index follows names in source text. If it cannot locate the class or the focused compilation fails, the runner
+builds the full test project. The run directory contains the selected sources and focused build log. Use the regular
+command for tests that discover helpers by reflection, broader filters, or checks that need the full assembly.
+After focused edits, rebuild normally before running related tests with `--no-build`.
+
 The runner incrementally builds the test project and its dependencies in ignored `artifacts/feature-tests`, then reports the matched count and build/test times. Empty filters and zero matches fail. Each run retains a TRX report under that output directory. The separate output allows a server using the default build directory to keep running.
+
+Local Debug builds in `artifacts/feature-tests` keep the Git revision out of assembly versions and omit Source Link
+so a new commit can reuse unchanged binaries. Read `Eden.Protocol.Tests.revision` beside the test DLL for the checkout
+used by the latest build. The revision identifies HEAD and does not include uncommitted edits.
+Use the default build directory for revision-stamped binaries and Source Link. Release builds and builds with
+`ContinuousIntegrationBuild=true` or an explicit `EdenBuildRevision` keep their normal settings.
 
 Once the method passes, combine the affected classes and immediate dependencies in one filter. Run tool/solution restore, the solution build, focused tests, both Python policy suites and formatting verification when the milestone is stable, following the README order. Use `--artifacts-path artifacts/feature-tests` consistently for restore, build and test.
 
@@ -30,7 +46,9 @@ Run milestone validation locally using the README build order and the affected f
 
 ## Test infrastructure
 
-The tests use fixtures and loopback sockets. The test runner allows twelve concurrent collections with the conservative scheduler; see [xUnit runner configuration](https://xunit.net/docs/config-xunit-runner-json). This limit was selected for the development machine's 14 cores / 20 hardware threads. Scratch databases default to the ignored `artifacts/test-data` directory on the repository drive; set `EDEN_TEST_TEMP_DIRECTORY` to select another location. Ordinary feature tests copy immutable prepared catalog and world snapshots into private writable files. The on-disk seed cache lives under `artifacts/test-data/seeds` (or `EDEN_TEST_TEMP_DIRECTORY/seeds`) and is fingerprinted from all Eden assemblies, loose JSON under `content/` and `Fixtures/`, and the test dependency manifest. SQLite backup produces standalone snapshots, a process lock serializes publication, and checksums detect damaged or incomplete seeds. A missing or damaged seed is rebuilt with the real initializer. Each process retains immutable seed bytes after loading. Deleting the seed directory while tests are stopped forces rebuilding. Tests also reuse parsed catalog fixture definitions. Fitting helpers read identity fields directly instead of rebuilding pilot and fitting projections for each lookup. Fixtures with explicit clocks or starting funds use fresh initialization. Pass `freshInitialization: true` when a test specifically covers creation or migration. Migration fixtures use this path, and restart assertions explicitly reopen the modified private database through the real initializer. Gameplay assertions exercise the real implementation. The previous four-worker full suite took approximately 36 minutes; this is historical context, not a runtime guarantee.
+The tests use fixtures and loopback sockets. The test runner allows twelve concurrent collections with the conservative scheduler; see [xUnit runner configuration](https://xunit.net/docs/config-xunit-runner-json). This limit was selected for the development machine's 14 cores / 20 hardware threads. Scratch databases default to the ignored `artifacts/test-data` directory on the repository drive; set `EDEN_TEST_TEMP_DIRECTORY` to select another location. Ordinary feature tests copy immutable prepared catalog and world snapshots into private writable files. The on-disk seed cache lives under `artifacts/test-data/seeds` (or `EDEN_TEST_TEMP_DIRECTORY/seeds`) and is fingerprinted from all Eden assemblies, loose JSON under `content/` and `Fixtures/`, and the test dependency manifest. SQLite backup produces standalone snapshots, a process lock serializes publication, and checksums detect damaged or incomplete seeds. A missing or damaged seed is rebuilt with the real initializer. Each process retains immutable seed bytes after loading. Deleting the seed directory while tests are stopped forces rebuilding. Tests also reuse parsed catalog fixture definitions. Fitting helpers read identity fields directly instead of rebuilding pilot and fitting projections for each lookup. Fixtures with starting funds or custom clocks use fresh initialization unless a clock is paired with an explicitly prepared fixture seed. Pass `freshInitialization: true` when a test specifically covers creation or migration. Migration fixtures use this path, and restart assertions explicitly reopen the modified private database through the real initializer. Gameplay assertions exercise the real implementation. The previous four-worker full suite took approximately 36 minutes; this is historical context, not a runtime guarantee.
+
+`MissionFixture` builds a separate seed under `seeds/missions` from the default empty-wallet world. It imports the mission catalog, prepares the common agent records and destination station, and upgrades the pilot to Omega once per build fingerprint. Each case copies both databases before applying its agent settings and catalog overrides. The clock, service providers, live world and mission progress belong to the individual case. Keep scenario-specific changes out of the seed.
 
 ## Measured feature-loop timings
 

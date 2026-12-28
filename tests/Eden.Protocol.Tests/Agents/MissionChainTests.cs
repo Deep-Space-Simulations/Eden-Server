@@ -247,7 +247,7 @@ public sealed partial class MissionChainTests
         }
         if (expired)
         {
-            f.Clock.Seconds += (next.ExpiresAt - f.Clock.Now) / TimeSpan.TicksPerSecond;
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(next.ExpiresAt);
             Assert.Equal(MissionState.Failed, f.Missions.Current(MissionFixture.PilotId, MissionFixture.AgentId)!.State);
         }
         else

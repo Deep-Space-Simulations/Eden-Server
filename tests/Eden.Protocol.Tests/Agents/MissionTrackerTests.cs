@@ -100,7 +100,12 @@ public sealed class MissionTrackerTests
         }
         tracker.Advance(f.Context);
         Assert.Equal("AllObjectivesComplete", BlueMarshal.Text(Current(f)[0]));
-        f.Clock.Seconds += (accepted.ExpiresAt - f.Clock.Now) / TimeSpan.TicksPerSecond;
+        // Mission expiry uses UTC. Advancing elapsed time would also replay every flight tick on disconnect.
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(accepted.ExpiresAt - 1);
+        tracker.Advance(f.Context);
+        Assert.Equal("AllObjectivesComplete", BlueMarshal.Text(Current(f)[0]));
+        Assert.True(tracker.IsMonitoring);
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(accepted.ExpiresAt);
         tracker.Advance(f.Context);
         Assert.Null(MissionFixture.Reply(f.Call("missionTrackerMgr", "GetMissionInfoItems", [accepted.Agent.Id])));
         Assert.False(tracker.IsMonitoring);

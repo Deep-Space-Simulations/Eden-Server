@@ -29,6 +29,11 @@ internal static class AgentTestData
     internal static void Prepare(TestWorld world)
     {
         using CatalogDbContext catalog = new(new WorldDatabase(world.Path).CatalogPath, writable: true);
+        Prepare(catalog);
+    }
+
+    internal static void Prepare(CatalogDbContext catalog)
+    {
         Add(catalog, AgentId, AgentType.Basic, "Agent Étoile");
         Add(catalog, OtherAgent, AgentType.Career, "School Agent", localization: false);
         Add(catalog, DeletedAgent, AgentType.Basic, "Removed Agent", deleted: true);

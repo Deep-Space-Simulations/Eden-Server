@@ -1,4 +1,28 @@
 <Project>
+  <!-- Keep commit-only changes out of the compiler inputs for local feature tests. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(ArtifactsPath)' != '' And '$(ContinuousIntegrationBuild)' != 'true'">
+    <_EdenFeaturePath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'artifacts', 'feature-tests'))</_EdenFeaturePath>
+    <_EdenOutputPath>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)'))</_EdenOutputPath>
+    <_EdenFeatureBuild Condition="'$(_EdenOutputPath)' == '$(_EdenFeaturePath)' And '$(EdenBuildRevision)' == ''">true</_EdenFeatureBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_EdenFeatureBuild)' == 'true'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+  <Target
+    Name="WriteEdenFeatureRevision"
+    AfterTargets="Build"
+    DependsOnTargets="InitializeSourceControlInformation"
+    Condition="'$(_EdenFeatureBuild)' == 'true' And '$(MSBuildProjectName)' == 'Eden.Protocol.Tests'"
+  >
+    <WriteLinesToFile
+      File="$(TargetDir)$(TargetName).revision"
+      Lines="$(SourceRevisionId)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true"
+    />
+  </Target>
+
   <Target Name="CheckEdenEmbeddedResources" BeforeTargets="CoreCompile">
     <ItemGroup>
       <_EdenEmbeddedJson
