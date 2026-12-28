@@ -193,6 +193,137 @@ public sealed class SafeLogoffTests
         Assert.DoesNotContain(f.Packets, packet => IsNotification(packet, Activated));
     }
 
+    [Fact]
+    public async Task NormalLogoffWarpsTheShipAwayAndReselectionReturnsToTheSavedPoint()
+    {
+        using Fixture f = new();
+        var departure = f.Pilot.Position!;
+        await f.Call("userSvc", "UserLogOffCharacter", []);
+        Assert.False(f.Context.Selected);
+
+        f.Clock.Seconds += (int)CrimewatchRules.NormalLogoffDuration.TotalSeconds;
+        await f.Call("charUnboundMgr", "SelectCharacterID", [f.Pilot.PilotId]);
+        Assert.NotEqual(departure, f.Context.Pilot.Position);
+
+        for (int step = 0; step < 90; step++)
+        {
+            f.Clock.Seconds++;
+            await f.Advance();
+            if (f.Context.Pilot.Position == departure && !f.Context.Flight.InWarp)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(departure, f.Context.Pilot.Position);
+        var updates = f
+            .Packets.Where(packet => IsNotification(packet, "DoDestinyUpdate"))
+            .SelectMany(packet => Assert.IsType<List<object?>>(NotificationArguments(packet)[0]))
+            .Select(update => BlueRead.Tuple(BlueRead.Tuple(update, 2)[1], 2))
+            .ToArray();
+        Assert.Contains(updates, update => BlueRead.Text(update[0]) == "WarpTo");
+        Assert.Contains(
+            updates,
+            update =>
+                BlueRead.Text(update[0]) == "OnSpecialFX"
+                && BlueRead.Tuple(update[1], 9) is [long id, _, _, _, _, var effect, _, false, _]
+                && id == f.Pilot.ShipId
+                && BlueRead.Text(effect) == "effects.Warping"
+        );
+    }
+
+    private static void SetAggression(Fixture f, int npcSeconds, int pvpSeconds)
+    {
+        var pilot = f.Pilot;
+        var live = f.Services.GetRequiredService<LiveWorld>();
+        using var action = live.Economy.Begin(new(pilots: [pilot.PilotId], systems: [pilot.SystemId]));
+        var state = CrimewatchPersistence.State(action, pilot.PilotId);
+        state.SystemId = pilot.SystemId;
+        state.NpcUntil = f.Clock.Now + npcSeconds * TimeSpan.TicksPerSecond;
+        state.PvpUntil = f.Clock.Now + pvpSeconds * TimeSpan.TicksPerSecond;
+        action.Commit();
+    }
+
+    [Theory]
+    [InlineData(45, 0)]
+    [InlineData(0, 65)]
+    [InlineData(45, 65)]
+    [InlineData(65, 45)]
+    public void EmergencyWarpWaitsForLastCombatTimer(int npcSeconds, int pvpSeconds)
+    {
+        using Fixture f = new();
+        SetAggression(f, npcSeconds, pvpSeconds);
+        f.Disconnect();
+        var ticks = f.Services.GetRequiredService<IEmergencyWarpTicks>();
+        var store = f.Services.GetRequiredService<IPilotCrimewatch>();
+        f.Clock.Seconds += Math.Max(npcSeconds, pvpSeconds) - 1;
+        ticks.Advance();
+        var waiting = Assert.Single(store.LoggedOff(f.Pilot.SystemId));
+        Assert.Null(waiting.EmergencyWarp);
+        Assert.Equal(f.Pilot.Position, waiting.Pilot.Position);
+        Assert.Equal(f.Pilot.Position, f.World.Store.FindPilot(Account)!.Position);
+        f.Clock.Seconds++;
+        ticks.Advance();
+        Assert.Equal(f.Clock.Now, Assert.Single(store.LoggedOff(f.Pilot.SystemId)).EmergencyWarp!.StartedAt);
+        f.Clock.Seconds += 8;
+        ticks.Advance();
+        var current = f.World.Store.FindPilot(Account)!.Position!;
+        Assert.InRange(current.DistanceTo(f.Pilot.Position!), 1, EmergencyWarpCourse.EscapeDistance - 1);
+        Assert.Equal(f.Pilot.Position, store.Connect(f.Pilot.PilotId)!.ReturnPoint);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RenewedAggressionDelaysEscapeAndEarlyReconnectCancelsIt(bool advanceBeforeReconnect)
+    {
+        using Fixture f = new();
+        SetAggression(f, 15, 0);
+        f.Disconnect();
+        var ticks = f.Services.GetRequiredService<IEmergencyWarpTicks>();
+        var store = f.Services.GetRequiredService<IPilotCrimewatch>();
+        Assert.Null(Assert.Single(store.LoggedOff(f.Pilot.SystemId)).EmergencyWarp);
+        f.Clock.Seconds += 10;
+        SetAggression(f, 5, 90);
+        f.Clock.Seconds += 20;
+        Assert.Null(Assert.Single(store.LoggedOff(f.Pilot.SystemId)).EmergencyWarp);
+        if (advanceBeforeReconnect)
+        {
+            ticks.Advance();
+        }
+        var resume = store.Connect(f.Pilot.PilotId)!;
+        Assert.Equal(f.Pilot.Position, resume.Position);
+        Assert.Null(resume.ReturnPoint);
+        Assert.True(store.Read(f.Pilot.PilotId, f.Pilot.SystemId).Timers.Pvp.Running(f.Clock.Now));
+        f.Clock.Seconds += 120;
+        ticks.Advance();
+        Assert.Equal(f.Pilot.Position, f.World.Store.FindPilot(Account)!.Position);
+        Assert.Null(store.Connect(f.Pilot.PilotId));
+    }
+
+    [Fact]
+    public void TransportDisconnectAdvancesTheOutboundWarpWhileThePilotIsOffline()
+    {
+        using Fixture f = new();
+        var departure = f.Pilot.Position!;
+        f.Disconnect();
+
+        var departures = f.Services.GetRequiredService<IEmergencyWarpTicks>();
+        f.Clock.Seconds += 8;
+        departures.Advance();
+        var midWarp = f.World.Store.FindPilot(Account)!.Position!;
+        Assert.InRange(midWarp.DistanceTo(departure), 1, EmergencyWarpCourse.EscapeDistance - 1);
+        var retained = Assert.Single(f.Services.GetRequiredService<IPilotCrimewatch>().LoggedOff(f.Pilot.SystemId));
+        Assert.NotNull(retained.EmergencyWarp);
+        Assert.Equal(midWarp, retained.Pilot.Position);
+
+        f.Clock.Seconds += (int)CrimewatchRules.NormalLogoffDuration.TotalSeconds - 8;
+        departures.Advance();
+        var safePoint = f.World.Store.FindPilot(Account)!.Position!;
+        Assert.Equal(EmergencyWarpCourse.EscapeDistance, safePoint.DistanceTo(departure), 1);
+        Assert.Empty(f.Services.GetRequiredService<IPilotCrimewatch>().LoggedOff(f.Pilot.SystemId));
+    }
+
     private static bool IsReply(BlueInstance packet) => packet.Name.EndsWith(".CallRsp", StringComparison.Ordinal);
 
     private static byte[] ReplyBytes(BlueInstance packet) => BlueRead.Bytes(BlueRead.Tuple(BlueRead.Tuple(packet.State, 14)[4], 1)[0]);

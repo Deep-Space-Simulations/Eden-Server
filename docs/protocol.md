@@ -577,6 +577,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Pilot missile combat and automatic retaliation, November 6, 2026](protocol/combat.md#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement, November 6, 2026](protocol/combat.md#pilot-turret-combat-and-loss-settlement-november-6-2026)
 - [Enforced safety and persistent aggression, November 6, 2026](protocol/combat.md#enforced-safety-and-persistent-aggression-november-6-2026)
+- [Emergency warp on disconnect and reconnect](protocol/combat.md#emergency-warp-on-disconnect-and-reconnect)
 - <a id="high-security-npc-mining-operations-november-6-2026"></a>[High-security NPC mining operations (November 6, 2026)](protocol/combat.md#high-security-npc-mining-operations-november-6-2026)
 - <a id="passive-high-security-station-convoys-november-6-2026"></a>[Passive high-security station convoys (November 6, 2026)](protocol/combat.md#passive-high-security-station-convoys-november-6-2026)
 - <a id="empire-patrol-bracket-colors-november-6-2026"></a>[Empire patrol bracket colors (November 6, 2026)](protocol/combat.md#empire-patrol-bracket-colors-november-6-2026)

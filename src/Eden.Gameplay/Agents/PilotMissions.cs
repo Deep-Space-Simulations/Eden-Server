@@ -281,6 +281,7 @@ public interface IPilotMissions
     MissionGate Gate(long pilotId, long gateId);
     MissionGateActivation ActivateGate(long pilotId, long gateId, SpacePosition destination);
     SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination);
+    SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination, bool preserveEntrancePoint);
 }
 
 public static class MissionRules

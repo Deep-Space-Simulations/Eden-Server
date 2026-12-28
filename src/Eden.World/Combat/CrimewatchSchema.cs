@@ -15,6 +15,8 @@ internal static class CrimewatchSchema
         model.Entity<SavedEngagement>().HasIndex(s => s.HigherPilotId);
         model.Entity<SavedLogoff>().ToTable("WorldLogoff").HasKey(s => s.PilotId);
         model.Entity<SavedLogoff>().HasIndex(s => new { s.SystemId, s.ExpiresAt });
+        model.Entity<SavedEmergencyWarp>().ToTable("WorldEmergencyWarp").HasKey(s => s.PilotId);
+        model.Entity<SavedEmergencyWarp>().HasIndex(s => s.Departing);
         model.Entity<SavedPilotHostility>().ToTable("WorldPilotHostility");
         model.Entity<SavedPilotHostility>().HasIndex(h => new { h.TargetShipId, h.ExpiresAt });
     }
@@ -79,4 +81,17 @@ internal static class CrimewatchSchema
             """
         );
     }
+
+    internal static void UpgradeEmergencyWarp(WorldDbContext world) =>
+        world.Database.ExecuteSqlRaw(
+            """
+            CREATE TABLE IF NOT EXISTS WorldEmergencyWarp(
+                PilotId INTEGER PRIMARY KEY REFERENCES WorldPilot(Id) ON DELETE CASCADE,
+                ShipId INTEGER NOT NULL, SystemId INTEGER NOT NULL, StartedAt INTEGER NOT NULL, Departing INTEGER NOT NULL,
+                OriginX REAL NOT NULL, OriginY REAL NOT NULL, OriginZ REAL NOT NULL,
+                DestinationX REAL NOT NULL, DestinationY REAL NOT NULL, DestinationZ REAL NOT NULL,
+                WarpSpeed REAL NOT NULL, ExitSpeed REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS IX_WorldEmergencyWarp_Departing ON WorldEmergencyWarp(Departing);
+            """
+        );
 }

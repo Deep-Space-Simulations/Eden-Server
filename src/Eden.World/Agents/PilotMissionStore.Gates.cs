@@ -192,7 +192,10 @@ internal sealed partial class PilotMissionStore
         MissionGateAccessRules.ValidateShip(gate.Access, ship, race, fitted);
     }
 
-    public SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination)
+    public SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination) =>
+        WarpDestination(systemId, origin, destination, preserveEntrancePoint: false);
+
+    public SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination, bool preserveEntrancePoint)
     {
         var sites = Sites(systemId).Where(s => s.Deadspace).ToArray();
         var target = sites.FirstOrDefault(s => s.Position.DistanceTo(destination) <= NpcEncounterDefinitions.VisibilityRange);
@@ -204,6 +207,7 @@ internal sealed partial class PilotMissionStore
         {
             throw new InvalidDataException("Warp is unavailable within this deadspace complex.");
         }
-        return target.Gates.Count > 0 || target.Position != target.Entrance ? target.Entrance : destination;
+        bool useEntrance = target.Position != target.Entrance || !preserveEntrancePoint && target.Gates.Count > 0;
+        return useEntrance ? target.Entrance : destination;
     }
 }

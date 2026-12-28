@@ -4,6 +4,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Bookmarks;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -37,6 +38,122 @@ public sealed class CareerExplorerTests
     private const int DataContainer = 32369;
     private const int RelicContainer = 32367;
     private const int GasContainer = 32379;
+
+    [Theory]
+    [InlineData(22052)]
+    [InlineData(22053)]
+    public async Task ExplorerTourDeliversEntranceGateObjectiveBeforeEmergencyReturnEnds(int logoutRoomId)
+    {
+        const long account = 1000001;
+        const long client = 42;
+        using MissionFixture f = new(
+            live: true,
+            configure: catalog => PassiveCatalogFixture.LoadCareerMissions(catalog.Database.GetDbConnection().DataSource)
+        );
+        int station = f.Services.GetRequiredService<INpcDirectory>().Agent(Agent)!.StationId!.Value;
+        f.Dock(station);
+        var anomaly = f.Accept(f.Request(Agent));
+        Recover(f, anomaly, AnomalyContainer);
+        var tour = Next(f, anomaly, station, 14991);
+        var rooms = f.Missions.Sites(tour.SystemId).Where(site => site.Id == tour.Id).ToDictionary(site => site.RoomId);
+        var lobby = rooms[22052];
+        var gate = Assert.Single(lobby.Gates);
+        var logoutPoint = rooms[logoutRoomId].Position + new SpacePosition(2_000, 0, 0);
+        var returnPoint = logoutRoomId == lobby.RoomId ? logoutPoint : lobby.Position;
+        f.Relocate(tour.SystemId, logoutPoint);
+        using (var leaving = f.Services.CreateScope())
+        {
+            var pilot = f.Db.Store.FindPilot(account)!;
+            using var flight = leaving.ServiceProvider.GetRequiredService<FlightSessionFactory>().Create(pilot);
+            flight.Snapshot();
+        }
+        f.Clock.Seconds += (int)CrimewatchRules.NormalLogoffDuration.TotalSeconds;
+        f.Services.GetRequiredService<IEmergencyWarpTicks>().Advance();
+
+        using var scope = f.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var saved = f.Db.Store.FindPilot(account)!;
+        using PilotCallContext context = new(
+            account,
+            saved.Account,
+            [saved],
+            services.GetRequiredService<FlightSessionFactory>().Create,
+            client,
+            SignedSettings.Empty
+        );
+        List<IncomingMachoPacket> packets = [];
+        PilotSessionOutput output = new(
+            context,
+            account,
+            client,
+            packet =>
+            {
+                packets.Add(IncomingMachoPacket.Read(BlueMarshal.Decode(BlueMarshal.Encode(packet))));
+                return Task.CompletedTask;
+            },
+            _ => { }
+        );
+        var updates = services.GetRequiredService<PilotUpdateCoordinator>();
+        var skills = services.GetRequiredService<SkillHandler>();
+        PilotSessionCalls calls = new(
+            context,
+            output,
+            services.GetRequiredService<PilotCallRouter>(),
+            updates,
+            skills,
+            f.Clock,
+            _ => { },
+            account,
+            client
+        );
+        PilotSessionTick ticks = new(
+            f.Clock,
+            updates,
+            skills,
+            services.GetRequiredService<IAsteroidField>(),
+            services.GetRequiredService<IPilotOperationScope>(),
+            anomalies: services.GetRequiredService<CombatAnomalyHandler>()
+        );
+        await calls.ProcessAsync(PilotServicesTests.Request("charUnboundMgr", "SelectCharacterID", [Pilot]));
+        Assert.NotEqual(logoutPoint, context.Pilot.Position);
+        for (int step = 0; step < 90 && context.Flight.ReturningFromEmergencyWarp; step++)
+        {
+            f.Clock.Seconds++;
+            await ticks.AdvanceAsync(context, output, _ => { }, account, client);
+        }
+        Assert.Equal(returnPoint, context.Pilot.Position);
+        Assert.False(context.Flight.InWarp);
+
+        var expected = new[] { "GoToGate", FormattableString.Invariant($"{gate.Id}") };
+        int tracker = packets.FindIndex(packet =>
+            EventName(packet) == "OnMissionsUpdated"
+            && Assert
+                .IsType<List<object?>>(Arguments(packet)[0])
+                .Select(BlueRead.Fields)
+                .Any(row =>
+                    Equals(row["agentID"], Agent) && row["info"] is List<object?> info && info.Select(BlueRead.Text).SequenceEqual(expected)
+                )
+        );
+        int warpEnd = packets.FindIndex(packet =>
+            EventName(packet) == "DoDestinyUpdate"
+            && Assert
+                .IsType<List<object?>>(Arguments(packet)[0])
+                .Select(update => BlueRead.Tuple(BlueRead.Tuple(update, 2)[1], 2))
+                .Any(command =>
+                    BlueRead.Text(command[0]) == "OnSpecialFX"
+                    && BlueRead.Tuple(command[1], 9) is [long id, _, _, _, _, var effect, _, false, _]
+                    && id == context.Pilot.ShipId
+                    && BlueRead.Text(effect) == "effects.Warping"
+                )
+        );
+        Assert.True(tracker >= 0 && warpEnd > tracker, $"Tracker packet {tracker}, warp-end packet {warpEnd}.");
+
+        static string? EventName(IncomingMachoPacket packet) =>
+            packet.Name == PilotSessionWire.PacketNamespace + "Notification" ? BlueRead.Text(packet.Destination()[1]) : null;
+
+        static object?[] Arguments(IncomingMachoPacket packet) =>
+            Assert.IsType<object?[]>(BlueRead.Tuple(BlueRead.Tuple(BlueMarshal.Decode(packet.CallBytes()), 2)[1], 2)[1]);
+    }
 
     [Fact]
     public async Task ExplorerTourDeliversGateObjectivesBeforeArrivalWarpEnds()

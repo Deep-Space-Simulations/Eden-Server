@@ -42,6 +42,8 @@ internal sealed partial class LiveReadModels
     private readonly ResidentSnapshot<int, IReadOnlyList<LoggedOffPilot>> _loggedOff = new(
         "resident.logoff",
         "WorldLogoff",
+        "WorldEmergencyWarp",
+        "WorldCrimewatch",
         "WorldShipLoss",
         "WorldPilot",
         "WorldShip",

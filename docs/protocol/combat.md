@@ -1120,7 +1120,7 @@ World schema **90** saves weapons, PvP, NPC, suspect and criminal timer deadline
 
 Weapons timers prevent docking and gate jumps. Criminal timers prevent the admitted travel actions in highsec and gate entry into highsec. Ordinary lowsec/nullsec warp remains available subject to tackle. Typed rules also expose ship-change and safe-logoff checks. The later [safe logoff countdown](startup.md#safe-logoff-in-space) uses the same combat rules. Existing ship changes remain station-only.
 
-Disconnect and character Log Off keep an in-space ship visible at its saved position for 60 seconds, five minutes with an NPC timer, or 15 minutes with a PvP timer. Outgoing effects stop; incoming player tackle remains and another paid hostile cycle extends the offline victim's saved deadline. Expired bodies disappear and reject further tackle. Reconnect removes the offline record without duplicating the ship or clearing aggression. Startup reconciles saved combat deadlines after a crash without renewing them on repeated restarts. This retained body is stationary; emergency warp and world-owned offline NPC combat remain future work. Downtime never replays damage.
+Disconnect and character Log Off keep an in-space ship visible for 60 seconds, five minutes with an NPC timer, or 15 minutes with a PvP timer. Outgoing effects stop. Incoming player tackle remains and another paid hostile cycle extends the offline victim's saved deadline. Expired bodies disappear and reject further tackle. Reconnect removes the offline record without duplicating the ship or clearing aggression. Startup reconciles saved combat deadlines after a crash without renewing them on repeated restarts. Eligible ships use [emergency warp](#emergency-warp-on-disconnect-and-reconnect). Downtime never replays damage.
 
 `crimewatch.GetClientStates()` now returns `(timers, engagements, (criminals, suspects), safety)`. The timer tuple order is weapons, PvP, NPC, criminal/suspect, disapproval; each entry is `(state, expiry)`, using `None` while active/idle and absolute FILETIME during countdown. The engagement dictionary maps pilot IDs to `-1` while ongoing or to its expiry. Scoped monitoring sends `OnWeaponsTimerUpdate`, `OnPvpTimerUpdate`, `OnNpcTimerUpdate`, `OnCriminalTimerUpdate`, `OnSystemCriminalFlagUpdates` and the four engagement lifecycle events only on changes. `OnCrimewatchEngagementStopTimeout` takes just the other pilot ID. The client applies a successful safety selection itself, so the server does not duplicate its safety event.
 
@@ -1133,6 +1133,43 @@ The final filter was `FullyQualifiedName~CrimewatchTests|FullyQualifiedName~Ship
 Live acceptance: Not performed; agent client testing is disabled.
 
 Optional maintainer checks: after rebuilding/restarting, observe two pilots' native safety/timer/flag displays during lowsec tackle and lawful retaliation; inspect a rejected gate/dock action and the offline ship's timed disappearance.
+
+### Emergency warp on disconnect and reconnect
+
+After an ordinary logout or lost connection in space, an eligible ship warps to a point one AU away from its saved location.
+The departure uses the shared `WarpCourse` dynamics, continues without a connected client and updates the authoritative ship
+position. `WorldEmergencyWarp` in schema 323 tracks the origin, the departure course and whether it is still running. The
+existing `WorldLogoff` deadlines still govern how long other pilots can see the offline hull. Active warp disruption blocks
+the departure. The course also respects the departure and landing checks for interdiction bubbles.
+
+Reselection loads the ship at the current position. After publishing the initial ballpark, the server sends the normal
+navigation and warp-effect commands for the return. Destination selection uses the same deadspace rules as other coordinate
+warps. If the logout point is beyond an acceleration gate, the return lands at the complex entrance. In open space and at
+the mission entrance it lands at the saved point. Arrival consumes the saved route. [EVE University deadspace reference](https://wiki.eveuniversity.org/Deadspace#Warping_from_outside_to_inside)
+Reconnecting before the ship has moved far enough for a return warp spawns it at the sampled position. An interrupted return
+retains its destination. Docked pilots, completed Safe Logoff, Abyssal systems and pilots already in a transit or warp when
+the connection ends follow their existing paths. [CCP emergency warp notes](https://www.eveonline.com/news/view/emergency-warps)
+
+Eden delays the departure until the later of the NPC and capsuleer logoff deadlines. These are absolute Crimewatch
+deadlines, including resident NPC fire and drone aggression. A new hostile cycle can postpone departure. While waiting,
+the ship stays on grid and remains targetable. Reconnecting cancels the queued departure and preserves combat timers.
+This rule applies only to emergency departure. The [timer reference](https://wiki.eveuniversity.org/Timers) describes
+the five-minute NPC and fifteen-minute capsuleer timers. The local departure delay is an Eden gameplay rule.
+
+The existing build 3662168 timer and Destiny messages are reused. The EVE.js 261108.1 socket lifecycle comparison
+(`network/tcp/index.js`, revision `bfdc20ce759d`) covers position and logoff state. The saved return course is owned by Eden.
+
+**Automated validation.** The exact method filters in `SafeLogoffTests` for emergency warp, interrupted logout,
+NPC aggression and completed safe logout, plus `ExplorerTourDeliversEntranceGateObjectiveBeforeEmergencyReturnEnds`,
+`Version322UpgradePreservesOfflineShipsAndAddsEmergencyWarpStorage`, the scrambled victim case and
+`WarmTravelAndLogoffWritesUseResidentTimersAndSurviveCheckpoints` passed 15/15 in 40.75 seconds.
+The expanded `CrimewatchTests.OfflineVictimRemainsVisibleAndTackleableAndNewAggressionExtendsSavedPresence` filter
+passed 2/2 in 25.61 seconds with a webifier and a warp scrambler. Both builds completed without warnings or errors.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Reconnect after an ordinary space logout, reconnect during a combat timer, and
+repeat the first check beyond a mission acceleration gate.
 
 ## High-security NPC mining operations (November 6, 2026)
 

@@ -215,6 +215,7 @@ internal sealed class PilotServices(
                             context.ActiveFlight is { } flight
                             && (
                                 flight.Moving
+                                || flight.ReturningFromEmergencyWarp
                                 || flight.InBallpark
                                 || flight.SelfDestructTime is not null
                                 || flight.Pilot.SystemId == Eden.Gameplay.Exploration.DungeonPlaytestRules.SystemId

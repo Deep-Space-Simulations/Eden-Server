@@ -1,4 +1,5 @@
 using Eden.Data.World.Agents;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Exploration;
@@ -25,6 +26,42 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class WorldMigrationTests
 {
+    [Fact]
+    public void Version322UpgradePreservesOfflineShipsAndAddsEmergencyWarpStorage()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        var pilot = fixture.Store.FindPilot(1_000_001)!;
+        SpacePosition position = new(101_000_000, 210_000_000, -99_000_000);
+        fixture.Store.SetPosition(pilot.ShipId, position);
+        long expiresAt = clock.Now + TimeSpan.TicksPerMinute;
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            saved.Database.ExecuteSqlRaw("DROP TABLE WorldEmergencyWarp; PRAGMA user_version=322;");
+            saved
+                .Set<SavedLogoff>()
+                .Add(
+                    new()
+                    {
+                        PilotId = pilot.PilotId,
+                        ShipId = pilot.ShipId,
+                        SystemId = pilot.SystemId,
+                        ExpiresAt = expiresAt,
+                    }
+                );
+            saved.SaveChanges();
+        }
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database, clock);
+        WorldInitialization.Initialize(database, clock);
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        Assert.Null(economy.Inspect(world => world.Set<SavedEmergencyWarp>().Find(pilot.PilotId)));
+        var retained = economy.Inspect(world => world.Set<SavedLogoff>().Find(pilot.PilotId)!);
+        Assert.Equal((pilot.ShipId, pilot.SystemId, expiresAt), (retained.ShipId, retained.SystemId, retained.ExpiresAt));
+        Assert.Equal(position, fixture.Store.FindPilot(1_000_001)!.Position);
+    }
+
     [Fact]
     public void Version320UpgradePreservesPriorObservationAndAddsTheMapCheckpoint()
     {
