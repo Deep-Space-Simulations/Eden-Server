@@ -14882,6 +14882,36 @@
       ]
     },
     {
+      "missionId": 2232,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://eve-survival.org/?wakka=ThreatfromAfar1mi",
+      "sourceRevision": "2017-10-16 08:49 UTC",
+      "offerOrder": 1,
+      "deadspace": true,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                11665
+              ],
+              "count": 1,
+              "range": 35000
+            },
+            {
+              "types": [
+                17576
+              ],
+              "count": 1,
+              "range": 35000
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 2305,
       "level": 1,
       "difficulty": 500,
