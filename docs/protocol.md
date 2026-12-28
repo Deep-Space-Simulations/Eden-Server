@@ -153,6 +153,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Warping out of The Blockade](protocol/agents.md#warping-out-of-the-blockade)
 - [The Blockade stasis tower and railgun falloff](protocol/agents.md#the-blockade-stasis-tower-and-railgun-falloff--november-13-2026)
 - [Mining missions](protocol/agents.md#mining-missions---november-12-2026)
+- [Unknown Events](protocol/agents.md#unknown-events)
 - [Native mission objective tracker](protocol/agents.md#native-mission-objective-tracker--november-11-2026)
 - [R&D agents and datacores](protocol/agents.md#rd-agents-and-datacores--november-11-2026)
 - [Acceleration gate facing](protocol/agents.md#acceleration-gate-facing--november-15-2026)

@@ -18159,9 +18159,34 @@
       "storyline": false,
       "mining": true,
       "deadspace": false,
-      "source": "build-3662168 client/missions and client/dungeons; Eden mining reward policy",
+      "source": "build-3662168 client/missions and client/dungeons, observed Unknown Events mining encounter",
       "sourceRevision": "3662168",
-      "waves": []
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 7410000000,
+          "groups": [
+            {
+              "types": [
+                11041
+              ],
+              "count": 2,
+              "range": 45000,
+              "enemyFaction": 500012,
+              "required": false
+            },
+            {
+              "types": [
+                11040
+              ],
+              "count": 1,
+              "range": 45000,
+              "enemyFaction": 500012,
+              "required": false
+            }
+          ]
+        }
+      ]
     },
     {
       "missionId": 4813,

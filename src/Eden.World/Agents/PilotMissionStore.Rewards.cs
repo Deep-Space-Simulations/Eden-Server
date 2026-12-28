@@ -114,6 +114,14 @@ internal sealed partial class PilotMissionStore
         );
         bool rescue = profile.Definition.MissionId == MissionTrackingRules.FriendInNeedAmarr;
         bool softDrinkWars = profile.Definition.MissionId == MissionTrackingRules.SoftDrinkWarsAmarr;
+        const int unknownEventsId = 4812;
+        bool unknownEvents = profile.Definition.MissionId == unknownEventsId;
+        // Unknown Events quotes an independent timed bonus for delivering 5,000 Lyavite.
+        const long lyaviteBonus = 413_000 * MarketDefinitions.CentsPerIsk;
+        if (unknownEvents)
+        {
+            reward = reward with { IskCents = 414_000 * MarketDefinitions.CentsPerIsk, LoyaltyPoints = 681 };
+        }
         // Build 3662168 quotes a separate two-hour bonus for the Amarr formula recovery.
         const long formulaBonus = 62_000 * MarketDefinitions.CentsPerIsk;
         if (softDrinkWars)
@@ -205,11 +213,13 @@ internal sealed partial class PilotMissionStore
             BonusIskCents =
                 rescue ? reward.IskCents
                 : softDrinkWars ? WorldTuningRules.Reward(formulaBonus, world.Settings.Rewards.MissionIskMultiplier)
+                : unknownEvents ? WorldTuningRules.Reward(lyaviteBonus, world.Settings.Rewards.MissionIskMultiplier)
                 : epic ? profile.ArcBonus
                 : MissionBonusRules.Quote(reward.IskCents),
             BonusWindowTicks =
                 research || epic && profile.CareerBonusTicks == 0 ? 0
                 : softDrinkWars ? TimeSpan.FromHours(2).Ticks
+                : unknownEvents ? TimeSpan.FromMinutes(246).Ticks
                 : profile.CareerBonusTicks > 0 ? profile.CareerBonusTicks
                 : MissionBonusRules.Window.Ticks,
             LoyaltyPoints = reward.LoyaltyPoints,

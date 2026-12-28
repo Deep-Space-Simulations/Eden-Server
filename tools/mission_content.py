@@ -1191,7 +1191,20 @@ def extend(db, missions, group):
             reason = 'Requires evidence for Paragon ammunition, singleton or standing rewards'
         elif template == 'BasicMiningMission':
             if mid in MINING_MISSIONS:
-                missions.append(mining_definition(db, mid, data))
+                definition = mining_definition(db, mid, data)
+                if mid == 4812:
+                    if name != 'Unknown Events' or data['killMission'] != dict(
+                            dungeonID=2463, objectiveTypeID=28620, objectiveQuantity=5000):
+                        raise ValueError('Unreviewed Unknown Events mining objective')
+                    # The pocket has no catalog actor anchor. Model the observed arrival
+                    # at 12:21 with one optional patrol and an approximate entry offset.
+                    definition.update(
+                        source='build-3662168 client/missions and client/dungeons, observed Unknown Events mining encounter',
+                        waves=[dict(trigger='RoomArrivalDelay', delayTicks=741 * 10_000_000, groups=[
+                            group('Blood Diviner', 2, 45000, npc_group=557, enemyFaction=500012, required=False),
+                            group('Blood Raider', 1, 45000, npc_group=557, enemyFaction=500012, required=False),
+                        ])])
+                missions.append(definition)
                 reason = None
             elif mid in MINING_PIRATE_VARIANTS:
                 missions.append(mining_variant_definition(db, mid, data, name))
@@ -1230,7 +1243,7 @@ def extend(db, missions, group):
             reason = 'Requires another mission or agent lifecycle'
         audit.append(dict(missionId=mid, name=name, template=template, status='blocked' if reason else 'admitted',
                           reason=reason or special_agent or ('Reviewed pirate mining variant' if mid in MINING_PIRATE_VARIANTS
-                                            else 'Reviewed mining encounter' if mid in DRONE_GAS_MINING_MISSIONS
+                                            else 'Reviewed mining encounter' if mid in DRONE_GAS_MINING_MISSIONS or mid == 4812
                                             else 'Catalog mining deposits' if template == 'BasicMiningMission'
                                             else 'Catalog cargo or reviewed encounter')))
     return audit

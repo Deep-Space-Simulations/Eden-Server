@@ -151,6 +151,8 @@ Agent conversations use authored dialogue for offers, progress, and mission outc
 [Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
 Pilots can approach nearby bookmarks for accepted missions, including dungeon entrances and delivery locations.
 [Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
+The mining tracker shows the required resource in Opportunities. In [Unknown Events](protocol/agents.md#unknown-events),
+pilots can finish mining Lyavite and turn it in even if the Blood Raider patrol survives.
 Accepted ordinary and storyline missions ask for confirmation before you quit at the issuing agent.
 [Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
