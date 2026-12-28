@@ -4,6 +4,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Skills;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
@@ -24,6 +25,128 @@ public sealed class NpcBountyJournalTests
     private const int Perimeter = 30000144;
     private const int Rookie = 30380;
     private const int OtherNpcType = 30381;
+
+    [Theory]
+    [InlineData(323)]
+    [InlineData(324)]
+    public async Task ReusedFirstVictimSettlesEachDeadlineOnceAfterUpgrade(int version)
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock);
+        var ticks = fixture.Services.GetRequiredService<IActivityRewardTicks>();
+        var points = fixture.Services.GetRequiredService<IPilotFreeSkillPoints>();
+        var wallet = fixture.Services.GetRequiredService<IPilotWalletReader>();
+        long due = ActivityRewardTickRules.Deadline(clock.Now, ActivityRewardTickRules.DefaultIntervalSeconds);
+        long npcId;
+        using (WorldDbContext old = new(fixture.Path))
+        {
+            var npc = old.Add(Victim(Rookie, Perimeter, clock.Now)).Entity;
+            old.SaveChanges();
+            npcId = npc.Id;
+            old.Add(new PilotWallet { PilotId = Pilot, Cents = 2_400_000 });
+            old.Add(
+                new NpcBounty
+                {
+                    PilotId = Pilot,
+                    NpcId = npcId,
+                    TypeId = Rookie,
+                    SystemId = Perimeter,
+                    Time = clock.Now,
+                    AmountCents = 2_400_000,
+                    BalanceCents = 2_400_000,
+                }
+            );
+            old.Add(
+                new SavedActivityRewardTick
+                {
+                    PilotId = Pilot,
+                    DueAt = due,
+                    SkillPoints = 28,
+                    Bounties = System.Collections.Immutable.ImmutableSortedDictionary<int, SavedActivityBounty>.Empty.Add(
+                        Perimeter,
+                        new(
+                            npcId,
+                            Rookie,
+                            1_200_000,
+                            new(System.Collections.Immutable.ImmutableSortedDictionary<int, long>.Empty.Add(Rookie, 4))
+                        )
+                    ),
+                }
+            );
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw(
+                """
+                DROP INDEX IX_WorldNpcBounty_NpcId_PilotId_Time;
+                DROP INDEX IX_WorldNpcBounty_PilotId_TickDueAt_SystemId;
+                DROP INDEX IX_WorldNpcBounty_NpcId;
+                ALTER TABLE WorldNpcBounty DROP COLUMN TickDueAt;
+                CREATE UNIQUE INDEX IX_WorldNpcBounty_NpcId_PilotId ON WorldNpcBounty(NpcId,PilotId);
+                PRAGMA user_version=324;
+                """
+            );
+            if (version == 323)
+            {
+                old.Database.ExecuteSqlRaw("DROP TABLE WorldStandingTick; PRAGMA user_version=323;");
+            }
+        }
+
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database, clock);
+        clock.AdvanceWallTime(TimeSpan.FromTicks(due - clock.Now));
+        using (var live = new LiveWorld(database, clock))
+        {
+            ticks.Advance();
+            ticks.Advance();
+            Assert.Equal(28, points.Balance(Pilot));
+            Assert.Equal(2, wallet.Journal(Pilot).Rewards.Count);
+            await live.FlushAsync();
+        }
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+            Assert.Empty(saved.Set<SavedStandingTick>());
+            Assert.Empty(saved.Set<SavedActivityRewardTick>());
+            Assert.Equal(3_600_000, saved.Set<PilotWallet>().Find(Pilot)!.Cents);
+            var rows = saved.Set<NpcBounty>().OrderBy(row => row.Id).ToArray();
+            Assert.Equal(2, rows.Length);
+            Assert.Null(rows[0].TickDueAt);
+            Assert.Equal(2_400_000, rows[0].AmountCents);
+            Assert.Equal(due, rows[1].TickDueAt);
+            Assert.Equal(1_200_000, rows[1].AmountCents);
+            AssertCounts(rows[1].Breakdown, new KeyValuePair<int, long>(Rookie, 4));
+            Assert.All(rows, row => Assert.Equal(npcId, row.NpcId));
+        }
+
+        using (var reopened = new LiveWorld(database, clock))
+        {
+            ticks.Advance();
+            Assert.Equal(28, points.Balance(Pilot));
+            // Two overdue periods with the same first victim can settle at exactly the same instant.
+            for (int i = 0; i < 2; i++)
+            {
+                using var award = reopened.Economy.Begin(new(pilots: [Pilot]));
+                ActivityRewardTickStore.RecordBounty(
+                    award,
+                    award.Pilots.Find(Pilot)!,
+                    award.Set<WorldNpc>().Find(npcId)!,
+                    100,
+                    1,
+                    clock.Now
+                );
+                award.Commit();
+                clock.AdvanceWallTime(TimeSpan.FromSeconds(ActivityRewardTickRules.DefaultIntervalSeconds));
+            }
+            ticks.Advance();
+            ticks.Advance();
+            Assert.Equal(30, points.Balance(Pilot));
+            await reopened.FlushAsync();
+        }
+        using WorldDbContext final = new(fixture.Path);
+        Assert.Equal(3_600_200, final.Set<PilotWallet>().Find(Pilot)!.Cents);
+        Assert.Equal(2, final.Set<NpcBounty>().Count(b => b.Time == clock.Now));
+        Assert.Equal(4, final.Set<NpcBounty>().Count());
+        Assert.Empty(final.Set<SavedActivityRewardTick>());
+    }
 
     [Fact]
     public async Task NativeBountyJournalPreservesVictimCountsAcrossBothCheckpoints()

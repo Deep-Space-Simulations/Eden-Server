@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Combat;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
@@ -21,7 +22,7 @@ public sealed class CharacterInteractionHistoryTests
     [Fact]
     public void NpcLossAppearsOnceAndSurvivesRestart()
     {
-        using PilotCombatTests.Fixture combat = new();
+        using PilotCombatTests.Fixture combat = new(new Fixtures.TestClock());
         InteractionHistoryPersistenceTests.PrepareFaction(combat);
         combat.AlmostDefeated();
         long id;
@@ -33,7 +34,13 @@ public sealed class CharacterInteractionHistoryTests
             inbox.Enter(session.Context);
             Assert.True(combat.Fire().Destroyed);
             inbox.Advance(session.Context);
+            Assert.DoesNotContain(session.Context.Notifications, n => n.Name is "OnStandingSet" or "OnNotificationReceived");
+            combat.Clock.Seconds = 600;
+            combat.Db.Services.GetRequiredService<IActivityRewardTicks>().Advance();
             inbox.Advance(session.Context);
+            inbox.Advance(session.Context);
+            var update = Assert.Single(session.Context.Notifications, n => n.Name == "OnStandingSet");
+            Assert.Equal(new object?[] { 500001L, 90000001L, -0.01 }, update.Arguments);
             var toast = Assert.Single(session.Context.Notifications, n => n.Name == "OnNotificationReceived");
             var args = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(toast.Arguments)));
             id = Assert.IsType<long>(args[0]);
@@ -58,7 +65,7 @@ public sealed class CharacterInteractionHistoryTests
     [Fact]
     public void ActualKillAndStandingRowsRoundTripWithNativeFieldsAndRefreshNotifications()
     {
-        using PilotCombatTests.Fixture combat = new();
+        using PilotCombatTests.Fixture combat = new(new Fixtures.TestClock());
         InteractionHistoryPersistenceTests.PrepareFaction(combat);
         combat.AlmostDefeated();
         var shot = combat.Fire();
@@ -82,6 +89,9 @@ public sealed class CharacterInteractionHistoryTests
         var blob = XElement.Parse("<doc>" + BlueMarshal.Text(row["killBlob"]) + "</doc>");
         Assert.NotEmpty(blob.Element("items")!.Elements("i"));
         Assert.Empty(blob.Element("attackers")!.Elements("a"));
+        using var live = new LiveWorld(new(combat.Db.Path), combat.Clock, _ => { });
+        combat.Clock.Seconds = 600;
+        combat.Db.Services.GetRequiredService<IActivityRewardTicks>().Advance();
         var transactions = Assert.IsType<List<object?>>(
             Reply(fixture.Call("standingMgr", "GetStandingTransactions", [500001L, 90000001L]))
         );
@@ -99,9 +109,8 @@ public sealed class CharacterInteractionHistoryTests
         Assert.Equal(-0.01, Assert.IsType<double>(standing["standing"]), 10);
         Assert.Equal(90000001L, standing["toID"]);
         fixture.Scope.ServiceProvider.GetRequiredService<CharacterInteractionHistoryHandler>().NotifyDestruction(fixture.Context);
-        Assert.Equal(new[] { "OnKillNotification", "OnStandingSet" }, fixture.Context.Notifications.Select(n => n.Name));
+        Assert.Equal(new[] { "OnKillNotification" }, fixture.Context.Notifications.Select(n => n.Name));
         Assert.Empty(fixture.Context.Notifications[0].Arguments);
-        Assert.Equal(new object?[] { 500001L, 90000001L, -0.01 }, fixture.Context.Notifications[1].Arguments);
     }
 
     [Fact]

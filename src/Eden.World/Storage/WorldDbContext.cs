@@ -613,7 +613,27 @@ public sealed partial class WorldDbContext(string path) : DbContext
             .ToTable("WorldNpcBounty", t => t.HasCheckConstraint("CK_NpcBounty_Amounts", "AmountCents > 0 AND BalanceCents >= 0"));
         model.Entity<NpcBounty>().HasOne<Pilot>().WithMany().HasForeignKey(b => b.PilotId);
         model.Entity<NpcBounty>().HasOne<WorldNpc>().WithMany().HasForeignKey(b => b.NpcId);
-        model.Entity<NpcBounty>().HasIndex(b => new { b.NpcId, b.PilotId }).IsUnique();
+        model.Entity<NpcBounty>().HasIndex(b => b.NpcId);
+        model
+            .Entity<NpcBounty>()
+            .HasIndex(b => new
+            {
+                b.NpcId,
+                b.PilotId,
+                b.Time,
+            })
+            .IsUnique()
+            .HasFilter("TickDueAt IS NULL");
+        model
+            .Entity<NpcBounty>()
+            .HasIndex(b => new
+            {
+                b.PilotId,
+                b.TickDueAt,
+                b.SystemId,
+            })
+            .IsUnique()
+            .HasFilter("TickDueAt IS NOT NULL");
         model.Entity<NpcBounty>().HasIndex(b => new { b.PilotId, b.Time });
         NpcBountyJournalSchema.Configure(model);
         ActivityRewardTickSchema.Configure(model);

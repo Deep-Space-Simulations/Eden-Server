@@ -861,7 +861,8 @@ internal sealed partial class ResidentEconomy
                         row.TaxCents,
                         row.Time,
                         row.TypeId,
-                        row.Breakdown
+                        row.Breakdown,
+                        row.TickDueAt
                     ),
                 state => new Eden.Data.World.Combat.NpcBounty
                 {
@@ -875,9 +876,10 @@ internal sealed partial class ResidentEconomy
                     Time = state.Time,
                     TypeId = state.TypeId,
                     Breakdown = state.Breakdown,
+                    TickDueAt = state.TickDueAt,
                 },
                 ProjectNpcBounty,
-                "Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId,Breakdown",
+                "Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId,Breakdown,TickDueAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -889,7 +891,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(7),
                         reader.GetInt64(8),
                         reader.GetInt32(9),
-                        reader.IsDBNull(10) ? null : NpcBountyJournalSchema.ReadBreakdown(reader.GetString(10))
+                        reader.IsDBNull(10) ? null : NpcBountyJournalSchema.ReadBreakdown(reader.GetString(10)),
+                        reader.IsDBNull(11) ? null : reader.GetInt64(11)
                     ),
                 state => new(state.Id),
                 indexes:
@@ -898,6 +901,7 @@ internal sealed partial class ResidentEconomy
                     new("NpcId", row => row.NpcId),
                     new("PilotId", row => row.PilotId),
                     new("SystemId", row => row.SystemId),
+                    new("TickDueAt", row => row.TickDueAt),
                     new("TypeId", row => row.TypeId),
                 ],
                 primaryColumn: "Id"
@@ -3936,10 +3940,19 @@ internal sealed partial class EconomyTransaction
             {
                 throw new InvalidDataException("Missing resident Pilot reference.");
             }
-            if (
-                Set<Eden.Data.World.Combat.NpcBounty>()
-                    .Any(other => other.NpcId == row.NpcId && other.PilotId == row.PilotId && other.Id != row.Id)
-            )
+            var bounties = Set<Eden.Data.World.Combat.NpcBounty>();
+            bool duplicate = row.TickDueAt is long dueAt
+                ? bounties.Any(other =>
+                    other.TickDueAt == dueAt && other.PilotId == row.PilotId && other.SystemId == row.SystemId && other.Id != row.Id
+                )
+                : bounties.Any(other =>
+                    other.NpcId == row.NpcId
+                    && other.PilotId == row.PilotId
+                    && other.TickDueAt == null
+                    && other.Time == row.Time
+                    && other.Id != row.Id
+                );
+            if (duplicate)
             {
                 throw new InvalidDataException("Duplicate resident NpcBounty unique value.");
             }

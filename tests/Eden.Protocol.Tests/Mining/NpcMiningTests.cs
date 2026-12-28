@@ -646,6 +646,11 @@ public sealed partial class NpcMiningTests
         }
         WorldInitialization.Initialize(new(db.Path), clock);
         using WorldDbContext saved = new(db.Path);
+        using (var live = new LiveWorld(new(db.Path), clock, _ => { }))
+        {
+            clock.AdvanceWallTime(TimeSpan.FromMinutes(10));
+            db.Services.GetRequiredService<IActivityRewardTicks>().Advance();
+        }
         var standing = Assert.Single(saved.Set<SavedNpcStanding>());
         Assert.Equal(miner.CorporationId, standing.SourceId);
         Assert.Equal(-0.00667, standing.Value, 6);

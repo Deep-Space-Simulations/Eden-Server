@@ -38,9 +38,85 @@ public sealed class InteractionHistoryPersistenceTests
     }
 
     [Fact]
+    public void PirateKillWaitsForStandingTickAcrossRestart()
+    {
+        Fixtures.TestClock clock = new();
+        using PilotCombatTests.Fixture fixture = new(clock);
+        PrepareFaction(fixture);
+        fixture.AlmostDefeated();
+        var history = History(fixture.Db);
+        var ticks = fixture.Db.Services.GetRequiredService<IActivityRewardTicks>();
+        using (var live = new LiveWorld(new(fixture.Db.Path), clock, _ => { }))
+        {
+            Assert.True(fixture.Fire().Destroyed);
+            Assert.Single(history.Combat(PilotId, 25, null));
+            Assert.Empty(history.Transactions(PilotId, FactionId));
+            Assert.Empty(history.Standings(PilotId));
+        }
+        using var restarted = new LiveWorld(new(fixture.Db.Path), clock, _ => { });
+        clock.Seconds = 599;
+        ticks.Advance();
+        Assert.Empty(history.Transactions(PilotId, FactionId));
+        clock.Seconds = 600;
+        ticks.Advance();
+        ticks.Advance();
+        var change = Assert.Single(history.Transactions(PilotId, FactionId));
+        Assert.Equal(clock.Now, change.Time);
+        Assert.Equal(-0.01, change.After, 8);
+    }
+
+    [Fact]
+    public void StrongestKillWinsPerSystemAndFactionWithoutExtendingWindow()
+    {
+        Fixtures.TestClock clock = new();
+        using PilotCombatTests.Fixture fixture = new(clock);
+        using (WorldDbContext world = new(fixture.Db.Path))
+        using (CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath))
+        {
+            var pilot = world.Pilots.Find(PilotId)!;
+            var npc = world.Set<WorldNpc>().Find(fixture.Npc.Id)!;
+            npc.FactionId = FactionId;
+            void Kill(int seconds, double fraction) =>
+                PilotInteractionHistoryStore.FactionLoss(
+                    world,
+                    catalog,
+                    pilot,
+                    npc,
+                    new Dictionary<Eden.Gameplay.Dogma.DogmaAttributeId, double>
+                    {
+                        [Eden.Gameplay.Dogma.DogmaAttributeId.EntityFactionLoss] = fraction,
+                    },
+                    clock.Now + seconds * TimeSpan.TicksPerSecond
+                );
+            Kill(0, .001);
+            Kill(100, .04);
+            Kill(599, .01);
+            Kill(600, .002);
+            npc.SystemId++;
+            Kill(0, .01);
+            npc.FactionId++;
+            Kill(0, .005);
+            world.Entry(npc).State = EntityState.Unchanged;
+            world.SaveChanges();
+        }
+        using var live = new LiveWorld(new(fixture.Db.Path), clock, _ => { });
+        var history = History(fixture.Db);
+        var ticks = fixture.Db.Services.GetRequiredService<IActivityRewardTicks>();
+        clock.Seconds = 600;
+        ticks.Advance();
+        var changes = history.Transactions(PilotId, FactionId);
+        Assert.Equal(2, changes.Count);
+        Assert.Equal(-.4, changes.Single(c => c.SystemId == fixture.Npc.SystemId).After, 8);
+        Assert.Equal(-.05, Assert.Single(history.Transactions(PilotId, FactionId + 1)).After, 8);
+        clock.Seconds = 1200;
+        ticks.Advance();
+        Assert.Equal(3, history.Transactions(PilotId, FactionId).Count);
+    }
+
+    [Fact]
     public void RealTurretKillPersistsCombatLootAndFactionChangeTogetherAcrossRestart()
     {
-        using PilotCombatTests.Fixture fixture = new();
+        using PilotCombatTests.Fixture fixture = new(new Fixtures.TestClock());
         PrepareFaction(fixture);
         fixture.AlmostDefeated();
         using var live = new LiveWorld(new(fixture.Db.Path), fixture.Clock, _ => { });
@@ -64,6 +140,8 @@ public sealed class InteractionHistoryPersistenceTests
         Assert.Equal(shot.Applied, report.FinalBlow.Damage, 8);
         Assert.NotEmpty(report.Items);
         Assert.All(report.Items, item => Assert.True(item.Dropped > 0 && item.Destroyed == 0));
+        fixture.Clock.Seconds = 600;
+        fixture.Db.Services.GetRequiredService<IActivityRewardTicks>().Advance();
         var change = Assert.Single(History(fixture.Db).Transactions(PilotId, FactionId));
         Assert.Equal(0, change.Before);
         Assert.Equal(-0.01, change.After, 8);

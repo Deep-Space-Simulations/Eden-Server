@@ -979,9 +979,31 @@ Combat history is private to the selected pilot. The client independently filter
 
 Migration backfills actual player losses and NPC kills proven by saved bounty awards, ordered by event time and protected against duplicate source events. Original NPC identities and player-loss item manifests are retained. Old saves did not capture attacking hulls/weapons, damage totals, assisting attackers or NPC loot rolls: unknown historical fields remain absent and unrecorded damage displays zero rather than a reconstructed estimate. Player-loss manifests preserve recorded item outcomes, including stored hulls. Kills lacking an authoritative saved actor/event cannot be reconstructed. Reopening the host does not duplicate backfilled or new records.
 
-On a supported NPC kill, catalog attribute **562 / entityFactionLoss** applies a faction standing loss using `after = before + (-10 - before) * fraction`, bounded to -10. The faction comes from the spawned NPC or its catalog corporation when absent. The resulting value and its dated **77 / eventStandingCombatShipKill** transaction commit atomically with the kill. A zero loss, unknown faction or unchanged -10 value produces no transaction. This milestone applies each catalog loss immediately; server-side interval aggregation, derived relationships, mission standing rewards and player-corporation standing changes remain unimplemented. It does not invent old standing changes for kills that previously left standings unchanged. Security-status rewards retain their separate existing history and rules.
+The first eligible NPC kill opens a ten-minute standing window per pilot, system and standing owner.
+[EVE University](https://wiki.eveuniversity.org/NPC_standings#Standing_ticks) describes the interval and system boundary.
+Eden uses the largest catalog penalty in the window, retaining the first on ties. This approximates the target selection
+reported by [EDENCOM Defense Initiative](https://edencom.space/guides.php?id=pochven-standings) and
+[mission runners](https://forums.eveonline.com/t/question-about-faction-hit/362386).
+[Security status](https://www.eveonline.com/news/view/wanttotrade-tags-for-security-status) has separate timing.
+ISK, agent rewards and derived standings keep their own rules.
 
-`standingMgr.GetCharStandings` now supplies the saved source-owner map with `fromID`, `toID` and `standing` rows, so factions with real changes appear in the standings browser. `GetStandingTransactions(fromID, toID)` restricts personal reads to the selected pilot; the current starter corporation has no corporate standing events. History rows include `eventDateTime`, event type, source/destination IDs and the corporation/system/hull values consumed by `FmtStandingTransaction`. Their wire `modification` is `(after - before) / 10`: the native service multiplies by ten before its graph subtracts changes from the current value. Reserved `machoVersion` metadata remains router-owned. Destruction queues native `OnKillNotification` cache invalidation and `OnStandingSet` snapshots after the combat transaction commits.
+Schema 324 persists candidates in WorldStandingTick with the kill. The reward scheduler settles expired windows
+in deadline order using current standing and attribute **562 / entityFactionLoss** via
+`after = before + (-10 - before) * fraction`. Mining fleets use their corporation penalty. Event **77** carries the
+selected victim and deadline. Settlement commits the change, history, inbox entry and removal together. Zero loss,
+unknown owners and unchanged values produce no history. Migration leaves prior transactions intact.
+
+**Automated validation.** The ten exact method filters for standing windows, combat rollback, mining corporation
+loss, notification delivery and the NPC bounty journal passed 11/11 cases in 24.77 seconds. Coverage included
+`StrongestKillWinsPerSystemAndFactionWithoutExtendingWindow`, `PirateKillWaitsForStandingTickAcrossRestart`
+and `ReusedFirstVictimSettlesEachDeadlineOnceAfterUpgrade` from both schema 323 and 324.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Kill two eligible NPCs of one faction in the same system within ten minutes.
+Check for one change in the standing history when the first window closes.
+
+`standingMgr.GetCharStandings` now supplies the saved source-owner map with `fromID`, `toID` and `standing` rows, so factions with real changes appear in the standings browser. `GetStandingTransactions(fromID, toID)` restricts personal reads to the selected pilot; the current starter corporation has no corporate standing events. History rows include `eventDateTime`, event type, source/destination IDs and the corporation/system/hull values consumed by `FmtStandingTransaction`. Their wire `modification` is `(after - before) / 10`: the native service multiplies by ten before its graph subtracts changes from the current value. Reserved `machoVersion` metadata remains router-owned. Destruction queues `OnKillNotification` immediately. The inbox delivers `OnStandingSet` for the affected owner at settlement.
 
 References: inert inspection of staged build **3662168**, `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368**, including `charSheetUtil`, `combatLogPanel`, `kill_mail`, `killReport`, `eveCommonUtils`, `standingsvc`, `standingsGraph`, `eveFormat` and `appLogConst`; pinned catalog `typedogma` and `dogmaattributes` 562. The installed 3667080 archive was initially inspected, then the relevant contracts were checked against the pinned archive. The distance-to-bound standing calculation follows [CCP's standing explanation](https://support.eveonline.com/hc/en-us/articles/203217152-Standings); this is not evidence of CCP's private event aggregation. Consulted [Carbon Blue fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp), specifically the separate list/tuple readers. Existing Blue, transport and Destiny formats are unchanged.
 

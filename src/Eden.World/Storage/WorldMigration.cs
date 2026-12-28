@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 323;
+    internal const int CurrentVersion = 325;
 
     public static void Open(
         WorldDbContext world,
@@ -131,6 +131,10 @@ internal static class WorldMigration
         if (version < NpcBountyJournalSchema.Version)
         {
             NpcBountyJournalSchema.Upgrade(world);
+        }
+        if (version < NpcBountyJournalSchema.TickIdentityVersion)
+        {
+            NpcBountyJournalSchema.UpgradeTickIdentity(world);
         }
         if (version < SpaceBoardingSchema.Version)
         {
@@ -417,15 +421,6 @@ internal static class WorldMigration
         Eden.World.Exploration.ResourceWarsSchema.Upgrade(world);
         Eden.World.Exploration.AnalysisBeaconSchema.Upgrade(world);
         Eden.World.Combat.PlayerBountySchema.Upgrade(world);
-        if (version < 155)
-        {
-            world.Database.ExecuteSqlRaw(
-                """
-                DROP INDEX IF EXISTS IX_WorldNpcBounty_NpcId;
-                CREATE UNIQUE INDEX IF NOT EXISTS IX_WorldNpcBounty_NpcId_PilotId ON WorldNpcBounty(NpcId,PilotId);
-                """
-            );
-        }
         if (version < 188)
         {
             world.Database.ExecuteSqlRaw(
@@ -452,6 +447,9 @@ internal static class WorldMigration
         );
         world.Database.ExecuteSqlRaw(
             """
+            CREATE TABLE IF NOT EXISTS WorldStandingTick(
+                PilotId INTEGER NOT NULL REFERENCES WorldPilot(Id) ON DELETE CASCADE,
+                DueAt INTEGER NOT NULL, Penalties TEXT NOT NULL, PRIMARY KEY (PilotId,DueAt));
             CREATE TABLE IF NOT EXISTS WorldActivityRewardTick(
                 PilotId INTEGER NOT NULL REFERENCES WorldPilot(Id) ON DELETE CASCADE,
                 DueAt INTEGER NOT NULL, SkillPoints INTEGER NOT NULL CHECK (SkillPoints >= 0),

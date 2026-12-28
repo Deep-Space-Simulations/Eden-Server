@@ -108,7 +108,7 @@ public enum InboxGroup
     FactionWarfare = 17,
 }
 
-public sealed record StandingNotificationChange(long SourceId, double Delta);
+public sealed record StandingNotificationChange(long SourceId, double Delta, double? KillStanding = null);
 
 public sealed record ContactNotificationContent(double Level, string Message);
 

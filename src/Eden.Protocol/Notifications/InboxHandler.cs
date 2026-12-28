@@ -4,6 +4,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -63,6 +64,16 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
         bool corporationStructuresChanged = false;
         foreach (var notification in batch.Items)
         {
+            if (notification.StandingChanges is { } changes)
+            {
+                foreach (var change in changes)
+                {
+                    if (change.KillStanding is double value)
+                    {
+                        context.Notifications.Add(new NpcStandingSet(change.SourceId, pilot.PilotId, value));
+                    }
+                }
+            }
             if (notification.KillRight is { Right: var right })
             {
                 switch (notification.Type)

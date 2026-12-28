@@ -181,25 +181,50 @@ internal sealed partial class PilotInteractionHistoryStore
         {
             return;
         }
+        // Validate before committing the kill. The actual standing may change before settlement.
+        _ = StandingRules.FactionLoss(0, fraction);
+        long pilotId = pilot.Id;
+        var ticks = world.Set<SavedStandingTick>();
+        var active = world
+            .Filter<SavedStandingTick>(row => row.PilotId == pilotId && row.DueAt > now)
+            .AsEnumerable()
+            .Concat(ticks.Local.Where(row => row.PilotId == pilotId && row.DueAt > now))
+            .FirstOrDefault(row => row.Penalties.Any(p => p.SourceId == faction && p.SystemId == npc.SystemId));
+        long due = checked(now + StandingRules.KillWindow.Ticks);
+        var tick = active ?? ticks.Find(pilotId, due) ?? world.Add(new SavedStandingTick { PilotId = pilotId, DueAt = due }).Entity;
+        int index = tick.Penalties.FindIndex(p => p.SourceId == faction && p.SystemId == npc.SystemId);
+        SavedKillPenalty candidate = new(faction, npc.SystemId, npc.CorporationId, npc.TypeId, fraction);
+        if (index < 0)
+        {
+            tick.Penalties = tick.Penalties.Add(candidate);
+        }
+        else if (fraction > tick.Penalties[index].Fraction)
+        {
+            tick.Penalties = tick.Penalties.SetItem(index, candidate);
+        }
+    }
+
+    internal static void ApplyKillPenalty(WorldAction world, long pilotId, SavedKillPenalty kill, long now)
+    {
         var state =
-            world.Set<SavedNpcStanding>().Find(pilot.Id, (long)faction)
-            ?? world.Add(new SavedNpcStanding { PilotId = pilot.Id, SourceId = faction }).Entity;
+            world.Set<SavedNpcStanding>().Find(pilotId, (long)kill.SourceId)
+            ?? world.Add(new SavedNpcStanding { PilotId = pilotId, SourceId = kill.SourceId }).Entity;
         double before = state.Value;
-        state.Value = StandingRules.FactionLoss(before, fraction);
+        state.Value = StandingRules.FactionLoss(before, kill.Fraction);
         if (before != state.Value)
         {
             world.RecordStanding(
                 new SavedStandingTransaction
                 {
-                    PilotId = pilot.Id,
-                    SourceId = faction,
+                    PilotId = pilotId,
+                    SourceId = kill.SourceId,
                     Time = now,
                     Event = StandingEvent.CombatShipKill,
                     Before = before,
                     After = state.Value,
-                    VictimCorporationId = npc.CorporationId,
-                    SystemId = npc.SystemId,
-                    VictimTypeId = npc.TypeId,
+                    VictimCorporationId = kill.CorporationId,
+                    SystemId = kill.SystemId,
+                    VictimTypeId = kill.TypeId,
                 }
             );
         }

@@ -53,6 +53,9 @@ public sealed class NpcBounty
     public long Id { get; set; }
     public long PilotId { get; set; }
     public long NpcId { get; set; }
+
+    // Scheduled payouts retain their original deadline even if maintenance runs late.
+    public long? TickDueAt { get; set; }
     public int TypeId { get; set; }
     public int SystemId { get; set; }
     public long Time { get; set; }

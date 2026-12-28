@@ -72,7 +72,8 @@ internal abstract class WorldAction
             _standings[key] = batch = (notice, []);
             PilotInboxStore.PublishResident(this);
         }
-        batch.Changes.Add(new(change.SourceId, change.After - change.Before));
+        double? killStanding = change.Event == Eden.Gameplay.Characters.StandingEvent.CombatShipKill ? change.After : null;
+        batch.Changes.Add(new(change.SourceId, change.After - change.Before, killStanding));
         batch.Notice.Message = System.Text.Json.JsonSerializer.Serialize(batch.Changes);
     }
 

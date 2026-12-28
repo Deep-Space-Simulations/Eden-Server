@@ -974,6 +974,7 @@ internal sealed partial class ResidentEconomy
         RegisterBotTables();
         RegisterMissionReinforcements();
         RegisterActivityRewardTicks();
+        RegisterStandingTicks();
         RegisterStandardMarketTypes();
         RegisterKillRights();
         RegisterCapitalTravel();

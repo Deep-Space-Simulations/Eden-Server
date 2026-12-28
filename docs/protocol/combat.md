@@ -407,6 +407,15 @@ Schema **246** adds the nullable `WorldNpcBounty.Breakdown` column. Pending tick
 type counts through checkpoints. Existing rows without counts remain readable. If an older pending bucket receives
 new kills, the journal shows the known counts with the native incomplete-list marker.
 
+Schema **325** stores the scheduled deadline in `WorldNpcBounty.TickDueAt`. The unique key for a scheduled payment
+is the pilot, deadline and solar system. The first victim can recur in a later window, including after a mission reset.
+The journal time remains the actual payment time, so separate overdue windows can settle together. Old entries keep
+a null deadline. Immediate rewards use the pilot, victim and kill time. Both the resident transaction and SQLite enforce
+these keys. Reward settlement removes the pending tick in the same commit as the wallet credit and unallocated SP.
+The migration test `ReusedFirstVictimSettlesEachDeadlineOnceAfterUpgrade` starts with schemas 323 and 324.
+It covers an outstanding payment, repeated maintenance, reopening the checkpoint and two late payments
+with the same first victim.
+
 Build **3662168** `transactionsUtil.py` lines 113–154 loads the wallet description as YAML and resolves integer keys
 in `NBL` as NPC type IDs. The presence of `NBLT` displays the incomplete-list hint. `appConst.py` lines 961–962 names
 both fields. EVE.js **261108.1** `bountyRuntime.js` lines 688–695, 826–837, and 1188–1206 records counts per type,

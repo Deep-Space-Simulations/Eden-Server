@@ -8,6 +8,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.World.Capsuleers;
+using Eden.World.Characters;
 using Eden.World.Corporations;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -24,6 +25,30 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         var live = LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Activity rewards require the resident world.");
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         List<Exception>? failures = null;
+        foreach (var (dueAt, pilotId) in live.Economy.DueStandings(now))
+        {
+            try
+            {
+                using var world = live.Economy.Begin(new(pilots: [pilotId]));
+                if (world.Set<SavedStandingTick>().Find(pilotId, dueAt) is not { } tick)
+                {
+                    continue;
+                }
+                if (world.PilotExists(pilotId) && !IsBiomassed(world, pilotId))
+                {
+                    foreach (var penalty in tick.Penalties)
+                    {
+                        PilotInteractionHistoryStore.ApplyKillPenalty(world, pilotId, penalty, dueAt);
+                    }
+                }
+                world.Remove(tick);
+                world.Commit();
+            }
+            catch (Exception error)
+            {
+                (failures ??= []).Add(new InvalidOperationException($"Standing tick failed for pilot {pilotId}.", error));
+            }
+        }
         foreach (var (dueAt, pilotId) in live.Economy.DueActivityRewards(now))
         {
             try
@@ -38,7 +63,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                     CreditSkillPoints(world, pilotId, tick.SkillPoints);
                     foreach (var (system, bounty) in tick.Bounties)
                     {
-                        PayBounty(world, pilot, system, bounty, now);
+                        PayBounty(world, pilot, system, bounty, now, tick.DueAt);
                     }
                 }
                 world.Remove(tick);
@@ -150,7 +175,14 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         }
     }
 
-    private static NpcBounty PayBounty(WorldAction world, Pilot pilot, int system, SavedActivityBounty bounty, long now)
+    private static NpcBounty PayBounty(
+        WorldAction world,
+        Pilot pilot,
+        int system,
+        SavedActivityBounty bounty,
+        long now,
+        long? tickDueAt = null
+    )
     {
         if (world is EconomyTransaction resident)
         {
@@ -189,6 +221,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                 {
                     PilotId = pilot.Id,
                     NpcId = bounty.FirstNpcId,
+                    TickDueAt = tickDueAt,
                     TypeId = bounty.FirstNpcTypeId,
                     SystemId = system,
                     Time = now,
