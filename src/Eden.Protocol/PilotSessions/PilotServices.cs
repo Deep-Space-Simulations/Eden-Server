@@ -170,6 +170,7 @@ internal sealed class PilotServices(
         }
 
         Task? checkpoint = null;
+        Task? gateAlarm = null;
         SessionTickSchedule? schedule = null;
         Task WaitForPacketOrDialogStyle(Task incoming) =>
             missionDialogStyle is null ? incoming : Task.WhenAny(incoming, missionDialogStyle.Changed);
@@ -196,6 +197,7 @@ internal sealed class PilotServices(
                 frames!.Record(elapsed, startDelay);
             }
             checkpoint = null;
+            gateAlarm = null;
         }
         try
         {
@@ -227,7 +229,22 @@ internal sealed class PilotServices(
                     schedule ??= new SessionTickSchedule(clock);
                     schedule.ResumeMeasurement();
                     checkpoint ??= Task.Delay(schedule.Remaining, clock, cancellationToken);
-                    await Task.WhenAny(ready, checkpoint);
+                    // The gate warning is faster than the one-second simulation. Keep writes on this session loop.
+                    if (anomalies.NextGateAlarm is long due)
+                    {
+                        long remaining = due - clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+                        gateAlarm ??= Task.Delay(
+                            TimeSpan.FromTicks(Math.Max(TimeSpan.TicksPerMillisecond, remaining)),
+                            clock,
+                            cancellationToken
+                        );
+                        await Task.WhenAny(ready, checkpoint, gateAlarm);
+                    }
+                    else
+                    {
+                        gateAlarm = null;
+                        await Task.WhenAny(ready, checkpoint);
+                    }
                     if (CountdownDeadline() is not null && (incoming.IsFaulted || incoming.IsCanceled))
                     {
                         break;
@@ -250,6 +267,21 @@ internal sealed class PilotServices(
                             }
                         }
                         await AdvanceFrameAsync(schedule);
+                    }
+                    else if (gateAlarm is { IsCompleted: true })
+                    {
+                        await gateAlarm;
+                        gateAlarm = null;
+                        PilotNotification? alarm;
+                        using (var operation = operations?.Begin())
+                        using (context.ActiveFlight?.UseSystem())
+                        {
+                            alarm = anomalies.PollGateAlarm(context);
+                        }
+                        if (alarm is not null)
+                        {
+                            await output.SendNotificationAsync(alarm);
+                        }
                     }
                     if (incoming.IsCompleted)
                     {

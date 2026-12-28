@@ -37,12 +37,17 @@ def definitions(db, group):
             wave(group(rat, 3, 15000, required=False))
             definition.update(careerSacrifice=True,
                               careerVisit=dict(objectId=HIDEOUTS[dungeon_id], range=2500, removeObject=True))
+        elif mid == 15111:
+            # Observed gameplay, General at warp exit. Ranges select native anchors, not absolute positions.
+            wave(dict(types=[2010], count=1, range=22000, required=False, careerName='Fleeing Pirate'),
+                 dict(types=[30379], count=2, range=21000, required=False))
+            definition['careerEffect'] = dict(typeId=2010, effect=39)
         elif mid <= 15113:
             wave(dict(types=[2010], count=1, range=31000, required=False, careerPassive=True, careerName='Fleeing Pirate'))
             definition['careerEffect'] = dict(typeId=2010, effect=39)
         elif mid <= 15117:
             effect = 6188 if dungeon_id == 4173 else 6186
-            wave(dict(types=[32471], count=1, range=10000, required=False, careerPassive=True, careerName='Damaged Vessel'))
+            wave(dict(types=[32471], count=1, range=25000 if mid == 15116 else 10000, required=False, careerPassive=True, careerName='Damaged Vessel'))
             definition['careerEffect'] = dict(typeId=32471, effect=effect)
         elif mid <= 15121:
             wave(group('Mercenary Fighter', 1, 24000))

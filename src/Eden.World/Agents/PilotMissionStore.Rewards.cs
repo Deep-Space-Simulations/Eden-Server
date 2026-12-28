@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Agents;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat.Npcs;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Market;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Agents;
@@ -111,6 +112,13 @@ internal sealed partial class PilotMissionStore
             Skill(world, catalog, pilot, MissionSocialSkill.Social, now),
             storyline
         );
+        bool rescue = profile.Definition.MissionId == MissionTrackingRules.FriendInNeedAmarr;
+        if (rescue)
+        {
+            // Observed gameplay quotes the skill book plus a timed bonus, with no separate base ISK payment.
+            const long rescueBonus = 105_000 * MarketDefinitions.CentsPerIsk;
+            reward = reward with { IskCents = rescueBonus, CorporationFraction = MissionStandingRules.RescueCorporationFraction };
+        }
         reward = WorldTuningRules.Mission(reward, world.Settings.Rewards);
         if (research)
         {
@@ -180,8 +188,11 @@ internal sealed partial class PilotMissionStore
             X = position.X,
             Y = position.Y,
             Z = position.Z,
-            IskCents = reward.IskCents,
-            BonusIskCents = epic ? profile.ArcBonus : MissionBonusRules.Quote(reward.IskCents),
+            IskCents = rescue ? 0 : reward.IskCents,
+            BonusIskCents =
+                rescue ? reward.IskCents
+                : epic ? profile.ArcBonus
+                : MissionBonusRules.Quote(reward.IskCents),
             BonusWindowTicks =
                 research || epic && profile.CareerBonusTicks == 0 ? 0
                 : profile.CareerBonusTicks > 0 ? profile.CareerBonusTicks
@@ -340,7 +351,9 @@ internal sealed partial class PilotMissionStore
         long bonusShare = bonus / count;
         long lpShare = mission.LoyaltyPoints / count;
         double standingShare = mission.CorporationFraction / count;
-        double agentGain = MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type) ? mission.CorporationFraction : 0;
+        double agentGain = MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type)
+            ? MissionStandingRules.AgentFraction(mission.MissionId, mission.CorporationFraction)
+            : 0;
         bool splitAgentGain = !mission.Storyline && agentGain > 0;
         foreach (long recipient in sharers)
         {
@@ -350,7 +363,7 @@ internal sealed partial class PilotMissionStore
                 world,
                 recipient,
                 agent.Id,
-                splitAgentGain ? standingShare : 0,
+                splitAgentGain ? agentGain / count : 0,
                 now,
                 corporation,
                 mission.SystemId,
@@ -391,7 +404,7 @@ internal sealed partial class PilotMissionStore
             world,
             pilot.Id,
             agent.Id,
-            splitAgentGain ? standingShare : agentGain,
+            splitAgentGain ? agentGain / count : agentGain,
             now,
             corporation,
             mission.SystemId,
@@ -463,19 +476,22 @@ internal sealed partial class PilotMissionStore
     )
     {
         var wallet = world.Set<PilotWallet>().Find(pilotId) ?? world.Add(new PilotWallet { PilotId = pilotId }).Entity;
-        wallet.Cents = checked(wallet.Cents + isk);
-        world.Add(
-            new SavedMarketPayment
-            {
-                PilotId = pilotId,
-                CounterpartyId = agent.Id,
-                OrderId = mission.Id,
-                Kind = WalletEntryType.AgentMissionReward,
-                AmountCents = isk,
-                BalanceCents = wallet.Cents,
-                Time = now,
-            }
-        );
+        if (isk > 0 || mission.MissionId != MissionTrackingRules.FriendInNeedAmarr)
+        {
+            wallet.Cents = checked(wallet.Cents + isk);
+            world.Add(
+                new SavedMarketPayment
+                {
+                    PilotId = pilotId,
+                    CounterpartyId = agent.Id,
+                    OrderId = mission.Id,
+                    Kind = WalletEntryType.AgentMissionReward,
+                    AmountCents = isk,
+                    BalanceCents = wallet.Cents,
+                    Time = now,
+                }
+            );
+        }
         if (bonus > 0)
         {
             wallet.Cents = checked(wallet.Cents + bonus);
@@ -491,6 +507,10 @@ internal sealed partial class PilotMissionStore
                     Time = now,
                 }
             );
+            if (mission.MissionId == MissionTrackingRules.FriendInNeedAmarr)
+            {
+                TaxRescueBonus(world, wallet, pilotId, mission.Id, bonus, now);
+            }
         }
         var faction = MilitiaMissionCatalog.Issuer(mission.MissionId);
         int issuer = faction is { } militia ? MilitiaRules.Corporation(militia) : agent.CorporationId;
@@ -518,6 +538,36 @@ internal sealed partial class PilotMissionStore
             );
         }
         return new(wallet.Cents, before, world.Set<SavedLoyaltyBalance>().Find(pilotId, issuer)?.Points ?? 0);
+    }
+
+    private static void TaxRescueBonus(WorldAction world, PilotWallet wallet, long pilotId, long missionId, long bonus, long now)
+    {
+        const double npcRate = 0.11;
+        int owner = world.Pilots.Find(pilotId)!.CorporationId;
+        var corporation = world.Set<SavedCorporation>().Find(owner);
+        long tax = CorporationWalletRules.Tax(bonus, corporation?.Snapshot(0).Details.TaxRate ?? npcRate);
+        if (tax == 0)
+        {
+            return;
+        }
+        const WalletEntryType kind = WalletEntryType.AgentBonusCorporationTax;
+        if (corporation is not null)
+        {
+            CorporationWalletStore.Pay(world, owner, pilotId, missionId, kind, tax, now);
+        }
+        wallet.Cents = checked(wallet.Cents - tax);
+        world.Add(
+            new SavedMarketPayment
+            {
+                PilotId = pilotId,
+                CounterpartyId = owner,
+                OrderId = missionId,
+                Kind = kind,
+                AmountCents = -tax,
+                BalanceCents = wallet.Cents,
+                Time = now,
+            }
+        );
     }
 
     private long? Progress(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, int level, long now)

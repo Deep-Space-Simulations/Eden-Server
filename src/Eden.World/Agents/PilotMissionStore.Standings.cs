@@ -27,7 +27,10 @@ internal sealed partial class PilotMissionStore
                 var agent = offer.Agent;
                 if (MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type))
                 {
-                    gains[agent.Id] = Gain(agent.Id, offer.Rewards.CorporationFraction);
+                    gains[agent.Id] = Gain(
+                        agent.Id,
+                        MissionStandingRules.AgentFraction(offer.MissionId, offer.Rewards.CorporationFraction)
+                    );
                 }
                 gains[agent.CorporationId] = Gain(agent.CorporationId, offer.Rewards.CorporationFraction);
                 if (

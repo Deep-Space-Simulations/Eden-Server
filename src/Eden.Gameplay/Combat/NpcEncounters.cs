@@ -85,6 +85,9 @@ public static class NpcEncounterDefinitions
     public const int EntityCategory = 11;
     public const int SentryGroup = 383;
     public const int OverseerSentryGroup = 495;
+
+    // Build 3662168, Mission Generic Capsules contains only Pirate Capsule (27287), without propulsion attributes.
+    public const int MissionCapsuleGroup = 4501;
     public const long FirstNpcId = 4_000_000_000_000;
     public const double AnchorOffset = 3500;
     public const double VisibilityRange = 250_000;

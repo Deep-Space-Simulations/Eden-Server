@@ -13,6 +13,7 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
 {
     private long? _pilot;
     private readonly Dictionary<long, MissionTrackerObjective> _known = [];
+    private readonly HashSet<long> _departingTours = [];
     private readonly ConcurrentQueue<MissionExpired> _expired = new();
     public bool IsMonitoring => _known.Count > 0 || !_expired.IsEmpty;
 
@@ -31,7 +32,11 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
         }
     }
 
-    internal void ResetTracking() => _known.Clear();
+    internal void ResetTracking()
+    {
+        _known.Clear();
+        _departingTours.Clear();
+    }
 
     public void Reset()
     {
@@ -71,18 +76,23 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
         HashSet<long> current = [];
         foreach (var entry in entries)
         {
-            var objective = State(context, entry).Current;
-            current.Add(entry.Offer.Agent.Id);
-            if (!_known.TryGetValue(entry.Offer.Agent.Id, out var previous) || previous != objective)
+            long agent = entry.Offer.Agent.Id;
+            var objective = TrackedObjective(context, entry);
+            current.Add(agent);
+            if (
+                DepartingTourGate(context, entry, objective) is null
+                && (!_known.TryGetValue(agent, out var previous) || previous != objective)
+            )
             {
-                updates.Add(new(entry.Offer.Agent.Id, objective));
-                _known[entry.Offer.Agent.Id] = objective;
+                updates.Add(new(agent, objective));
+                _known[agent] = objective;
             }
         }
         foreach (long agent in _known.Keys.Where(agent => !current.Contains(agent)).ToArray())
         {
             updates.Add(new(agent, null));
             _known.Remove(agent);
+            _departingTours.Remove(agent);
         }
         if (updates.Count > 0)
         {
@@ -97,6 +107,78 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             context.Pilot.Position is null ? context.Pilot.DockedLocationId : null,
             context.Flight.InWarp ? null : context.Pilot.Position
         );
+
+    private static MissionTrackerObjective TrackedObjective(PilotCallContext context, MissionTrackingEntry entry)
+    {
+        // The Explorer graph subscribes to OnClientEvent_WarpFinished on GoToGate.
+        // Arm it during the active warp, using the final course rather than the requested location.
+        if (entry.VisitRoomGates.Count != 0 && context.Flight.WarpArrivalPosition is { } destination)
+        {
+            var arriving = MissionTrackingRules.Read(entry, context.Pilot.SystemId, null, destination).Current;
+            if (
+                arriving.Kind == MissionObjectiveKind.GoToGate
+                || entry.Offer.MissionId == MissionTrackingRules.BloodHabitat && arriving.Kind == MissionObjectiveKind.Destroy
+            )
+            {
+                return arriving;
+            }
+        }
+        var current = State(context, entry).Current;
+        // Build 3662168, graphs 313 and 621. MissionFetch selects the configured single_enemy
+        // target by type. Destroy tries to write an item ID into the hostile_target list.
+        const int runnerDrone = 30366;
+        const int secretDocuments = 24734;
+        if (
+            current is { Kind: MissionObjectiveKind.Destroy, TypeId: runnerDrone }
+            && entry.Offer.Retrieval is { TypeId: secretDocuments } cargo
+        )
+        {
+            return new(MissionObjectiveKind.Fetch, current.AgentId, TypeId: cargo.TypeId, Quantity: cargo.Quantity);
+        }
+        return current;
+    }
+
+    private MissionTrackerObjective? DepartingTourGate(
+        PilotCallContext context,
+        MissionTrackingEntry entry,
+        MissionTrackerObjective objective
+    )
+    {
+        long agent = entry.Offer.Agent.Id;
+        if (
+            objective.Kind != MissionObjectiveKind.Travel
+            || entry.VisitRoomGates.Count == 0
+            || context.Pilot.Position is null
+            || _known.GetValueOrDefault(agent) is not { Kind: MissionObjectiveKind.GoToGate } gate
+        )
+        {
+            _departingTours.Remove(agent);
+            return null;
+        }
+        // Build 3662168's Explorer graph can activate the old gate when its local warp loop ends.
+        // Keep the gate until the tracker reads the destination after WarpFinished, or the pilot docks.
+        if (context.Flight.InWarp)
+        {
+            _departingTours.Add(agent);
+        }
+        return _departingTours.Contains(agent) ? gate : null;
+    }
+
+    private MissionTrackerObjective CurrentForClient(PilotCallContext context, MissionTrackingEntry entry)
+    {
+        var current = TrackedObjective(context, entry);
+        if (DepartingTourGate(context, entry, current) is { } gate)
+        {
+            if (context.Flight.InWarp)
+            {
+                return gate;
+            }
+            long agent = entry.Offer.Agent.Id;
+            _departingTours.Remove(agent);
+            _known[agent] = current;
+        }
+        return current;
+    }
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -138,29 +220,23 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
                 return new PilotCallResult.Failure("Refresh mission tracking with a list of valid agent IDs.");
             }
             var entries = missions.Tracking(context.Pilot.PilotId).ToDictionary(entry => entry.Offer.Agent.Id);
+            List<MissionTrackerUpdate> updates = [];
             foreach (long agent in agents.Cast<long>().Distinct())
             {
                 if (entries.TryGetValue(agent, out var entry))
                 {
-                    _known[agent] = State(context, entry).Current;
+                    var current = CurrentForClient(context, entry);
+                    _known[agent] = current;
+                    updates.Add(new(agent, current));
                 }
                 else
                 {
                     _known.Remove(agent);
+                    _departingTours.Remove(agent);
+                    updates.Add(new(agent, null));
                 }
             }
-            context.Notifications.Add(
-                new MissionsUpdated(
-                    agents
-                        .Cast<long>()
-                        .Distinct()
-                        .Select(agent => new MissionTrackerUpdate(
-                            agent,
-                            entries.TryGetValue(agent, out var entry) ? State(context, entry).Current : null
-                        ))
-                        .ToArray()
-                )
-            );
+            context.Notifications.Add(new MissionsUpdated(updates));
             return PilotCallResult.None;
         }
         if (args is not [long id] || directory.Agent(id) is null)
@@ -168,14 +244,15 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             return new PilotCallResult.Failure("Choose a valid mission tracker agent.");
         }
         var selected = missions.Tracking(context.Pilot.PilotId).SingleOrDefault(entry => entry.Offer.Agent.Id == id);
-        var state = selected is null ? null : State(context, selected);
-        return method switch
+        if (method == "GetMissionInfoItems")
         {
-            "GetAllMissionObjectives" => new BlueList<MissionTrackerObjectiveReply>(
+            return selected is null ? PilotCallResult.None : new MissionTrackerObjectiveReply(CurrentForClient(context, selected), true);
+        }
+        var state = selected is null ? null : State(context, selected);
+        return method == "IsInActiveDungeonID"
+            ? state?.InDungeon == true
+            : new BlueList<MissionTrackerObjectiveReply>(
                 state?.Objectives.Select(objective => new MissionTrackerObjectiveReply(objective)).ToArray() ?? []
-            ),
-            "IsInActiveDungeonID" => state?.InDungeon == true,
-            _ => state is null ? PilotCallResult.None : new MissionTrackerObjectiveReply(state.Current, true),
-        };
+            );
     }
 }

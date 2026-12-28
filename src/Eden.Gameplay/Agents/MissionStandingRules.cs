@@ -18,6 +18,15 @@ public static class MissionStandingRules
     // CCP's Crucible notes remove personal standing gains from storyline agents.
     public static bool GrantsAgentStandingOnCompletion(AgentType type) => type is not (AgentType.GenericStoryline or AgentType.Storyline);
 
+    // Observed gameplay, with the preceding three agent entries as a cross-check.
+    public const double RescueCorporationFraction = 0.007;
+    private const double RescueAgentFraction = 0.0765;
+
+    public static double AgentFraction(int missionId, double corporationFraction) =>
+        missionId == MissionTrackingRules.FriendInNeedAmarr
+            ? Math.Min(1, corporationFraction * RescueAgentFraction / RescueCorporationFraction)
+            : corporationFraction;
+
     public static double DerivedFraction(double factionFraction, double relationship, double sizeRatio) =>
         Math.Clamp(factionFraction * (relationship / StandingRules.Maximum) * sizeRatio, -1, 1);
 

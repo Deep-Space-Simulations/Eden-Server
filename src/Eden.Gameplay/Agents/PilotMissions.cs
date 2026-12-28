@@ -136,6 +136,7 @@ public sealed record MissionOffer(
 {
     public int NameId { get; init; }
     public int BriefingId { get; init; }
+    public long? DungeonBriefingId { get; init; }
     public MissionDialogue Dialogue { get; init; }
     public long PilotId { get; init; }
     public MissionRetrieval? Retrieval { get; init; }
@@ -201,6 +202,8 @@ public sealed record MissionSite(
 {
     public int RoomId { get; init; }
     public int? DungeonId { get; init; }
+    public MissionAgentMessage? AgentMessage { get; init; }
+    public MissionRoomTransmission? Transmission { get; init; }
     public SpacePosition Entrance { get; init; } = Position;
     public IReadOnlyList<MissionGate> Gates { get; init; } = [];
     public bool Deadspace { get; init; } = true;
@@ -212,6 +215,15 @@ public sealed record MissionSite(
     public IReadOnlyList<MissionVisitPoint> NearbyReinforcements { get; init; } = [];
     public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
+
+public sealed record MissionAgentMessage(long AgentId, int MessageId);
+
+public sealed record MissionRoomTransmission(
+    long HeaderId,
+    long TextId,
+    string? Icon,
+    IReadOnlyDictionary<string, string>? ImmediateHeaders = null
+);
 
 public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
 {
@@ -273,6 +285,7 @@ public interface IPilotMissions
 
 public static class MissionRules
 {
+    public const int SmugglerGateDungeon = 2051;
     public const int MaximumDifficulty = 1000;
     public const int MaximumAgentLevel = 5;
     private const double Percent = 100;

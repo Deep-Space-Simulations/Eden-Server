@@ -59,6 +59,9 @@ internal sealed class CurrentDungeonHandler(
 
 internal readonly record struct MissionDungeonRoom(int DungeonId, int RoomId, long InstanceId, SpacePosition Position)
 {
+    internal MissionAgentMessage? AgentMessage { get; init; }
+    internal MissionRoomTransmission? Transmission { get; init; }
+
     internal static MissionDungeonRoom? Find(IReadOnlyList<MissionSite> sites, long pilotId, SpacePosition position)
     {
         MissionSite? nearest = null;
@@ -83,6 +86,10 @@ internal readonly record struct MissionDungeonRoom(int DungeonId, int RoomId, lo
         }
         return nearest is { DungeonId: int dungeon }
             ? new(dungeon, nearest.RoomId, checked(MissionRules.FirstSiteId + nearest.Id), nearest.Position)
+            {
+                AgentMessage = nearest.PilotId == pilotId ? nearest.AgentMessage : null,
+                Transmission = nearest.PilotId == pilotId ? nearest.Transmission : null,
+            }
             : null;
     }
 }
@@ -96,6 +103,25 @@ internal sealed record EnteringMissionDungeon(MissionDungeonRoom Room) : PilotNo
             new object?[] { Room.Position.X, Room.Position.Y, Room.Position.Z },
             Room.InstanceId,
             BlueEmpty.Dictionary,
+        ];
+}
+
+internal sealed record IncomingMissionRoomTransmission(MissionRoomTransmission Transmission, string LanguageId)
+    : PilotNotification("OnIncomingTransmission")
+{
+    public override object?[] Arguments =>
+        [
+            new BlueInstance(
+                "utillib.KeyVal",
+                new Dictionary<string, object?>
+                {
+                    ["header"] = Transmission.ImmediateHeaders is { } headers
+                        ? headers.GetValueOrDefault(LanguageId, headers[SessionLanguage.DefaultId])
+                        : (object)Transmission.HeaderId,
+                    ["text"] = Transmission.TextId,
+                    ["icon"] = Transmission.Icon,
+                }
+            ),
         ];
 }
 

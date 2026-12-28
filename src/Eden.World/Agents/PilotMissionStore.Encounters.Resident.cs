@@ -104,6 +104,11 @@ internal sealed partial class PilotMissionStore
         {
             return true;
         }
+        return IsGroupSlot(profile, wave, groupIndex, slot);
+    }
+
+    private static bool IsGroupSlot(MissionProfile profile, int wave, int groupIndex, int slot)
+    {
         var groups = profile.Definition.Waves[wave].Groups;
         for (int index = 0; index < groupIndex; index++)
         {
@@ -226,7 +231,7 @@ internal sealed partial class PilotMissionStore
         var waves = profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave).ToArray();
         int destroyed = 0;
         int matching = 0;
-        if (waves.Any(entry => entry.Trigger.SourceSlot is null && entry.Trigger.NpcTypeIds.IsDefaultOrEmpty))
+        if (waves.Any(entry => entry.Trigger is { SourceSlot: null, SourceGroup: null, NpcTypeIds.IsDefaultOrEmpty: true }))
         {
             _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
             foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
@@ -245,7 +250,9 @@ internal sealed partial class PilotMissionStore
         foreach (var (wave, trigger) in waves)
         {
             bool reached =
-                trigger.SourceSlot is int slot ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
+                trigger.SourceGroup is int group
+                    ? destroyedNpc.DestroyedAt.HasValue && IsGroupSlot(profile, sourceWave, group, destroyedNpc.SpawnSlot)
+                : trigger.SourceSlot is int slot ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
                 : !trigger.NpcTypeIds.IsDefaultOrEmpty ? destroyedNpc.DestroyedAt.HasValue
                 : (trigger.NpcTypeId == 0 ? destroyed : matching) >= trigger.KillCount;
             if (reached && !WaveStarted(world, mission, profile, wave))
@@ -472,6 +479,7 @@ internal sealed partial class PilotMissionStore
             var group = spawn.Group;
             var npcProfile = spawn.Profile;
             int type = spawn.Member.TypeId;
+            bool rescue = mission.MissionId == MissionTrackingRules.FriendInNeedAmarr;
             bool repairTarget = group.CareerPassive && profile.Definition.CareerEffect?.TypeId == type;
             int faction = group.EnemyFaction == 0 ? profile.EnemyFaction : group.EnemyFaction;
             int corporation = checked((int)(catalog.Read(CatalogData.Client.Factions, (long)faction)?.CorporationID ?? 0));
@@ -492,9 +500,11 @@ internal sealed partial class PilotMissionStore
                     Role = group.CareerPassive ? NpcRole.Convoy : NpcRole.Pirate,
                     EncounterId = MissionRules.FirstSiteId + mission.Id,
                     SpawnSlot = slot,
-                    HomeX = p.X,
+                    HomeX = rescue ? p.X + RescueApproachDistance : p.X,
                     HomeY = p.Y,
                     HomeZ = p.Z,
+                    Navigation = rescue ? NpcNavigationState.Travelling : NpcNavigationState.Idle,
+                    VelocityX = rescue ? RescueInitialSpeed : 0,
                     X = p.X,
                     Y = p.Y,
                     Z = p.Z,

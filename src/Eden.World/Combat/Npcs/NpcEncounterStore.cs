@@ -318,7 +318,11 @@ internal sealed class NpcEncounterStore(
                                 now,
                                 checked((int)attributes.GetValueOrDefault(DogmaAttributeId.EntityTurretType))
                             ),
-                        (mining.GetValueOrDefault(n.Id)?.Transit(n) ?? CombatAnomalyStore.DrifterTransit(world, n))?.Course(
+                        (
+                            mining.GetValueOrDefault(n.Id)?.Transit(n)
+                            ?? CombatAnomalyStore.DrifterTransit(world, n)
+                            ?? PilotMissionStore.RescueTransit(n)
+                        )?.Course(
                             database.MotionStamps.GetValueOrDefault(systemId),
                             now,
                             new(

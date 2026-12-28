@@ -324,7 +324,7 @@ class MissionAdmissionTests(unittest.TestCase):
     def test_avenge_variants_keep_report_objectives_and_exclude_unverified_reinforcements(self):
         manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))
         missions = {m['missionId']: m for m in manifest['missions']}
-        for mid in [1177, 1179, 1180, 1181, 1199, 1201, 1566]:
+        for mid in [1177, 1179, 1180, 1181, 1183, 1199, 1201, 1566]:
             with self.subTest(mission=mid):
                 mission = missions[mid]
                 self.assertEqual(2, len(mission['rooms']))
@@ -337,7 +337,7 @@ class MissionAdmissionTests(unittest.TestCase):
         for mid in [1200, 1565]:
             self.assertNotIn('structures', missions[mid])
             self.assertEqual(6, sum(g['count'] for w in missions[mid]['waves'] for g in w['groups']))
-        for mid in [1178, 1182, 1183, 1184, 1198]:
+        for mid in [1178, 1182, 1184, 1198]:
             self.assertNotIn(mid, missions)
 
     def test_retribution_uses_reviewed_outposts_and_keeps_unverified_factions_blocked(self):

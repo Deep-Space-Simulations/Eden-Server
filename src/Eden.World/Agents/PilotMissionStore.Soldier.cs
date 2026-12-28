@@ -32,6 +32,7 @@ internal sealed partial class PilotMissionStore
         long now
     )
     {
+        HullDefense? cachedDefense = null;
         var ship = pilot.ActiveShip;
         var location = ship.Position!;
         var hull = catalog.RequireItem(ship.TypeId);
@@ -62,15 +63,57 @@ internal sealed partial class PilotMissionStore
             }
             _ = Damage(target, DamageVector.None, forceLoss: true);
             row.ObjectiveComplete = true;
-            foreach (var guard in world.Filter<WorldNpc>(npc => npc.EncounterId == MissionRules.FirstSiteId + row.Id))
+            // Angel of Mercy destroys the remaining escorts without awarding combat kills to the pilot.
+            foreach (
+                var guard in world.Filter<WorldNpc>(npc =>
+                    npc.EncounterId == MissionRules.FirstSiteId + row.Id
+                    && npc.AnchorKind == NpcAnchorKind.Mission
+                    && npc.Role == NpcRole.Pirate
+                    && npc.DestroyedAt == null
+                    && npc.RetiredAt == null
+                )
+            )
             {
-                guard.RetiredAt ??= now;
+                guard.DestroyedAt = now;
             }
             return true;
         }
         if (hull.GroupId == FleetDefinitions.CapsuleGroup)
         {
             return false;
+        }
+        if (profile.DungeonId == MissionRules.SmugglerGateDungeon)
+        {
+            // Cash Flow 4: a single trigger produces six separate combat messages.
+            const long interval = 10 * TimeSpan.TicksPerSecond;
+            const int hitsPerBurst = 6;
+            const double standardThermalResonance = 0.8;
+            for (int i = 0; i < hitsPerBurst; i++)
+            {
+                // Calibrate against the reported 8-15 shield hits. Actual fittings still affect damage.
+                var thermal = Random.Shared.Next(8, 16) / standardThermalResonance;
+                var cause = i == 0 ? PilotDamageCause.GateActivation : PilotDamageCause.GatePulse;
+                if (!Damage(target, new DamageVector(0, 0, 0, thermal), cause: cause))
+                {
+                    if (i == 0)
+                    {
+                        return false;
+                    }
+                    break;
+                }
+            }
+            world.AfterCommit(() =>
+            {
+                foreach (var pair in _nextGatePulse)
+                {
+                    if (pair.Value <= now)
+                    {
+                        _nextGatePulse.TryRemove(pair);
+                    }
+                }
+                _nextGatePulse[row.Id] = now + interval;
+            });
+            return true;
         }
         if (visit.ThermalDamage > 0 && inVisitRange)
         {
@@ -90,13 +133,13 @@ internal sealed partial class PilotMissionStore
         }
         return false;
 
-        bool Damage(StaticSpaceObject source, DamageVector damage, bool forceLoss = false)
+        bool Damage(StaticSpaceObject source, DamageVector damage, bool forceLoss = false, PilotDamageCause cause = PilotDamageCause.Combat)
         {
             if (world.Set<ShipLoss>().Find(ship.Id) is not null)
             {
                 return false;
             }
-            var defense = ShipHealth.DefenseFrom(PilotFittingStore.ShipAttributes(world, catalog, pilot));
+            var defense = cachedDefense ??= ShipHealth.DefenseFrom(PilotFittingStore.ShipAttributes(world, catalog, pilot));
             var current = forceLoss ? PilotHealthStore.Read(world, ship.Id, defense, now).Remaining : null;
             var result = current is not null
                 ? new DamageResult(new(0, 0, 0), current.Shield + current.Armor + current.Structure)
@@ -145,6 +188,7 @@ internal sealed partial class PilotMissionStore
                 loss?.Insurance
             )
             {
+                Cause = cause,
                 InventoryChanges = loss?.Changes ?? [],
             };
             world.AfterCommit(() => damageEvents.Publish(notification));
@@ -228,7 +272,9 @@ internal sealed partial class PilotMissionStore
         }
         var row = world.Set<SavedMission>().Find(npc.EncounterId - MissionRules.FirstSiteId);
         return
-            row is { State: MissionState.Accepted, ObjectiveComplete: false }
+            row is { State: MissionState.Accepted }
+            && (!row.ObjectiveComplete || row.MissionId == MissionTrackingRules.FriendInNeedAmarr)
+            && npc.Navigation != NpcNavigationState.Warping
             && row.PilotId == pilot.Id
             && CareerMissionCatalog.Find(row.MissionId)?.CareerEffect is { } lesson
             && lesson.TypeId == npc.TypeId
@@ -243,8 +289,36 @@ internal sealed partial class PilotMissionStore
         {
             return false;
         }
+        if (mission.ObjectiveComplete)
+        {
+            return true;
+        }
         mission.ObjectiveComplete = true;
-        npc.RetiredAt = now;
+        if (mission.MissionId == MissionTrackingRules.FriendInNeedAmarr)
+        {
+            ScheduleRescueDeparture(world, mission, now);
+        }
+        else if (mission.MissionId == MissionTrackingRules.UndividedAttentionAmarr)
+        {
+            // Observed gameplay: the escorts leave without a kill. The disrupted pirate remains a combatant until turn-in.
+            const int bloodRaiderRookie = 30379;
+            foreach (
+                var escort in world.Filter<WorldNpc>(n =>
+                    n.AnchorKind == NpcAnchorKind.Mission
+                    && n.EncounterId == npc.EncounterId
+                    && n.TypeId == bloodRaiderRookie
+                    && n.DestroyedAt == null
+                    && n.RetiredAt == null
+                )
+            )
+            {
+                escort.RetiredAt = now;
+            }
+        }
+        else
+        {
+            npc.RetiredAt = now;
+        }
         return true;
     }
 }
