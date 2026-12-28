@@ -9,7 +9,8 @@ public enum StarterMarketType
 {
     EmpSmall = 185,
     IronSmall = 215,
-    AntimatterSmall = 230,
+    AntimatterSmall = 222,
+    AntimatterMedium = 230,
     StandardSmall = 242,
     SmallShieldBooster = 399,
     Afterburner = 439,

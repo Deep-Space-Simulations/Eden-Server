@@ -56,6 +56,7 @@ public sealed class StarterMarketTests
         using var disabled = Eden.Server.ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         var shop = disabled.GetRequiredService<IPilotMarket>();
         Assert.DoesNotContain(shop.Orders(Pilot, (int)StarterMarketType.Venture), order => !order.Bid);
+        Assert.DoesNotContain(shop.Orders(Pilot), order => !order.Bid && order.TypeId is 222 or 230);
         Assert.Throws<InvalidDataException>(() => shop.Buy(Pilot, SchoolStation, [new((int)StarterMarketType.Venture, price, 1)]));
         Assert.Equal(StartingCents, shop.Balance(Pilot));
         Assert.Empty(shop.Transactions(Pilot));
@@ -115,6 +116,9 @@ public sealed class StarterMarketTests
         using Fixture f = new(station);
         var market = f.Db.Services.GetRequiredService<IPilotMarket>();
         var book = market.Orders(Pilot);
+        // Check both sizes independently of the enum that drives starter supply.
+        Assert.Contains(222, StarterMarketRules.Types); // Antimatter Charge S
+        Assert.Contains(230, StarterMarketRules.Types); // Antimatter Charge M
         foreach (int type in StarterMarketRules.Types.Append(ShieldOperation).Append(RepairSystems))
         {
             var ask = Assert.Single(book, order => order.StationId == station && order.TypeId == type && !order.Bid);
