@@ -143,6 +143,37 @@ public sealed class CareerMissionTests
         Assert.Empty(restored.CompletedCareerAgents(Pilot, new HashSet<long> { Soldier }));
     }
 
+    [Theory]
+    [InlineData(15102, 3019469)]
+    [InlineData(15103, 3019477)]
+    [InlineData(15104, 3019471)]
+    [InlineData(15105, 3019474)]
+    public void TheSwapTracksTheEntranceGateThenHostiles(int missionId, long agent)
+    {
+        using var fixture = Create();
+        int station = fixture.Services.GetRequiredService<INpcDirectory>().Agent(agent)!.StationId!.Value;
+        Move(LiveWorld.Find(fixture.Db.Path)!, station);
+        var offer = fixture.Accept(fixture.Request(agent));
+        Assert.Equal(missionId, offer.MissionId);
+
+        string[] Current() =>
+            Assert
+                .IsType<List<object?>>(MissionFixture.Reply(fixture.Call("missionTrackerMgr", "GetMissionInfoItems", [agent])))
+                .Select(value => BlueMarshal.Text(value!))
+                .ToArray();
+
+        Assert.Equal("TravelTo", Current()[0]);
+        fixture.Relocate(offer.SystemId, offer.Position);
+        fixture.Missions.Arrive(offer.SystemId, offer.Position);
+        var rooms = fixture.Missions.Sites(offer.SystemId).Where(site => site.Id == offer.Id).ToArray();
+        var gate = Assert.Single(rooms.SelectMany(room => room.Gates));
+        Assert.Equal(new[] { "GoToGate", $"{gate.Id}" }, Current());
+
+        fixture.Relocate(offer.SystemId, gate.Destination);
+        fixture.Missions.Arrive(offer.SystemId, gate.Destination);
+        Assert.Equal(new[] { "DestroyAll" }, Current());
+    }
+
     [Fact]
     public void AngelOfMercyTracksTheGateThenTheHideout()
     {

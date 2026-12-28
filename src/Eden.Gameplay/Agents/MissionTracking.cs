@@ -65,6 +65,9 @@ public static class MissionTrackingRules
 
     public static bool IsModuleLesson(int missionId) => missionId is UndividedAttentionAmarr or FriendInNeedAmarr;
 
+    // The Swap (Soldier of Fortune, part 1) uses objective chain 33 in all four empires.
+    public static bool TracksEntranceGate(int missionId) => missionId is BloodHabitat or 15102 or 15103 or 15104 or 15105;
+
     // Build 3662168, Enforcer part 10, mission graph 344 and objective chain 32.
     public static bool IsCashFlowFinale(int missionId) => missionId is 3149 or 3150 or 3151 or 3152;
 
@@ -165,7 +168,7 @@ public static class MissionTrackingRules
                 inDungeon
             );
         }
-        if (offer.MissionId == BloodHabitat && !offer.ObjectiveComplete && inDungeon && position is { } pointInRoom)
+        if (TracksEntranceGate(offer.MissionId) && !offer.ObjectiveComplete && inDungeon && position is { } pointInRoom)
         {
             var entrance = entry.VisitRoomGates.FirstOrDefault(g => g.RoomPosition.DistanceTo(pointInRoom) <= MissionRules.ArrivalRange);
             if (entrance is not null)

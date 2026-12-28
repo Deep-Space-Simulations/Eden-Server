@@ -425,7 +425,7 @@ internal sealed partial class PilotMissionStore(
         bool gatedVisit =
             offer.VisitObjective && (profile.DungeonId == ExplorerTour.DungeonId || offer.MissionId == MissionTrackingRules.AngelOfMercyAmarr);
         if (
-            offer.MissionId != MissionTrackingRules.BloodHabitat
+            !MissionTrackingRules.TracksEntranceGate(offer.MissionId)
             && (!profile.Definition.Career || !gatedVisit && !MissionTrackingRules.IsCashFlowFinale(offer.MissionId))
         )
         {
