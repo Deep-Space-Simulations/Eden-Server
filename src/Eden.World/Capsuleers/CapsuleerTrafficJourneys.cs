@@ -301,6 +301,34 @@ internal static partial class CapsuleerTrafficRoutes
         return new(stationId, homeStationId, JourneyPath(graph, map, destination, draw));
     }
 
+    internal static CapsuleerTrafficRoute? ReturnLeg(
+        CatalogDbContext catalog,
+        int source,
+        int home,
+        HullClass hull,
+        IReadOnlySet<int> avoided,
+        CapsuleerPopulationPolicy? policy
+    )
+    {
+        var route = ToStation(catalog, source, home, hull, avoided, int.MaxValue, policy);
+        if (route is null || route.Systems.Length <= TrafficJourneyRules.MaximumJumps + 1)
+        {
+            return route;
+        }
+        // Only stop on the safe path to home. Each leg strictly reduces the remaining distance.
+        for (int i = TrafficJourneyRules.MaximumJumps; i > 0; i--)
+        {
+            foreach (var station in catalog.Definitions.StationsInSystem(route.Systems[i]))
+            {
+                if (policy?.CanWorkAtStation(catalog.Definitions, station.Id) != false)
+                {
+                    return new(source, station.Id, route.Systems[..(i + 1)]);
+                }
+            }
+        }
+        return null;
+    }
+
     internal static CapsuleerTrafficRoute? ToStation(
         CatalogDbContext catalog,
         int sourceStation,

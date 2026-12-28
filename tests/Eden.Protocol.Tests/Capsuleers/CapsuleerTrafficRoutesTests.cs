@@ -13,6 +13,40 @@ public sealed class CapsuleerTrafficRoutesTests
     private const int FirstSystem = 30001001;
     private const int FirstStation = 60001001;
 
+    [Fact]
+    public void DistantHomeUsesAnIntermediateStationWithinTheJumpLimit()
+    {
+        const int distance = TrafficJourneyRules.MaximumJumps + 2;
+        using Fixture fixture = new(distance);
+        for (int i = 0; i < distance; i++)
+        {
+            fixture.Connect(FirstSystem + i, FirstSystem + i + 1);
+        }
+        fixture.AddStation(FirstStation, FirstSystem);
+        fixture.AddStation(FirstStation + 1, FirstSystem + distance - 2);
+        fixture.AddStation(FirstStation + 2, FirstSystem + distance);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var input = new CapsuleerHauler.JourneyInput(
+            0, FirstSystem + distance, FirstStation, FirstSystem, (int)HullClass.Hauler,
+            FirstStation, 0, null, new TravelerRoutine(42, TravelPace.Regular), FirstStation + 2
+        );
+        var first = CapsuleerHauler.PlanJourney(catalog, input);
+        Assert.Equal(FirstStation + 1, first.Route.DestinationStationId);
+        Assert.Equal(TrafficJourneyRules.MaximumJumps + 1, first.Route.Systems.Length);
+        Assert.Equal(FirstStation + 2, first.Journey.HomeStationId);
+        var last = CapsuleerHauler.PlanJourney(catalog, input with
+        {
+            StationId = FirstStation + 1,
+            SystemId = first.Route.Systems[^1],
+            Previous = first.Journey,
+        });
+        Assert.Equal(FirstStation + 2, last.Route.DestinationStationId);
+        Assert.Equal(3, last.Route.Systems.Length);
+        Assert.Null(CapsuleerTrafficRoutes.ReturnLeg(
+            catalog, FirstStation, FirstStation + 2, HullClass.Hauler, new HashSet<int> { FirstSystem + 1 }, null
+        ));
+    }
+
     [Theory]
     [InlineData(10000004)]
     [InlineData(10000017)]
@@ -806,13 +840,13 @@ public sealed class CapsuleerTrafficRoutesTests
         private int _nextGate = 50010000;
         internal string Path { get; }
 
-        internal Fixture()
+        internal Fixture(int lastSystem = 10)
         {
             Path = System.IO.Path.Combine(_directory.FullName, "catalog.sqlite");
             TestCatalog.Create(Path);
             using CatalogDbContext catalog = new(Path, writable: true);
             catalog.Database.ExecuteSqlRaw("DELETE FROM Stargate; DELETE FROM Station;");
-            for (int offset = 0; offset <= 10; offset++)
+            for (int offset = 0; offset <= lastSystem; offset++)
             {
                 int system = FirstSystem + offset;
                 catalog.Database.ExecuteSql($"INSERT INTO SolarSystem(Id,ConstellationId,Name) VALUES ({system},20000020,'Traffic')");

@@ -981,6 +981,20 @@ internal sealed partial class CapsuleerMiner(
             expedition is not null ? MiningLaserType.DeepCoreMiningLaserI
             : Pilot.ShipGroupId == (int)HullClass.Corvette ? MiningLaserType.Civilian
             : CapsuleerMiningRules.Laser((CapsuleerMiningHull)Pilot.ShipTypeId);
+        // Older checkpoints could hand an armed Venture back to mining just because of its hull class.
+        if (
+            laserType == MiningLaserType.MinerI
+            && _operation.World is EconomyTransaction recovery
+            && CapsuleerIndustry.RecoveringPvp(recovery, CapsuleerCorporations.Organization(recovery, pilotId))
+            && recovery.Ships.Find(Pilot.ShipId) is { } currentShip
+            && !recovery.FittedItems(pilotId, Pilot.ShipId).Any(item => item.TypeId == (int)laserType)
+            && CapsuleerWorkHulls.CanFly(recovery, _operation.Catalog, pilotId, currentShip, CapsuleerProfession.Combat, Now)
+        )
+        {
+            CapsuleerWorkHandoff.ToFlight(_operation, recovery, Pilot, currentShip, Work.ActiveTicks, CapsuleerProfession.Combat);
+            _operation.TravelChanged = true;
+            return;
+        }
         PrepareMiningLaser(laserType);
         RefreshObjects();
         _work = Work with { StrippedBelts = Work.StrippedBelts.Where(b => b.Until > Work.ActiveTicks).ToArray() };

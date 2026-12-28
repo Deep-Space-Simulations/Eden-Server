@@ -114,6 +114,10 @@ internal sealed partial class CapsuleerHauler
                 policy
             );
         }
+        if (route is null && input.StationId != home && allowedHome)
+        {
+            route = CapsuleerTrafficRoutes.ReturnLeg(catalog, input.StationId, home, hull, avoidedSystems, policy);
+        }
         if (route is null)
         {
             throw new InvalidDataException("No compatible station destination is available.");

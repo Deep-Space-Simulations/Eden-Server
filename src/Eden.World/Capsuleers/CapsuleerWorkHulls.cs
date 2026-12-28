@@ -91,7 +91,20 @@ internal static class CapsuleerWorkHulls
         return CapsuleerCareerTrainingRules.HullStage(profession, hull, tech, definition?.MetaGroupID is null or 1);
     }
 
-    private static bool CanFly(
+    internal static bool CanBoardCombatHull(EconomyTransaction world, CatalogDbContext catalog, long owner, Ship ship)
+    {
+        try
+        {
+            PilotSkillReader.CheckRequirements(world, catalog, owner, ship.TypeId);
+            return CapsuleerPatrolFit.CombatHull(catalog, ship.TypeId);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool CanFly(
         EconomyTransaction world,
         CatalogDbContext catalog,
         long owner,
