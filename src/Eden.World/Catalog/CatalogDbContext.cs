@@ -99,6 +99,16 @@ public sealed partial class CatalogDbContext(string path, bool writable = false)
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
     }
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Each dataset stores its entire payload in one JSON column. Tell EF before
+        // discovery so it never explores these types as entity relationships.
+        foreach (var type in CatalogSources.All.Select(source => source.ValueType).Distinct())
+        {
+            configurationBuilder.Properties(type);
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Station>();

@@ -8,7 +8,7 @@ namespace Eden.Protocol.Tests.Fixtures;
 
 internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
 {
-    private static readonly Lazy<TestWorldSeed> Default = new(() =>
+    private static readonly Lazy<string> BuildFingerprint = new(() =>
     {
         string directory = AppContext.BaseDirectory;
         string[] inputs =
@@ -18,8 +18,14 @@ internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
             .. Directory.GetFiles(Path.Combine(directory, "content"), "*.json*", SearchOption.AllDirectories),
             .. Directory.GetFiles(Path.Combine(directory, "Fixtures"), "*.json"),
         ];
-        return Load(Path.Combine(TestDirectory.Root, "seeds"), Fingerprint(inputs));
+        return Fingerprint(inputs);
     });
+    private static readonly Lazy<TestWorldSeed> Shared = new(() => Load(Path.Combine(TestDirectory.Root, "seeds"), BuildFingerprint.Value));
+
+    internal static TestWorldSeed Default => Shared.Value;
+
+    internal static TestWorldSeed ForFixture(string name, Action<WorldDatabase> prepare) =>
+        Load(Path.Combine(TestDirectory.Root, "seeds", name), BuildFingerprint.Value, prepare);
 
     internal static string Fingerprint(IEnumerable<string> paths)
     {
@@ -33,14 +39,13 @@ internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    internal static void CopyTo(WorldDatabase database)
+    internal void CopyTo(WorldDatabase database)
     {
-        TestWorldSeed seed = Default.Value;
-        File.WriteAllBytes(database.CatalogPath, seed.Catalog);
-        File.WriteAllBytes(database.Path, seed.World);
+        File.WriteAllBytes(database.CatalogPath, Catalog);
+        File.WriteAllBytes(database.Path, World);
     }
 
-    internal static TestWorldSeed Load(string root, string fingerprint)
+    internal static TestWorldSeed Load(string root, string fingerprint, Action<WorldDatabase>? prepare = null)
     {
         Directory.CreateDirectory(root);
         string path = Path.Combine(root, fingerprint);
@@ -74,11 +79,17 @@ internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
             try
             {
                 WorldDatabase database = new(Path.Combine(staging, "source.sqlite"));
-                TestCatalog.Create(database.CatalogPath);
-                WorldInitialization.Initialize(database);
-                using (WorldDbContext world = new(database.Path))
+                if (prepare is null)
                 {
+                    TestCatalog.Create(database.CatalogPath);
+                    WorldInitialization.Initialize(database);
+                    using WorldDbContext world = new(database.Path);
                     world.Database.ExecuteSqlRaw("DELETE FROM WorldTestingGrant; DELETE FROM WorldWallet");
+                }
+                else
+                {
+                    Default.CopyTo(database);
+                    prepare(database);
                 }
                 // Backup includes committed WAL pages and produces standalone snapshots.
                 Snapshot(database.CatalogPath, Path.Combine(staging, "catalog.seed"));

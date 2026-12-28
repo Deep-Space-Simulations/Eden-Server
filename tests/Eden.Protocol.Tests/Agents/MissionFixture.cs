@@ -23,6 +23,7 @@ namespace Eden.Protocol.Tests.Agents;
 
 internal sealed class MissionFixture : IDisposable
 {
+    private static readonly Lazy<TestWorldSeed> Seed = new(() => TestWorldSeed.ForFixture("missions", Prepare));
     internal const long PilotId = 90000001;
     internal const long AgentId = AgentTestData.AgentId;
     internal const long StorylineId = 3019999;
@@ -48,30 +49,36 @@ internal sealed class MissionFixture : IDisposable
     )
     {
         _combatScene = combatScene;
-        Db = new(clock: Clock);
-        string path = new WorldDatabase(Db.Path).CatalogPath;
-        PassiveCatalogFixture.LoadMissions(path);
-        AgentTestData.Prepare(Db);
-        using (CatalogDbContext catalog = new(path, writable: true))
+        Db = new(clock: Clock, preparedSeed: Seed.Value);
+        using (CatalogDbContext catalog = new(new WorldDatabase(Db.Path).CatalogPath, writable: true))
         {
+            Agent(catalog, AgentId, AgentType.Basic, level, division);
+            Agent(catalog, StorylineId, AgentType.GenericStoryline, 1, MissionRules.DistributionDivision);
+            configure?.Invoke(catalog);
+        }
+        if (live)
+        {
+            _live = ServerServices.Build(new(Db.Path), Clock, liveWorld: true, warpath: warpath);
+        }
+    }
+
+    private static void Prepare(WorldDatabase database)
+    {
+        PassiveCatalogFixture.LoadMissions(database.CatalogPath);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            AgentTestData.Prepare(catalog);
             catalog.Database.ExecuteSqlRaw(
                 """
                 INSERT OR IGNORE INTO Station(Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z)
                     SELECT 60003761,TypeId,OwnerId,30000144,OperationId,OrbitId,X,Y,Z FROM Station WHERE Id=60003760;
                 """
             );
-            Agent(catalog, AgentId, AgentType.Basic, level, division);
-            Agent(catalog, StorylineId, AgentType.GenericStoryline, 1, MissionRules.DistributionDivision);
-            configure?.Invoke(catalog);
         }
-        using (WorldDbContext world = new(Db.Path))
+        using (WorldDbContext world = new(database.Path))
         {
             world.Pilots.Include(p => p.Account).Single(p => p.Id == PilotId).Account.CloneGrade = AccountCloneGrade.Omega;
             world.SaveChanges();
-        }
-        if (live)
-        {
-            _live = ServerServices.Build(new(Db.Path), Clock, liveWorld: true, warpath: warpath);
         }
     }
 
