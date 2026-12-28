@@ -389,7 +389,10 @@ public sealed class PilotTurretTests
         using var scope = f.Db.Services.CreateScope();
         var targeting = scope.ServiceProvider.GetRequiredService<TargetingHandler>();
         var combat = scope.ServiceProvider.GetRequiredService<CombatHandler>();
-        var monitor = scope.ServiceProvider.GetRequiredService<PilotDamageMonitor>();
+        var updates = scope.ServiceProvider.GetRequiredService<PilotUpdateCoordinator>();
+        updates.Enter(source);
+        using var victimScope = f.Db.Services.CreateScope();
+        var monitor = victimScope.ServiceProvider.GetRequiredService<PilotDamageMonitor>();
         monitor.Enter(target);
         Assert.IsType<PilotCallResult.Failure>(combat.Call(source, "dogmaIM", "Activate", [f.Module, "targetAttack", VictimShip, 1L]));
         targeting.Call(source, "dogmaIM", "AddTarget", [VictimShip]);
@@ -398,13 +401,20 @@ public sealed class PilotTurretTests
         Assert.Same(PilotCallResult.None, combat.Call(source, "dogmaIM", "Activate", [f.Module, "targetAttack", VictimShip, 1L]));
         monitor.Advance(target);
         Assert.Single(target.NotificationsBeforeFlight.OfType<DamageMessageNotification>());
+        updates.Advance(source);
+        Assert.Contains(source.Notifications, n => n is CombatTimerChanged { Timer.State: CrimewatchTimerState.WeaponsActive });
+        source.Notifications.Clear();
         f.Clock.Milliseconds += 2000;
-        combat.Advance(source);
+        updates.Advance(source);
         monitor.Advance(target);
         Assert.Equal(2, target.NotificationsBeforeFlight.OfType<DamageMessageNotification>().Count());
-        combat.Advance(source);
+        updates.Advance(source);
         monitor.Advance(target);
         Assert.Equal(2, target.NotificationsBeforeFlight.OfType<DamageMessageNotification>().Count());
+        Assert.Empty(source.Notifications.OfType<CombatTimerChanged>());
+        f.Clock.Milliseconds += 2000;
+        updates.Advance(source);
+        Assert.Contains(source.Notifications, n => n is CombatTimerChanged { Timer.State: CrimewatchTimerState.WeaponsCounting });
     }
 
     [Theory]

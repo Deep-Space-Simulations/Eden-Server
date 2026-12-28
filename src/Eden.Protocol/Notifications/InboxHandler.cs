@@ -353,6 +353,15 @@ internal sealed record InboxCorporationWarData(InboxNotificationType Type, Corpo
     }
 }
 
+internal sealed record InboxStandingData(long PilotId, IReadOnlyList<StandingNotificationChange> Changes) : BlueModel
+{
+    // Build 3662168 NPCStandingChangedNotificationFormatter multiplies the first delta by ten.
+    private const double NativeStandingScale = 10;
+
+    public override object ToBlue() =>
+        Changes.Select(change => (object?)new object?[] { change.SourceId, PilotId, change.Delta / NativeStandingScale }).ToList();
+}
+
 internal sealed record InboxNotificationReply(InboxNotification Notification) : BlueModel
 {
     internal static BlueModel Data(InboxNotification notification) =>
@@ -368,6 +377,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.OrbitalCombat is { } orbital ? new InboxOrbitalCombatData(orbital)
         : notification.Skyhook is { } skyhook ? new InboxSkyhookData(notification.Type, skyhook, notification.Created)
         : notification.SkyhookRaid is { } raid ? new InboxSkyhookRaidData(raid)
+        : notification.StandingChanges is { } changes ? new InboxStandingData(notification.ReceiverId, changes)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
         : notification.Hypernet is { } hypernet ? new InboxHypernetData(hypernet)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)

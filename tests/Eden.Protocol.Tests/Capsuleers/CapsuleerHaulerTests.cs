@@ -447,7 +447,8 @@ public sealed class CapsuleerHaulerTests
     [InlineData(false, true)]
     [InlineData(true, true)]
     [InlineData(true, false)]
-    public async Task CapsuleDocksAtTheFulcrumIncludingFromALegacyStrandedCheckpoint(bool stranded, bool observed)
+    [InlineData(true, false, true)]
+    public async Task CapsuleDocksAtTheFulcrumIncludingFromALegacyStrandedCheckpoint(bool stranded, bool observed, bool inherited = false)
     {
         const int Zarzakh = 30100000;
         const int Fulcrum = 60015187;
@@ -532,10 +533,23 @@ public sealed class CapsuleerHaulerTests
                 Retreating = true,
                 Journey = new(TrafficJourneyKind.CapsuleEscape, Source, Fulcrum, Fulcrum, [Zarzakh], 0),
             };
+            if (inherited)
+            {
+                work = work with
+                {
+                    Activity = HaulerActivity.Waiting,
+                    TargetId = 0,
+                    Navigation = new NavigationState().Capture(),
+                    Journey = null,
+                    Retreating = false,
+                };
+            }
             new HaulerCheckpoint(founder.PilotId, work).Apply(world);
             world.Database.ExecuteSql($"UPDATE WorldCapsuleerClock SET ElapsedTicks={elapsed} WHERE Id=1");
             long due = elapsed + TimeSpan.FromHours(55).Ticks;
-            world.Database.ExecuteSql($"UPDATE WorldCapsuleerJob SET DueTicks={due} WHERE PilotId={founder.PilotId}");
+            world.Database.ExecuteSql(
+                $"UPDATE WorldCapsuleerJob SET DueTicks={due}, Action={(int)CapsuleerAction.Arrival} WHERE PilotId={founder.PilotId}"
+            );
         }
         using var reopened = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         var activity = reopened.GetRequiredService<CapsuleerActivitySource>();

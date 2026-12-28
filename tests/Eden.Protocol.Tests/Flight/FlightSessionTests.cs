@@ -557,13 +557,19 @@ public sealed class FlightSessionTests
         var launchVelocity = session.Velocity;
         Assert.Same(PilotCallResult.Unsupported, session.CallWire("beyonce", "CmdWarpToStuff", ["item", 1L]));
         Assert.Same(PilotCallResult.Unsupported, session.CallWire("beyonce", "CmdWarpToStuff", ["bookmark", target[1]]));
-        foreach (object range in new object[] { -1L, 100_001L, double.NaN, "bad" })
+        object[] invalidRanges = [-1L, 100_001L, double.NaN, double.PositiveInfinity, "bad", "1000", "1000"u8.ToArray(), true];
+        foreach (object range in invalidRanges)
         {
-            Assert.Same(PilotCallResult.Unsupported, session.CallWire("beyonce", "CmdWarpToStuff", target, new() { ["minRange"] = range }));
+            Dictionary<string, object?> keywords = new() { ["minRange"] = range };
+            Assert.Same(PilotCallResult.Unsupported, session.CallWire("beyonce", "CmdWarpToStuff", target, keywords));
+            Assert.Same(PilotCallResult.Unsupported, session.CallWire("beyonce", "CmdWarpToStuff", ["launch", target[1]], keywords));
         }
+        Assert.False(session.PreparingWarp);
         Assert.Equal(origin, session.Pilot.Position);
         Assert.Equal(launchVelocity, session.Velocity);
         Assert.True(session.Moving);
+        Assert.Null(session.CallWire("beyonce", "CmdWarpToStuff", target, new() { ["minRange"] = 1000.5 }));
+        Assert.True(session.PreparingWarp);
     }
 
     [Fact]

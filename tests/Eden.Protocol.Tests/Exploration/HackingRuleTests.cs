@@ -254,6 +254,44 @@ public sealed class HackingRuleTests
         Assert.Equal(HackingNode.Cache, board.Tiles[1].Type);
     }
 
+    [Fact]
+    public void TrainingInventorySupportsNativeSlotConstructionPickupAndRemoval()
+    {
+        var board = HackingRules.Create(10, 0, 90, 25, 1, training: true);
+        HackingContact contact = new(1, 2, 3, 4, ExplorationKind.Data, new(5, 27014, 10000, 20, 5000, 90, 25, 1), 100, 200, board, 100);
+        var virus = EventData(HackingEventId.Virus);
+        var slot = Assert.IsType<Dictionary<string, object?>>(Assert.Single(Assert.IsType<List<object?>>(virus["inventory"])));
+        Assert.Equal(["id", "info", "subtype"], slot.Keys.Order());
+        Assert.Equal((long)HackingSubsystem.None, slot["subtype"]);
+
+        var click = new HackingAction(HackingActionKind.Click, new(1, 0));
+        var revealed = HackingRules.Step(board, click);
+        board = HackingRules.Step(revealed, click);
+        var pickup = EventData(HackingEventId.PickedUp, revealed, click);
+        var picked = Assert.IsType<Dictionary<string, object?>>(Assert.Single(Assert.IsType<List<object?>>(pickup["inventory"])));
+        Assert.Equal((long)HackingSubsystem.SelfRepair, picked["subtype"]);
+        Assert.Equal(false, picked["isInUse"]);
+
+        board = HackingRules.Step(board, new(HackingActionKind.UtilityOnVirus, Slot: 0));
+        var previous = HackingRules.Step(board, new(HackingActionKind.Click, new(2, 0)));
+        var last = new HackingAction(HackingActionKind.Click, new(3, 0));
+        board = HackingRules.Step(previous, last);
+        var removal = EventData(HackingEventId.Removed, previous, last);
+        Assert.Equal(0L, removal["index"]);
+        var updated = Assert.IsType<Dictionary<string, object?>>(removal["inventory"]);
+        var empty = Assert.IsType<Dictionary<string, object?>>(Assert.Single(Assert.IsType<List<object?>>(updated["inventory"])));
+        Assert.Equal((long)HackingSubsystem.None, empty["subtype"]);
+        Assert.Equal(false, empty["isInUse"]);
+
+        Dictionary<string, object?> EventData(HackingEventId id, HackingBoard? before = null, HackingAction? action = null)
+        {
+            var wire = BlueMarshal.Encode(new HackingEvents(contact, board, before, action));
+            var events = Assert.IsType<List<object?>>(BlueMarshal.Decode(wire));
+            var entry = Assert.Single(events.OfType<Dictionary<string, object?>>(), e => Equals(e["eventID"], (long)id));
+            return Assert.IsType<Dictionary<string, object?>>(entry["eventData"]);
+        }
+    }
+
     [Theory]
     [InlineData(ExplorationKind.Data, 0L)]
     [InlineData(ExplorationKind.Relic, 1L)]
@@ -278,6 +316,14 @@ public sealed class HackingRuleTests
                 Assert.Equal(0L, tile["coherence"]);
             }
         }
+        var virus = Assert.IsType<Dictionary<string, object?>>(decoded[^2]);
+        Assert.Equal((long)HackingEventId.Virus, virus["eventID"]);
+        var inventory = Assert.IsType<List<object?>>(Assert.IsType<Dictionary<string, object?>>(virus["eventData"])["inventory"]);
+        Assert.Equal(board.Inventory.Count, inventory.Count);
+        Assert.All(
+            inventory,
+            item => Assert.Equal(["id", "info", "subtype"], Assert.IsType<Dictionary<string, object?>>(item).Keys.Order())
+        );
         Assert.Equal(2L, Assert.IsType<Dictionary<string, object?>>(decoded[^1])["eventID"]);
     }
 }

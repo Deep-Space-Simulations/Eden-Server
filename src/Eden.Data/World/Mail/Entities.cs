@@ -77,6 +77,10 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.SkyhookLinkStarted
                     ? JsonSerializer.Deserialize<SkyhookRaidNotificationContent>(Message)
                     : null,
+            StandingChanges =
+                Type == InboxNotificationType.NpcStandingsChanged
+                    ? JsonSerializer.Deserialize<StandingNotificationChange[]>(Message)
+                    : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
             ServerNotice = ReadServerNotice()?.Content,
             MissionOfferExpiration =

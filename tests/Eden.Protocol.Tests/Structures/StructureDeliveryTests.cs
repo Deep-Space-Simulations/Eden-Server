@@ -60,6 +60,20 @@ public sealed class StructureDeliveryTests
             )
             .Items;
         Assert.Equal(id, Assert.Single(rows).Id);
+        var combined = Assert.IsType<PilotCallResult.Success>(
+            manager.CallService(
+                service,
+                "ListByFlags",
+                [],
+                new()
+                {
+                    ["flags"] = new List<object?> { (long)InventoryFlag.Hangar, (long)flag, (long)flag },
+                }
+            )
+        );
+        var listed = Assert.IsType<BlueList<InventoryRow>>(combined.Reply).Items;
+        Assert.Contains(listed, row => row.Id == f.ShipId);
+        Assert.Equal(id, Assert.Single(listed, row => row.FlagId == flag).Id);
         var locations = Assert.IsType<CorporationDeliveryAssetLocationsReply>(
             Assert
                 .IsType<PilotCallResult.Success>(

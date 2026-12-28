@@ -122,6 +122,28 @@ public sealed class AutoNavigationTests
         Assert.Equal(flight.Pilot.Position, fixture.Db.Store.FindPilot(1000001)!.Position);
     }
 
+    [Fact]
+    public void ThrottleWaitsForACourseAndManualSteeringStillWorksAfterStop()
+    {
+        using Fixture fixture = new(clearStation: true);
+        var flight = fixture.Context.Flight;
+        var start = flight.Pilot.Position;
+        Assert.IsType<PilotCallResult.UnsupportedCall>(fixture.Call("CmdSetSpeedFraction", [1.5]));
+        Assert.Empty(flight.Updates);
+        Assert.Null(fixture.Reply("CmdSetSpeedFraction", [1d]));
+        Assert.Null(fixture.Reply("CmdSetSpeedFraction", [1d]));
+        fixture.Advance(2);
+        Assert.False(flight.Moving);
+        Assert.Equal(start, flight.Pilot.Position);
+        Assert.Null(fixture.Reply("CmdStop", []));
+        flight.Updates.Clear();
+        Assert.Null(fixture.Reply("CmdGotoDirection", [0d, 1d, 0d]));
+        Assert.Null(fixture.Reply("CmdSetSpeedFraction", [0.5]));
+        Assert.Contains(flight.Updates, update => update.Command == new DestinyCommand.GotoDirection(flight.Pilot.ShipId, 0, 1, 0));
+        fixture.Advance(5);
+        Assert.True(flight.Velocity.Y > 0);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(15000)]
@@ -158,12 +180,15 @@ public sealed class AutoNavigationTests
             Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(tooFar.Values))));
             Assert.Equal(home.SystemId, flight.Pilot.SystemId);
         }
-        Assert.Null(fixture.Reply("CmdFollowBall", [gate.Id, 0d]));
-        fixture.Advance(1000);
+        if (distance >= GateTravelRules.ActivationRange)
+        {
+            Approach(gate.Id);
+            fixture.Advance(1000);
+        }
         Jump(gate.Id, gate.DestinationGateId!.Value);
         Assert.Equal(gate.DestinationSystemId, flight.Pilot.SystemId);
         Assert.Equal(flight.Pilot.SystemId, WorldInitialization.Open(fixture.Db.Path).FindPilot(1000001)!.SystemId);
-        Assert.Null(fixture.Reply("CmdFollowBall", [(long)gate.DestinationGateId.Value, 0d]));
+        Approach(gate.DestinationGateId.Value);
         fixture.Advance(120);
         Jump(gate.DestinationGateId.Value, gate.Id);
         Assert.Equal(home.SystemId, flight.Pilot.SystemId);
@@ -172,13 +197,24 @@ public sealed class AutoNavigationTests
         var station = fixture.Db.Objects.Single(body => body.Id == home.StationId);
         double stationRange = flight.Pilot.Position!.DistanceTo(station.Position) - station.Radius - home.Flight.ShipRadius;
         Assert.InRange(stationRange, 15_000 - WarpCourse.LandingVariance - 100, 15_000 + WarpCourse.LandingVariance);
-        Assert.Null(fixture.Reply("CmdFollowBall", [(long)home.StationId, 0d]));
+        Approach(home.StationId);
         fixture.Advance(180);
         Assert.Null(fixture.Reply("CmdDock", [(long)home.StationId, home.ShipId]));
         Assert.Null(flight.Pilot.Position);
         Assert.IsType<PilotCallResult.UnsupportedCall>(fixture.Call("CmdAlignTo", [], new() { ["dstID"] = gate.Id }));
         Assert.IsType<PilotCallResult.UnsupportedCall>(fixture.Call("CmdWarpToStuffAutopilot", [gate.Id]));
         Assert.Equal(home.StationId, WorldInitialization.Open(fixture.Db.Path).FindPilot(1000001)!.StationId);
+
+        void Approach(long destination)
+        {
+            // AutoPilot.AP_ApproachDestID and the out-of-range jump retry both set full speed before following.
+            flight.Updates.Clear();
+            Assert.Null(fixture.Reply("CmdSetSpeedFraction", [1d]));
+            Assert.Contains(flight.Updates, update => update.Command == new DestinyCommand.SetSpeedFraction(home.ShipId, 1));
+            Assert.DoesNotContain(flight.Updates, update => update.Command is DestinyCommand.GotoDirection or DestinyCommand.GotoPoint);
+            Assert.Null(fixture.Reply("CmdFollowBall", [destination, 0d]));
+            Assert.Contains(flight.Updates, update => update.Command is DestinyCommand.Follow follow && follow.TargetId == destination);
+        }
 
         void Jump(long source, long exit)
         {

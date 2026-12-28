@@ -231,12 +231,17 @@ internal sealed partial class CapsuleerHauler(
         // A visible flying ship needs its next motion pulse even when an older save paired its
         // alignment with a distant job deadline. Otherwise Destiny predicts a warp from a frozen grid.
         long latestFlightPulse = checked(elapsed + TimeSpan.TicksPerSecond);
-        bool flying = Work.Activity == HaulerActivity.Flying && Pilot.Position is not null;
+        // A hull loss can leave the old arrival job attached to a waiting capsule. Its escape has no pending travel timer.
+        bool escape =
+            job.Action == CapsuleerAction.Arrival
+            && Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup
+            && Work is { Activity: HaulerActivity.Waiting, DueTicks: 0, Journey: null };
+        bool needsMotion = Pilot.Position is not null && (Work.Activity == HaulerActivity.Flying || escape);
         if (
             pausedAt is null
             && delay == 0
             && Work.Ratting is null
-            && (!flying || job.DueTicks <= latestFlightPulse)
+            && (!needsMotion || job.DueTicks <= latestFlightPulse)
             && (Work.WarpReadyAt > 0 || _navigation.WarpDestination is null || _navigation.Warp is not null)
         )
         {
@@ -256,7 +261,7 @@ internal sealed partial class CapsuleerHauler(
             resumed = resumed with { WarpReadyAt = ready, Navigation = navigation.Capture() };
         }
         long due = ResumeDeadline(job, elapsed, delay, pausedAt);
-        var next = job.Next(flying ? Math.Min(latestFlightPulse, due) : due, job.Action);
+        var next = job.Next(needsMotion ? Math.Min(latestFlightPulse, due) : due, job.Action);
         using CapsuleerOperation operation = new(database, job, marketSignal);
         operation.Commit(next, null, new HaulerCheckpoint(pilotId, resumed));
         _navigation = NavigationState.Restore(resumed.Navigation, Pilot.Flight);
@@ -1582,6 +1587,20 @@ internal sealed partial class CapsuleerHauler(
                     DueStamp = Work.Stamp + GateTravelRules.DurationTicks,
                     DueTicks = Work.ActiveTicks + TimeSpan.FromSeconds(GateTravelRules.DurationTicks).Ticks,
                     DepartureAt = Now,
+                };
+            }
+            else if (
+                !_warpBlocked
+                && !Work.EscapingBubble
+                && Work.WarpReadyAt == 0
+                && Pilot.Position!.DistanceTo(_target.Position) - _target.Radius - Pilot.Flight.ShipRadius
+                    >= NavigationDefinitions.MinimumWarpDistance
+            )
+            {
+                // A patrol can turn home while still warping to its previous grid. On exit, align to the return gate.
+                _work = Work with
+                {
+                    WarpReadyAt = CapsuleerWarpRules.Begin(_navigation, WarpOrder(_target), Work.ActiveTicks),
                 };
             }
             else

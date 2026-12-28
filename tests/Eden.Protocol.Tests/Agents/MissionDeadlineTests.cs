@@ -332,7 +332,15 @@ public sealed class MissionDeadlineTests
         inboxHandler.Advance(f.Context);
         var notice = ReadDeadlineNotice(inbox, offer);
         long type = accepted ? 72 : 71;
-        var received = Assert.Single(f.Context.Notifications.OfType<InboxNotificationReceived>());
+        var delivered = f.Context.Notifications.OfType<InboxNotificationReceived>().ToArray();
+        Assert.Equal(accepted ? 2 : 1, delivered.Length);
+        if (accepted)
+        {
+            var penalty = Assert.Single(delivered, n => n.Notification.Type == InboxNotificationType.NpcStandingsChanged);
+            Assert.NotEmpty(penalty.Notification.StandingChanges!);
+            Assert.All(penalty.Notification.StandingChanges!, change => Assert.True(change.Delta < 0));
+        }
+        var received = Assert.Single(delivered, n => n.Notification.Id == notice.Id);
         Assert.Equal("OnNotificationReceived", received.Name);
         var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(received.Arguments)), 5);
         Assert.Equal(notice.Id, args[0]);

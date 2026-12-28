@@ -215,6 +215,7 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             ),
             InboxGroup.Miscellaneous => rows.Where(n =>
                 n.Type == InboxNotificationType.StructureItemsDelivered
+                || n.Type == InboxNotificationType.NpcStandingsChanged
                 || n.Type == InboxNotificationType.ExpertSystemExpired
                 || n.Type >= InboxNotificationType.KillRightAvailable && n.Type <= InboxNotificationType.KillRightUnavailableOpen
             ),

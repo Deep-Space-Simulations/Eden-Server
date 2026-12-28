@@ -188,7 +188,7 @@ internal sealed partial class PilotInteractionHistoryStore
         state.Value = StandingRules.FactionLoss(before, fraction);
         if (before != state.Value)
         {
-            world.Add(
+            world.RecordStanding(
                 new SavedStandingTransaction
                 {
                     PilotId = pilot.Id,

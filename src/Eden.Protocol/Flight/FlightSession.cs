@@ -2143,16 +2143,11 @@ internal sealed partial class FlightSession(
             case FlightCommand.Follow(var target, var standOff, var orbit) when NavigationTarget(target) is { } follow:
                 return Follow(follow, standOff, orbit);
             case FlightCommand.Speed(var fraction):
-                bool resumeHeading = _navigation.Direction is null && fraction > 0;
                 if (!_navigation.SetSpeed(fraction))
                 {
                     return PilotCallResult.Unsupported;
                 }
-                if (resumeHeading)
-                {
-                    var heading = _navigation.LastHeading;
-                    Update(new DestinyCommand.GotoDirection(Pilot.ShipId, heading.X, heading.Y, heading.Z));
-                }
+                // Build 3662168 sends throttle before FollowBall. A synthetic GotoDirection cancels autopilot.
                 Update(new DestinyCommand.SetSpeedFraction(Pilot.ShipId, fraction));
                 return PilotCallResult.None;
             case FlightCommand.Stop:

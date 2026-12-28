@@ -235,11 +235,7 @@ public sealed class NavigationState
         {
             return false;
         }
-        if (Direction is null && fraction > 0)
-        {
-            Direction = LastHeading;
-            FollowTarget = null;
-        }
+        // Destiny changes throttle independently of the course. A stopped ship still needs a movement order.
         SpeedFraction = fraction;
         return true;
     }

@@ -81,6 +81,7 @@ public enum InboxNotificationType
     MilitiaMemberStandingRemoval = 301,
     MilitiaCorporationCeoStandingRemoval = 302,
     MilitiaAllianceCeoStandingRemoval = 303,
+    NpcStandingsChanged = 3001,
     SkyhookLinkStarted = 6030,
     SkyhookTheftVulnerabilityStarted = 6031,
 }
@@ -106,6 +107,8 @@ public enum InboxGroup
     Insurgencies = 16,
     FactionWarfare = 17,
 }
+
+public sealed record StandingNotificationChange(long SourceId, double Delta);
 
 public sealed record ContactNotificationContent(double Level, string Message);
 
@@ -259,6 +262,7 @@ public sealed record InboxNotification(
     public SkyhookRaidNotificationContent? SkyhookRaid { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public SovereigntySelfDestructContent? SovereigntySelfDestruct { get; init; }
+    public IReadOnlyList<StandingNotificationChange>? StandingChanges { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public ServerNoticeContent? ServerNotice { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }

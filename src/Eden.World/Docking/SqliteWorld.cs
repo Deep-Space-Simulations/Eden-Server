@@ -4,6 +4,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
@@ -249,13 +250,32 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
             throw new InvalidDataException("The station is outside docking range.");
         }
         RequireDockingStanding(new SqlWorldAction(world), catalog, pilotId, destination);
-        PilotTaskTrackingStore.Record(world, catalog, pilotId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), TaskEvents.Docked);
+        long dockedAt = _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        PilotTaskTrackingStore.Record(world, catalog, pilotId, dockedAt, TaskEvents.Docked);
         pilot.ActiveShip.StationId = stationId;
         pilot.ActiveShip.StructureId = null;
         world.Positions.Remove(position);
         ShipHeatPersistence.CancelForTravel(world, shipId);
         world.SaveChanges();
-        return FindPilot(world, pilot.AccountId, pilotId)!;
+        var docked = FindPilot(world, pilot.AccountId, pilotId)!;
+        RestoreDockedCharges(new SqlWorldAction(world), docked, dockedAt);
+        world.SaveChanges();
+        return docked;
+    }
+
+    private static void RestoreDockedCharges(WorldAction world, DockedPilot docked, long now)
+    {
+        // Missing balances already mean full charge. Use the docked fit and keep raw armor and hull damage intact.
+        if (world.Set<ShipHealthState>().Find(docked.ShipId) is { } health)
+        {
+            health.ShieldCharge = docked.Hull.Shield;
+            health.UpdatedAt = Math.Max(health.UpdatedAt, now);
+        }
+        if (world.Set<ShipEnergy>().Find(docked.ShipId) is { } energy)
+        {
+            energy.Charge = docked.Hull.Capacitor;
+            energy.UpdatedAt = Math.Max(energy.UpdatedAt, now);
+        }
     }
 
     private static void RequireDockingStanding(WorldAction world, CatalogDbContext catalog, long pilotId, CatalogStationDefinition station)

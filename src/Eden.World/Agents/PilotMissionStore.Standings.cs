@@ -267,7 +267,7 @@ internal sealed partial class PilotMissionStore
         }
         standing ??= world.Add(new SavedNpcStanding { PilotId = pilotId, SourceId = source }).Entity;
         standing.Value = after;
-        world.Add(
+        world.RecordStanding(
             new SavedStandingTransaction
             {
                 PilotId = pilotId,
