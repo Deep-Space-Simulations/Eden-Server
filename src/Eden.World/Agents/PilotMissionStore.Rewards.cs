@@ -113,6 +113,13 @@ internal sealed partial class PilotMissionStore
             storyline
         );
         bool rescue = profile.Definition.MissionId == MissionTrackingRules.FriendInNeedAmarr;
+        bool softDrinkWars = profile.Definition.MissionId == MissionTrackingRules.SoftDrinkWarsAmarr;
+        // Build 3662168 quotes a separate two-hour bonus for the Amarr formula recovery.
+        const long formulaBonus = 62_000 * MarketDefinitions.CentsPerIsk;
+        if (softDrinkWars)
+        {
+            reward = reward with { IskCents = 69_000 * MarketDefinitions.CentsPerIsk, LoyaltyPoints = 80 };
+        }
         if (rescue)
         {
             // Observed gameplay quotes the skill book plus a timed bonus, with no separate base ISK payment.
@@ -169,6 +176,12 @@ internal sealed partial class PilotMissionStore
         long serial = world.Next("WorldMission");
         var space = profile.Kind == MissionKind.Courier && destination is not null ? null : agent.Space;
         int systemId = warzoneDestination ?? profile.Definition.SiteSystemId ?? space?.SystemId ?? destination!.SolarSystemId;
+        const long lenauGaneme = 3008838;
+        const int bridi = 30005034;
+        if (softDrinkWars && agent.Id == lenauGaneme)
+        {
+            systemId = bridi;
+        }
         var position = profile.DungeonId.HasValue
             ? MissionPlacementRules.Place(PlacementAnchor(catalog, systemId), serial)
             : space?.Position ?? new SpacePosition(destination!.X, destination.Y, destination.Z);
@@ -191,10 +204,12 @@ internal sealed partial class PilotMissionStore
             IskCents = rescue ? 0 : reward.IskCents,
             BonusIskCents =
                 rescue ? reward.IskCents
+                : softDrinkWars ? WorldTuningRules.Reward(formulaBonus, world.Settings.Rewards.MissionIskMultiplier)
                 : epic ? profile.ArcBonus
                 : MissionBonusRules.Quote(reward.IskCents),
             BonusWindowTicks =
                 research || epic && profile.CareerBonusTicks == 0 ? 0
+                : softDrinkWars ? TimeSpan.FromHours(2).Ticks
                 : profile.CareerBonusTicks > 0 ? profile.CareerBonusTicks
                 : MissionBonusRules.Window.Ticks,
             LoyaltyPoints = reward.LoyaltyPoints,

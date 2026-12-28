@@ -321,7 +321,7 @@ internal sealed class NpcEncounterStore(
                         (
                             mining.GetValueOrDefault(n.Id)?.Transit(n)
                             ?? CombatAnomalyStore.DrifterTransit(world, n)
-                            ?? PilotMissionStore.RescueTransit(n)
+                            ?? PilotMissionStore.DepartureTransit(n)
                         )?.Course(
                             database.MotionStamps.GetValueOrDefault(systemId),
                             now,

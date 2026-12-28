@@ -16,39 +16,47 @@ internal sealed partial class PilotMissionStore
 
     // Leave the fourth 3 s boundary available to the repair handler on the same tick.
     private const long RescueDelay = 12_500 * TimeSpan.TicksPerMillisecond;
-    private const long RescueVisibleWarp = 5 * TimeSpan.TicksPerSecond;
+    private const long DepartureWarpDuration = 5 * TimeSpan.TicksPerSecond;
 
-    private static void ScheduleRescueDeparture(WorldAction world, SavedMission mission, long now)
+    private const int FormulaLobbyWave = 0;
+    private const int ImperialPaladin = 24904;
+    private const long FormulaEscapeDelay = 6 * TimeSpan.TicksPerSecond;
+
+    private static void ScheduleRescueDeparture(WorldAction world, SavedMission mission, long now) =>
+        ScheduleDeparture(world, mission, mission.Wave, checked(now + RescueDelay));
+
+    // An initial wave has no pending spawn timer. Its slot can track a scripted departure across checkpoints.
+    private static void ScheduleDeparture(WorldAction world, SavedMission mission, int wave, long dueAt)
     {
-        // This one-wave room has no reinforcements. Reuse its persistent timer and normal mission cleanup.
         world.Add(
             new SavedMissionReinforcement
             {
                 MissionId = mission.Id,
-                Wave = mission.Wave,
+                Wave = wave,
                 SystemId = mission.SystemId,
-                DueAt = checked(now + RescueDelay),
+                DueAt = dueAt,
             }
         );
     }
 
-    private static void AdvanceRescueDeparture(WorldAction world, SavedMission mission, SavedMissionReinforcement timer, long now)
+    private static void AdvanceDeparture(WorldAction world, SavedMission mission, SavedMissionReinforcement timer, long now, int typeId)
     {
         var npc = world
             .Filter<WorldNpc>(n =>
                 n.EncounterId == MissionRules.FirstSiteId + mission.Id
                 && n.AnchorKind == NpcAnchorKind.Mission
-                && n.TypeId == MissionTrackingRules.DamagedVesselType
+                && n.TypeId == typeId
                 && n.RetiredAt == null
                 && n.DestroyedAt == null
             )
-            .SingleOrDefault();
+            .AsEnumerable()
+            .SingleOrDefault(n => world.Set<SavedMissionMember>().Find(n.Id)?.Wave == timer.Wave);
         if (npc is null)
         {
             world.Remove(timer);
             return;
         }
-        if (npc.Navigation == NpcNavigationState.Warping || now >= timer.DueAt + RescueVisibleWarp)
+        if (npc.Navigation == NpcNavigationState.Warping || now >= timer.DueAt + DepartureWarpDuration)
         {
             npc.RetiredAt = now;
             world.Remove(timer);
@@ -58,15 +66,15 @@ internal sealed partial class PilotMissionStore
         (npc.HomeX, npc.HomeY, npc.HomeZ) = (npc.X, npc.Y, npc.Z);
         npc.Navigation = NpcNavigationState.Warping;
         npc.MotionAt = timer.DueAt;
-        timer.DueAt = checked(timer.DueAt + RescueVisibleWarp);
+        timer.DueAt = checked(timer.DueAt + DepartureWarpDuration);
         npc.ExpiresAt = timer.DueAt;
     }
 
-    internal static NpcWarpTransit? RescueTransit(WorldNpc npc)
+    internal static NpcWarpTransit? DepartureTransit(WorldNpc npc)
     {
         if (
             npc.AnchorKind != NpcAnchorKind.Mission
-            || npc.TypeId != MissionTrackingRules.DamagedVesselType
+            || npc.TypeId is not (MissionTrackingRules.DamagedVesselType or ImperialPaladin)
             || npc.Navigation != NpcNavigationState.Warping
             || npc.ExpiresAt is not long end
         )
@@ -75,6 +83,6 @@ internal sealed partial class PilotMissionStore
         }
         SpacePosition origin = new(npc.HomeX!.Value, npc.HomeY!.Value, npc.HomeZ!.Value);
         var destination = origin + new SpacePosition(WarpCapacitorRules.AstronomicalUnit, 0, 0);
-        return new(origin, destination, end - RescueVisibleWarp, end, 5);
+        return new(origin, destination, end - DepartureWarpDuration, end, 5);
     }
 }

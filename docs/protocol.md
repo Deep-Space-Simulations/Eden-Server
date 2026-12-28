@@ -79,6 +79,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Soft Drink Wars](protocol/agents.md#soft-drink-wars)
 - [Returning recovered combat mission cargo](protocol/agents.md#returning-recovered-combat-mission-cargo)
 - [Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 - [QA mission picker](protocol/agents.md#qa-mission-picker)

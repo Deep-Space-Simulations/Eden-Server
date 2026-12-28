@@ -4583,6 +4583,18 @@ No full .NET suite was requested or run.
 **Optional maintainer checks.** Inspect Habitat targeting and the destroy-objective tracker in one
 new pocket; complete a Habitat blitz with guards remaining.
 
+## Soft Drink Wars
+
+Build 3662168 binds Amarr mission 4659 to dungeon 2492, gate 874709 and one unit of cargo type 28828.
+The [EVE University report, revision 230771](https://wiki.eveuniversity.org/index.php?title=Soft_Drink_Wars&oldid=230771)
+and the client entity labels identify the two groups. Use the catalog anchors for positioning. The six-second
+escape delay and five-second reinforcement delay approximate the observed sequence.
+
+The lobby tracks GoToGate while three guards lock the gate. The encounter tracks MissionFetch.
+Defeating Galin creates a separate cargo container. The tracker switches to FetchObjectAcquiredDungeonDone
+after pickup and AllObjectivesComplete at the agent. The resident test
+SoftDrinkWarsRequiresRecoveringTheFormulaFromGalinsContainer exercises the gated encounter and turn-in.
+
 ## Returning recovered combat mission cargo
 
 REA 6.10.1 extracted the build **3662168** mission tracker and objective modules from the original client archive

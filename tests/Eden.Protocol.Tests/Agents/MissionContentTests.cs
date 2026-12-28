@@ -49,6 +49,7 @@ public sealed partial class MissionContentTests
                             && !IsUnauthorizedMilitaryPresence(m.MissionId)
                             && !IsNewSmugglerInterception(m.MissionId)
                             && m.MissionId != AttackOfTheDrones
+                            && m.MissionId != MissionTrackingRules.SoftDrinkWarsAmarr
                             && m.MissionId is not (StopTheThiefLevelTwo or StopTheThiefLevelThree or StopTheThiefLevelFour)
                         : m.Waves.IsEmpty && !m.Mining && !m.Trade && m.Chain is null
                 )
@@ -66,7 +67,7 @@ public sealed partial class MissionContentTests
         using CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath);
         var profiles = MissionCatalog.Read(catalog);
         Assert.Equal(Content().Missions.Length, profiles.Length);
-        Assert.Equal(156, profiles.Count(p => p.Kind == MissionKind.Combat));
+        Assert.Equal(158, profiles.Count(p => p.Kind == MissionKind.Combat));
         Assert.Equal(288, profiles.Count(p => p.Kind == MissionKind.Courier));
         Assert.Equal(30, profiles.Count(p => p.Kind == MissionKind.Mining));
         Assert.Equal(54, profiles.Count(p => p.Kind == MissionKind.Trade));
@@ -254,6 +255,87 @@ public sealed partial class MissionContentTests
         f.Dock(MissionFixture.StationId);
         var turnIn = f.Missions.Act(MissionFixture.PilotId, MissionFixture.AgentId, MissionAction.Complete, offer.Id);
         Assert.Equal(MissionState.Completed, turnIn.Offer!.State);
+    }
+
+    [Fact]
+    public void SoftDrinkWarsRequiresRecoveringTheFormulaFromGalinsContainer()
+    {
+        const int formula = 28828;
+        const int rookie = 11679;
+        const int paladin = 24904;
+        const int fighter = 11673;
+        const long pilot = MissionFixture.PilotId;
+        using var f = Create(MissionTrackingRules.SoftDrinkWarsAmarr, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        Assert.Equal("Soft Drink Wars", offer.Name);
+        Assert.Equal(2492, offer.DungeonId);
+        Assert.Equal(6_900_000, offer.Rewards.IskCents);
+        Assert.Equal(80, offer.Rewards.LoyaltyPoints);
+        Assert.Equal(6_200_000, offer.Bonus!.IskCents);
+        Assert.Equal(TimeSpan.FromHours(2).Ticks, offer.Bonus.WindowTicks);
+        Assert.Equal(formula, offer.Retrieval!.TypeId);
+        var sites = f.Missions.Sites(offer.SystemId);
+        var lobby = sites.Single(site => site.RoomId == 19687);
+        var encounter = sites.Single(site => site.RoomId == 19688);
+        var gate = AssertContentGate(lobby, encounter, 874709, requiresClear: true);
+        var live = LiveWorld.Find(f.Db.Path)!;
+        MissionObjectiveKind Track(SpacePosition position) =>
+            MissionTrackingRules.Read(Assert.Single(f.Missions.Tracking(pilot)), offer.SystemId, null, position).Current.Kind;
+        void Advance(int seconds)
+        {
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(seconds));
+            f.Services.GetRequiredService<IMissionReinforcements>().Advance();
+        }
+        f.Missions.Arrive(offer.SystemId, lobby.Position);
+        PlaceInGatedMission(f, offer.SystemId, gate.Position);
+        Assert.Equal(MissionObjectiveKind.GoToGate, Track(gate.Position));
+        var opening = GatedMissionWave(f, offer.Id, 0);
+        var guards = opening.Where(m => m.TypeId == rookie).ToArray();
+        Assert.Equal(3, guards.Length);
+        var fleeing = Assert.Single(opening, m => m.TypeId == paladin);
+        Advance(6);
+        Assert.NotNull(live.Economy.Inspect(world => PilotMissionStore.DepartureTransit(world.Set<WorldNpc>().Find(fleeing.Id)!)));
+        Advance(5);
+        Assert.True(live.Economy.Inspect(world => world.Set<WorldNpc>().Find(fleeing.Id)!.RetiredAt.HasValue));
+        f.Kill(guards[0].Id);
+        f.Kill(guards[1].Id);
+        Assert.Throws<InvalidDataException>(() => f.Missions.Gate(pilot, gate.Id));
+        f.Kill(guards[2].Id);
+        var destination = f.Missions.Gate(pilot, gate.Id).Destination;
+        f.Missions.Arrive(offer.SystemId, destination);
+        PlaceInGatedMission(f, offer.SystemId, destination);
+        Assert.Equal(MissionObjectiveKind.Fetch, Track(destination));
+        var enemies = GatedMissionWave(f, offer.Id, 1);
+        Assert.Equal(2, enemies.Count(m => m.TypeId == rookie));
+        var leader = Assert.Single(enemies, m => m.TypeId == fighter);
+        var galin = Assert.Single(enemies, m => m.TypeId == paladin);
+        Assert.Equal("Galin Famis", live.Economy.Inspect(world => world.Set<WorldNpc>().Find(galin.Id)!.Name));
+        Assert.Equal("Mercenary Leader", live.Economy.Inspect(world => world.Set<WorldNpc>().Find(leader.Id)!.Name));
+        Assert.Empty(GatedMissionWave(f, offer.Id, 2));
+        Advance(5);
+        var reinforcements = GatedMissionWave(f, offer.Id, 2);
+        Assert.Equal(3, reinforcements.Count(m => m.TypeId == rookie));
+        var loot = f.Services.GetRequiredService<IWrecks>();
+        foreach (var member in enemies.Concat(reinforcements).Where(m => m.Id != galin.Id))
+        {
+            f.Kill(member.Id);
+        }
+        Assert.False(Current(f).CombatComplete);
+        Assert.DoesNotContain(loot.List(offer.SystemId, f.Clock.Now), item => JetcanRules.IsJetcan(item.Id));
+        f.Kill(galin.Id);
+        Assert.True(Current(f).CombatComplete);
+        Assert.False(Current(f).ObjectiveComplete);
+        var can = Assert.Single(loot.List(offer.SystemId, f.Clock.Now), item => JetcanRules.IsJetcan(item.Id));
+        PlaceInGatedMission(f, offer.SystemId, can.Position);
+        var cargo = Assert.Single(loot.Read(pilot, can.Id, f.Clock.Now).Items);
+        Assert.Equal(formula, cargo.TypeId);
+        Assert.Equal(1, cargo.Quantity);
+        loot.Take(pilot, f.Context.Pilot.ShipId, can.Id, [cargo.Id], null, f.Clock.Now);
+        Assert.Equal(MissionObjectiveKind.ReturnCargo, Track(can.Position));
+        f.Dock(MissionFixture.StationId);
+        var result = f.Missions.Act(pilot, offer.Agent.Id, MissionAction.Complete, offer.Id);
+        Assert.Equal(MissionState.Completed, result.Offer!.State);
+        Assert.Empty(f.Missions.Sites(offer.SystemId));
     }
 
     private static MissionFixture Create(

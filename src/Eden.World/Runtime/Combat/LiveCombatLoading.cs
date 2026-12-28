@@ -204,7 +204,7 @@ internal sealed partial class LiveCombatRuntime
             RepairState = new(npc.ShieldRepairAt, npc.ArmorRepairAt, npc.RepairRevision),
             ElectronicWarfare = profile.ElectronicWarfare,
             IncomingElectronicWarfare = effects,
-            Transit = mining?.Transit(npc) ?? CombatAnomalyStore.DrifterTransit(world, npc) ?? PilotMissionStore.RescueTransit(npc),
+            Transit = mining?.Transit(npc) ?? CombatAnomalyStore.DrifterTransit(world, npc) ?? PilotMissionStore.DepartureTransit(npc),
             Activity = mining?.Activity(
                 npc,
                 attributes.GetValueOrDefault(DogmaAttributeId.BehaviorMiningDuration),
