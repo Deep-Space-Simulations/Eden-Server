@@ -16,7 +16,47 @@ import zlib
 
 PINNED_SHA256 = '37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368'
 PYTHON_SHA256 = '1266e119d5db70281831f06049faa2694e658a68d504e0cc5680ec5726ba3aa2'
+FITTING_MODULE = 'objectives/client/objective_task/fitting.pyj'
 WRAPPERS = {
+    FITTING_MODULE: ('<module>.FitWeaponTask._update', '''
+def _update(self, type_id=None):
+    def _eden_original(self, type_id=None):
+        pass
+    revision = object()
+    self._eden_fit_revision = revision
+    ship = session.shipid
+    _eden_original(self, type_id)
+    if type_id or self.completed or not ship:
+        return
+
+    def current():
+        return (self._eden_fit_revision is revision and self.is_active
+                and not self.completed and session.shipid == ship)
+
+    def check():
+        if not current():
+            return True
+        try:
+            inventory = sm.GetService('invCache').GetInventoryFromId(ship)
+            armed = any(evetypes.IsWeaponModule(item.typeID) for item in inventory.ListHardwareModules())
+        except Exception:
+            # Inventory may not be bound yet during character selection.
+            return False
+        if armed and current():
+            self.completed = True
+        return armed
+
+    def retry():
+        import blue
+        for delay in (150, 500, 1500):
+            blue.pyos.synchro.SleepWallclock(delay)
+            if check():
+                break
+
+    if not check():
+        import uthread
+        uthread.new(retry)
+'''),
     'logmodule/__init__.pyj': ('_LogException', '''
 def _LogException(exc_info, extraText, channel, toConsole, toLogServer, toAlertSvc, toMsgWindow, severity, show_locals):
     try:
@@ -248,7 +288,7 @@ def run_compiler(root, work, worker, python2):
 
 
 def build(root, overlay, output, mods=None):
-    root, overlay, output = root.resolve(), overlay.resolve(), output.resolve()
+    root, output = root.resolve(), output.resolve()
     if output.is_relative_to(root):
         raise ValueError('Skill package output must be outside the source client')
     archive = root / 'tq/code.ccp'
@@ -257,23 +297,29 @@ def build(root, overlay, output, mods=None):
     if archive is None:
         raise ValueError('Select an unchanged build-3662168 code.ccp or .eden-original-code.ccp')
     python2 = os.environ.get('EDEN_PYTHON2') or ('python2.7' if os.name != 'nt' else None)
-    source = 'DATA_JSON = ' + repr(overlay.read_text(encoding='utf-8')) + '\n'
-    source += Path(__file__).with_name('skill_client_overlay.py').read_text(encoding='utf-8')
+    source = ''
+    if overlay is not None:
+        source = 'DATA_JSON = ' + repr(overlay.read_text(encoding='utf-8')) + '\n'
+        source += Path(__file__).with_name('skill_client_overlay.py').read_text(encoding='utf-8')
+    elif mods is not None:
+        raise ValueError('Mods require an overlay')
     extra_sources = mod_sources(mods)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='eden-skill-compile-', dir=output.parent) as folder:
         work = Path(folder)
 
-        patched = {name: work / ('native-' + str(index)) for index, name in enumerate(WRAPPERS)}
+        wrappers = WRAPPERS if overlay is not None else {FITTING_MODULE: WRAPPERS[FITTING_MODULE]}
+        patched = {name: work / ('native-' + str(index)) for index, name in enumerate(wrappers)}
         jobs = []
         with zipfile.ZipFile(archive) as original:
-            for name, (function, wrapper) in WRAPPERS.items():
+            for name, (function, wrapper) in wrappers.items():
                 path = patched[name]
                 path.write_bytes(zlib.decompress(original.read(name)))
                 jobs.append((path.name, function, wrapper))
-            path = patched[GEOGRAPHY_MODULE] = work / 'native-geography'
-            path.write_bytes(zlib.decompress(original.read(GEOGRAPHY_MODULE)))
-            jobs.extend((path.name, name, wrapper) for name, wrapper in GEOGRAPHY_WRAPPERS.items())
+            if overlay is not None:
+                path = patched[GEOGRAPHY_MODULE] = work / 'native-geography'
+                path.write_bytes(zlib.decompress(original.read(GEOGRAPHY_MODULE)))
+                jobs.extend((path.name, name, wrapper) for name, wrapper in GEOGRAPHY_WRAPPERS.items())
             if extra_sources:
                 path = patched[NEOCOM_MODULE] = work / 'native-neocom'
                 path.write_bytes(zlib.decompress(original.read(NEOCOM_MODULE)))
@@ -336,15 +382,18 @@ for path, name, source in EXTRA_COMPILATIONS:
                     raise ValueError('A mod module overlaps the original archive')
                 target.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)),
                                 zlib.compress((work / path).read_bytes()))
-            target.writestr(zipfile.ZipInfo('eden_skill_overlay.pyj', (1980, 1, 1, 0, 0, 0)),
-                            zlib.compress((work / 'eden_skill_overlay.pyj').read_bytes()))
+            if overlay is not None:
+                target.writestr(zipfile.ZipInfo('eden_skill_overlay.pyj', (1980, 1, 1, 0, 0, 0)),
+                                zlib.compress((work / 'eden_skill_overlay.pyj').read_bytes()))
     print('Skill client archive compiled successfully')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--client', type=Path, required=True)
-    parser.add_argument('--overlay', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--overlay', type=Path)
+    mode.add_argument('--fitting-only', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--mods', type=Path)
     args = parser.parse_args()
