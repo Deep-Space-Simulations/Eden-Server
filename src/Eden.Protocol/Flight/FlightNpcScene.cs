@@ -177,6 +177,8 @@ internal sealed class FlightNpcScene(
 
     private void UpdateMembership(IReadOnlyList<NpcContact> current)
     {
+        var added = current.Where(n => !_contactIndices.ContainsKey(n.Id)).ToArray();
+        bool reinforcements = added.Any(n => n.AnchorKind == NpcAnchorKind.Mission && n.Role == NpcRole.Pirate);
         foreach (var departed in Contacts.ExceptBy(current.Select(n => n.Id), n => n.Id))
         {
             if (departed.Activity is { } activity)
@@ -195,9 +197,19 @@ internal sealed class FlightNpcScene(
             {
                 effects.WarpEffect(departed.Id, false);
             }
-            update(new DestinyCommand.RemoveBall(departed.Id, encounters?.WasDestroyed(departed.Id) == true));
+            bool destroyed = encounters?.WasDestroyed(departed.Id) == true;
+            if (reinforcements && destroyed && departed is { AnchorKind: NpcAnchorKind.Mission, Role: NpcRole.Pirate })
+            {
+                // In 3662168, RemoveBall sends synchronous DoBallRemove before queued OnBallAdded runs.
+                // RemoveBalls preserves the explosion without closing the counter through that callback.
+                update(new DestinyCommand.TerminalPlayDestructionEffect(departed.Id));
+                update(new DestinyCommand.RemoveBall(departed.Id, false));
+            }
+            else
+            {
+                update(new DestinyCommand.RemoveBall(departed.Id, destroyed));
+            }
         }
-        var added = current.Where(n => !_contactIndices.ContainsKey(n.Id)).ToArray();
         if (added.Length > 0)
         {
             update(new DestinyCommand.AddBalls(Ballpark.AddNpcs(added, space.Stamp(clock))));

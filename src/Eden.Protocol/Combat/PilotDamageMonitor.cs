@@ -89,6 +89,18 @@ internal sealed class PilotDamageMonitor(
             {
                 context.NotificationsBeforeFlight.Add(new SelfDestructMessage(SelfDestructNotice.Completed, context.Pilot.ShipTypeId));
             }
+            else if (damage.Cause is PilotDamageCause.GateActivation or PilotDamageCause.GatePulse)
+            {
+                var hit = new IncomingCombatMessage(
+                    damage.Applied,
+                    CombatMessages.HitQuality(damage.Quality),
+                    damage.AttackerShipId,
+                    damage.WeaponType,
+                    0,
+                    damage.Damage
+                );
+                context.NotificationsBeforeFlight.Add(new DamageMessageNotification(hit));
+            }
             else
             {
                 context.NotificationsBeforeFlight.Add(new DamageMessageNotification(new PilotIncomingCombatMessage(damage)));

@@ -4,9 +4,13 @@ namespace Eden.Gameplay.Agents;
 
 public sealed record MissionTrackingTarget(int TypeId, long ItemId, SpacePosition Position);
 
+public sealed record MissionTrackingGate(long ItemId, SpacePosition RoomPosition);
+
 public sealed record MissionTrackingEntry(MissionOffer Offer, IReadOnlyList<SpacePosition> Rooms)
 {
     public IReadOnlyList<MissionTrackingTarget> Targets { get; init; } = [];
+    public MissionTrackingTarget? ApproachTarget { get; init; }
+    public IReadOnlyList<MissionTrackingGate> VisitRoomGates { get; init; } = [];
 }
 
 public enum MissionObjectiveKind
@@ -21,6 +25,10 @@ public enum MissionObjectiveKind
     ReturnCargo,
     Complete,
     TalkToAgent,
+    GoToGate,
+    Approach,
+    ActivateDisruptor,
+    ActivateArmorRepairer,
 }
 
 public sealed record MissionTrackerObjective(
@@ -29,7 +37,8 @@ public sealed record MissionTrackerObjective(
     int LocationId = 0,
     int TypeId = 0,
     int Quantity = 0,
-    long TargetId = 0
+    long TargetId = 0,
+    int? ObjectNameId = null
 );
 
 public sealed record MissionTrackingState(
@@ -40,6 +49,28 @@ public sealed record MissionTrackingState(
 
 public static class MissionTrackingRules
 {
+    // Build 3662168, Avenge a Fallen Comrade, Blood Raiders variant, object 583523.
+    public const int BloodHabitat = 1183;
+    public const int HabitatRoom = 13856;
+    public const int HabitatName = 149223;
+    public const int AngelOfMercyAmarr = 15107;
+
+    // Build 3662168, Amarr Soldier of Fortune part 3, client objective chain 33.
+    public const int UndividedAttentionAmarr = 15111;
+    public const int FleeingPirateType = 2010;
+    public const int WarpDisruptorGroup = 52;
+    public const int FriendInNeedAmarr = 15116;
+    public const int DamagedVesselType = 32471;
+    public const int RemoteArmorGroup = 325;
+
+    public static bool IsModuleLesson(int missionId) => missionId is UndividedAttentionAmarr or FriendInNeedAmarr;
+
+    // The Swap (Soldier of Fortune, part 1) uses objective chain 33 in all four empires.
+    public static bool TracksEntranceGate(int missionId) => missionId is BloodHabitat or 15102 or 15103 or 15104 or 15105;
+
+    // Build 3662168, Enforcer part 10, mission graph 344 and objective chain 32.
+    public static bool IsCashFlowFinale(int missionId) => missionId is 3149 or 3150 or 3151 or 3152;
+
     public static MissionTrackingState Read(MissionTrackingEntry entry, int systemId, long? stationId, SpacePosition? position)
     {
         var offer = entry.Offer;
@@ -137,24 +168,62 @@ public static class MissionTrackingRules
                 inDungeon
             );
         }
+        if (TracksEntranceGate(offer.MissionId) && !offer.ObjectiveComplete && inDungeon && position is { } pointInRoom)
+        {
+            var entrance = entry.VisitRoomGates.FirstOrDefault(g => g.RoomPosition.DistanceTo(pointInRoom) <= MissionRules.ArrivalRange);
+            if (entrance is not null)
+            {
+                var activateGate = new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: entrance.ItemId);
+                return new(activateGate, [activateGate, complete], true);
+            }
+        }
+        if (IsCashFlowFinale(offer.MissionId))
+        {
+            // GoToGate runs the guardian guide before the gate guide. DestroyAll starts conversation
+            // 3112 and lets the client follow the tower and then the capsule by type on the final grid.
+            var gate = position is { } location
+                ? entry.VisitRoomGates.FirstOrDefault(g => g.RoomPosition.DistanceTo(location) <= MissionRules.ArrivalRange)
+                : null;
+            var step = gate is null
+                ? new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id)
+                : new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: gate.ItemId);
+            if (offer.ObjectiveComplete)
+            {
+                return new(complete, [complete], inDungeon);
+            }
+            return inDungeon ? new(step, [step, complete], true) : new(travel, [travel, complete], false);
+        }
         if (offer.VisitObjective)
         {
-            // Fly to the stage's approach point. Without this the tracker fell through to
-            // DestroyAll and told the pilot to clear optional escorts that never end the stage.
-            var visit = new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
-            if (!offer.ObjectiveComplete)
+            if (
+                !offer.ObjectiveComplete
+                && inDungeon
+                && position is { } atRoom
+                && entry.VisitRoomGates.FirstOrDefault(gate => gate.RoomPosition.DistanceTo(atRoom) <= MissionRules.ArrivalRange)
+                    is { } gate
+            )
             {
-                return new(visit, [visit, complete], inDungeon);
+                var nextGate = new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: gate.ItemId);
+                return new(nextGate, [travel, nextGate, complete], inDungeon);
             }
-            var returnToAgent = new MissionTrackerObjective(
-                MissionObjectiveKind.Travel,
-                offer.Agent.Id,
-                offer.Agent.MissionLocationId ?? offer.Agent.StationId ?? offer.SystemId
-            );
-            bool atReturnAgent = offer.Agent.Space is { } returnAgent
-                ? FixedAgentRules.InRange(returnAgent, systemId, position)
-                : position is null && stationId == offer.Agent.StationId;
-            return new(atReturnAgent ? complete : returnToAgent, [visit, returnToAgent, complete], inDungeon);
+            if (entry.ApproachTarget is { } body)
+            {
+                var approach = new MissionTrackerObjective(
+                    MissionObjectiveKind.Approach,
+                    offer.Agent.Id,
+                    TypeId: body.TypeId,
+                    TargetId: body.ItemId
+                );
+                return new(
+                    offer.ObjectiveComplete ? complete
+                        : inDungeon ? approach
+                        : travel,
+                    [travel, approach, complete],
+                    inDungeon
+                );
+            }
+            // Build 3662168 uses the dungeon bookmark for TravelTo and the agent's return bookmark for AllObjectivesComplete.
+            return new(offer.ObjectiveComplete ? complete : travel, [travel, complete], inDungeon);
         }
         if (offer.ContainerObjective && offer.Retrieval is { } containerPickup)
         {
@@ -183,13 +252,38 @@ public static class MissionTrackingRules
                 inDungeon
             );
         }
+        if (IsModuleLesson(offer.MissionId))
+        {
+            bool repair = offer.MissionId == FriendInNeedAmarr;
+            int type = repair ? DamagedVesselType : FleeingPirateType;
+            var vessel = entry.Targets.FirstOrDefault(n => n.TypeId == type);
+            var activate = new MissionTrackerObjective(
+                repair ? MissionObjectiveKind.ActivateArmorRepairer : MissionObjectiveKind.ActivateDisruptor,
+                offer.Agent.Id,
+                TypeId: type,
+                TargetId: vessel?.ItemId ?? 0
+            );
+            if (offer.ObjectiveComplete)
+            {
+                return new(complete, [complete], inDungeon);
+            }
+            return inDungeon ? new(activate, [activate, complete], true) : new(travel, [travel, activate, complete], false);
+        }
         var destroy = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
         var target = position is { } at
             ? entry.Targets.FirstOrDefault(target => target.Position.DistanceTo(at) <= MissionRules.ArrivalRange)
             : null;
+        MissionTrackerObjective DestroyTarget(MissionTrackingTarget body) =>
+            new(
+                MissionObjectiveKind.Destroy,
+                offer.Agent.Id,
+                TypeId: body.TypeId,
+                TargetId: body.ItemId,
+                ObjectNameId: offer.MissionId == BloodHabitat ? HabitatName : null
+            );
         var combat = target is null
             ? destroy
-            : new MissionTrackerObjective(MissionObjectiveKind.Destroy, offer.Agent.Id, TypeId: target.TypeId, TargetId: target.ItemId);
+            : DestroyTarget(target);
         var fetch = offer.Retrieval is { } retrieval
             ? new MissionTrackerObjective(
                 MissionObjectiveKind.Fetch,
@@ -218,14 +312,7 @@ public static class MissionTrackingRules
                 : !inDungeon
                     ? travel
                     : combat;
-        var goals = entry
-            .Targets.Select(target => new MissionTrackerObjective(
-                MissionObjectiveKind.Destroy,
-                offer.Agent.Id,
-                TypeId: target.TypeId,
-                TargetId: target.ItemId
-            ))
-            .ToArray();
+        var goals = entry.Targets.Select(DestroyTarget).ToArray();
         List<MissionTrackerObjective> objectives = inDungeon ? [] : [travel];
         // A blanket DestroyAll and one Destroy per target both render with the same bookmark
         // header, so ship whichever is more specific instead of both.

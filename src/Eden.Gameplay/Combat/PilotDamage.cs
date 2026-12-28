@@ -36,6 +36,8 @@ public enum PilotDamageCause
 {
     Combat,
     SelfDestruct,
+    GateActivation,
+    GatePulse,
 }
 
 public sealed record PilotDamage(

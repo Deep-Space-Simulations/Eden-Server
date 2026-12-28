@@ -13,6 +13,15 @@ using Eden.Protocol.Targeting;
 
 namespace Eden.Protocol.Repair;
 
+internal sealed record RescueTargetInvulnerable : PilotNotification
+{
+    internal RescueTargetInvulnerable()
+        : base("OnRemoteMessage") { }
+
+    public override object?[] Arguments =>
+        ["CustomNotify", new Dictionary<string, object?> { ["notify"] = new BlueUnicode("Target is invulnerable.") }];
+}
+
 [Injectable(InjectionType.Scoped)]
 internal sealed class RemoteRepairHandler(
     TimeProvider clock,
@@ -145,6 +154,12 @@ internal sealed class RemoteRepairHandler(
         foreach (var cycle in _cycles.Values.ToArray())
         {
             var repair = cycle.Repair;
+            if (repair.RepeatCareerRepair && context.Flight.NpcInWarp(repair.TargetId))
+            {
+                context.Notifications.Add(new RescueTargetInvulnerable());
+                Stop(context, cycle);
+                continue;
+            }
             var target = context.Flight.FindTarget(repair.TargetId);
             if (
                 repair.ShipId != context.Pilot.ShipId
@@ -170,10 +185,16 @@ internal sealed class RemoteRepairHandler(
                 if (repair.CareerTarget)
                 {
                     repairing.CompleteCareer(cycle.PilotId, repair, Now());
-                    Stop(context, cycle);
-                    continue;
+                    if (!repair.RepeatCareerRepair)
+                    {
+                        Stop(context, cycle);
+                        continue;
+                    }
                 }
-                repairing.Complete(cycle.PilotId, repair.Module.ItemId, Now());
+                else
+                {
+                    repairing.Complete(cycle.PilotId, repair.Module.ItemId, Now());
+                }
                 if (!context.Flight.Cloaked && !cycle.Stopping && !cycle.FuelDepleted && cycle.Repeats > 0)
                 {
                     Start(context, repair.Module.ItemId, repair.Module.Effect, repair.TargetId, cycle.Repeats - 1, cycle);

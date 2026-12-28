@@ -1,10 +1,12 @@
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Agents;
 using Eden.Protocol.PilotSessions;
 
 namespace Eden.Protocol.Exploration;
@@ -29,6 +31,46 @@ internal sealed class CombatAnomalyHandler(
     private IReadOnlyList<CombatAnomaly> _signatures = [];
     private IReadOnlyList<DedEscalation>? _journal;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    private long? _alarmGate;
+    internal long? NextGateAlarm { get; private set; }
+
+    internal PilotNotification? PollGateAlarm(PilotCallContext context, IReadOnlyList<MissionSite>? currentSites = null)
+    {
+        const long interval = 500 * TimeSpan.TicksPerMillisecond;
+        if (
+            context.Selected
+            && context.Flight.CanTarget
+            && context.Pilot.ShipGroupId != FleetDefinitions.CapsuleGroup
+            && context.Pilot.Position is { } position
+        )
+        {
+            foreach (var site in currentSites ?? missions.Sites(context.Pilot.SystemId))
+            {
+                if (
+                    site.DungeonId != MissionRules.SmugglerGateDungeon
+                    || site.PilotId != context.Pilot.PilotId
+                    || site.CareerHazard is not { } gate
+                    || !gate.Contains(position)
+                )
+                {
+                    continue;
+                }
+                long now = Now;
+                if (_alarmGate == gate.ObjectId && NextGateAlarm > now)
+                {
+                    return null;
+                }
+                // Never replay missed sounds after a slow frame.
+                _alarmGate = gate.ObjectId;
+                NextGateAlarm = now + interval;
+                return new SmugglerGateAlarm();
+            }
+        }
+        _alarmGate = null;
+        NextGateAlarm = null;
+        return null;
+    }
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -94,6 +136,7 @@ internal sealed class CombatAnomalyHandler(
     {
         if (!context.Selected)
         {
+            NextGateAlarm = null;
             return;
         }
         probes?.Advance(context);
@@ -120,13 +163,46 @@ internal sealed class CombatAnomalyHandler(
         // Explicit scanner subscriptions still receive their normal directory updates.
         if (context.Pilot.Position is null && _system != system)
         {
+            NextGateAlarm = null;
             TrackDungeon(context, null, [], []);
             context.Flight.RefreshAnomalies([]);
             return;
         }
         var position = context.Pilot.Position;
         var missionSites = missions.Sites(system).Where(s => !s.Private || s.PilotId == context.Pilot.PilotId).ToArray();
-        bool missionSceneChanged =
+        // Graph 610 samples hostile balls once after WarpFinished. Seed the guarded room on
+        // final approach so its AddBalls reaches the client before the warp stop effect.
+        if (
+            position is not null
+            && context.Flight.InBallpark
+            && !context.Flight.Cloaked
+            && context.Flight.WarpArrivalPosition is { } destination
+            && position.DistanceTo(destination) <= MissionRules.ArrivalRange
+            && Array.Find(
+                missionSites,
+                site =>
+                    !site.Started
+                    && site.PilotId == context.Pilot.PilotId
+                    && site.Position.DistanceTo(destination) <= MissionRules.ArrivalRange
+                    && site.Position.DistanceTo(position) <= MissionRules.ArrivalRange
+                    && (site.RoomId == MissionTrackingRules.HabitatRoom || site.Gates.Any(gate => gate.RequiresClear))
+            )
+                is { } guarded
+            && missions
+                .Tracking(guarded.PilotId)
+                .Any(entry =>
+                    entry.Offer.Id == guarded.Id
+                    && (guarded.RoomId == MissionTrackingRules.HabitatRoom
+                        ? entry.Offer.MissionId == MissionTrackingRules.BloodHabitat
+                        : MissionTrackingRules.IsCashFlowFinale(entry.Offer.MissionId))
+                )
+        )
+        {
+            missions.Arrive(system, guarded.Position);
+        }
+        bool missionSceneChanged = false;
+        MissionSite? visited = null;
+        if (
             context.Flight.CanTarget
             && position is not null
             && Array.Find(
@@ -139,7 +215,12 @@ internal sealed class CombatAnomalyHandler(
                     )
             )
                 is { } visit
-            && missions.VisitCareerSite(context.Pilot.PilotId, system, visit.Id);
+            && missions.VisitCareerSite(context.Pilot.PilotId, system, visit.Id)
+        )
+        {
+            missionSceneChanged = true;
+            visited = visit;
+        }
         if (context.Flight.CanUseSelfModules && !context.Flight.InWarp && position is not null)
         {
             long pilotId = context.Pilot.PilotId;
@@ -163,9 +244,23 @@ internal sealed class CombatAnomalyHandler(
                 }
             }
         }
+        long? destroyedId = null;
         if (missionSceneChanged)
         {
             missionSites = missions.Sites(system).Where(s => !s.Private || s.PilotId == context.Pilot.PilotId).ToArray();
+            // Cash Flow 8 and Angel of Mercy consume their visit target. Compare the room before filtering by visibility.
+            if (
+                visited?.CareerVisit is { } target
+                && Array.Find(missionSites, s => s.Id == visited.Id && s.RoomId == visited.RoomId) is { } room
+                && room.Objects.All(o => o.Id != target.ObjectId)
+            )
+            {
+                destroyedId = target.ObjectId;
+            }
+        }
+        if (PollGateAlarm(context, missionSites) is { } alarm)
+        {
+            context.Notifications.Add(alarm);
         }
         var training = missionSites
             .Where(site => site.PilotId == context.Pilot.PilotId)
@@ -195,7 +290,8 @@ internal sealed class CombatAnomalyHandler(
                     )
                 )
                 .Concat(position is null ? [] : missionSites.Select(site => site.PublicBeacon).OfType<StaticSpaceObject>())
-                .ToArray()
+                .ToArray(),
+            destroyedId
         );
         if (_system != system)
         {
@@ -301,6 +397,14 @@ internal sealed class CombatAnomalyHandler(
             {
                 // The client needs the room in its tracker before the gate appears in the ballpark.
                 context.NotificationsBeforeFlight.Add(new EnteringMissionDungeon(entered));
+                if (entered.AgentMessage is { } message)
+                {
+                    context.Notifications.Add(new IncomingAgentMessage(message));
+                }
+                if (entered.Transmission is { } transmission)
+                {
+                    context.Notifications.Add(new IncomingMissionRoomTransmission(transmission, context.LanguageId));
+                }
             }
             else if (ghost is not null)
             {
@@ -315,4 +419,10 @@ internal sealed class CombatAnomalyHandler(
         }
         _ghostCountdown = ghost?.GhostCountdownEnd;
     }
+}
+
+internal sealed record SmugglerGateAlarm() : PilotNotification("OnDungeonTriggerAudio")
+{
+    // Build 3662168 triggerMgr.pyj passes the event name directly to SendUIEvent.
+    public override object?[] Arguments => [MissionRules.SmugglerGateDungeon, "dungeon_trigger_uiwarning01_play"];
 }

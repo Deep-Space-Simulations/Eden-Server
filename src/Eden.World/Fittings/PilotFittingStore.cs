@@ -52,6 +52,16 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         (catalog, type) =>
         {
             var values = catalog.FittingAttributes(type).ToImmutableDictionary();
+            // The four named Cash Flow stasis towers in graph 344 have 600 shield HP but no recharge
+            // duration in build 3662168. A positive capacity would refill completely before each hit.
+            const int devoutTower = 64141;
+            const int wolfTower = 64145;
+            const int steonTower = 64149;
+            const int tahamarTower = 64153;
+            if (type is devoutTower or wolfTower or steonTower or tahamarTower)
+            {
+                values = values.SetItem(DogmaAttributeId.ShieldCapacity, 0);
+            }
             return
                 !values.ContainsKey(DogmaAttributeId.SignatureRadius)
                 && catalog.Read(CatalogData.Client.Dogmaattributes, (long)DogmaAttributeId.SignatureRadius)?.DefaultValue

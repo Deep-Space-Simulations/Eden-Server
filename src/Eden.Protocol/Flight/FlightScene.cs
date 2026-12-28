@@ -215,6 +215,7 @@ internal sealed class FlightScene(
                         || o.GroupId == Eden.Gameplay.Sovereignty.SovereigntyWarfareRules.CommandNodeGroupId
                         || o.CynoDeployable is not null
                         || HackingRules.IsContainer(o.Id)
+                        || MissionContainerRules.IsContainer(o.Id) && o.HackingState is not null
                         || IncursionObjectIds.IsArray(o.Id)
                     )
                 )
@@ -538,7 +539,7 @@ internal sealed class FlightScene(
         _wrecks = current;
     }
 
-    internal void RefreshAnomalies(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> objects)
+    internal void RefreshAnomalies(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> objects, long? destroyedId = null)
     {
         if (_anomalies.SequenceEqual(objects))
         {
@@ -553,6 +554,10 @@ internal sealed class FlightScene(
         }
         foreach (var removed in previous.ExceptBy(objects.Select(o => o.Id), o => o.Id))
         {
+            if (removed.Id == destroyedId)
+            {
+                update(new DestinyCommand.TerminalPlayDestructionEffect(removed.Id));
+            }
             update(new DestinyCommand.RemoveBall(removed.Id, false));
         }
         var before = previous.ToDictionary(o => o.Id);

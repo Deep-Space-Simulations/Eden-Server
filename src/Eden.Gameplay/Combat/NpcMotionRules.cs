@@ -9,6 +9,7 @@ public static class NpcMotionRules
 {
     public static bool IsStationary(int groupId, NpcRole role) =>
         groupId is NpcEncounterDefinitions.SentryGroup or NpcEncounterDefinitions.OverseerSentryGroup
+        || groupId == NpcEncounterDefinitions.MissionCapsuleGroup && role == NpcRole.Pirate
         || role is NpcRole.MissionStructure or NpcRole.MilitiaHub or NpcRole.MilitiaObjective or NpcRole.Sentry;
 
     public static SpacePosition CoastVelocity(SpacePosition velocity) => StopMotion.InitialVelocity(velocity);

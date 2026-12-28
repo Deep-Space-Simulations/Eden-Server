@@ -7,6 +7,12 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Agents;
 
+internal sealed record IncomingAgentMessage(MissionAgentMessage Message) : PilotNotification("OnIncomingAgentMessage")
+{
+    // AgentTransmissionWindow passes (localization ID, mission content ID) to Agents.ProcessMessage.
+    public override object?[] Arguments => [Message.AgentId, new object?[] { Message.MessageId, null }];
+}
+
 internal sealed record MissionEntryPoint(SpacePosition Position) : BlueModel
 {
     public override object ToBlue() => new object?[] { Position.X, Position.Y, Position.Z };
@@ -140,7 +146,7 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
         object?[] message =
             ReplayConfirmation is { } confirmation ? [ConfirmArcRestart, confirmation.EntryMissionId]
             : Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentMessageId ?? AgentSays(offer), offer.MissionId]
-            : [Greeting, null];
+            : [AgentMessageId ?? (object)Greeting, null];
         return new object?[] { new object?[] { message, actions }, last };
     }
 
@@ -343,6 +349,10 @@ internal sealed record MissionObjectives(MissionOffer Offer, long Now) : BlueMod
                 ["objectiveCompleted"] = combatComplete ? 1 : null,
                 ["optional"] = false,
             };
+            if (Offer.DungeonBriefingId is > 0 and long briefingId)
+            {
+                dungeon["briefingMessage"] = new object?[] { briefingId, Offer.MissionId };
+            }
             // Pinned agentDialogueUtil._ProcessDungeonData branches on key presence:
             // shipRestrictions must be an integer index, and completionStatus=0
             // marks a failed, struck-out site. Omit unavailable optional values.

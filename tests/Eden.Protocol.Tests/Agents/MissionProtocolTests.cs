@@ -436,7 +436,13 @@ public sealed class MissionProtocolTests
     public void CombatObjectiveOmitsUnavailableNativeOptionalFieldsAndOnlyReportsSettledCompletion(bool completed)
     {
         using MissionFixture f = new(division: MissionRules.SecurityDivision);
-        var offer = f.Request() with { ObjectiveComplete = completed, EnemyFactionId = 0, HasShipRestrictions = false };
+        var offer = f.Request() with
+        {
+            ObjectiveComplete = completed,
+            EnemyFactionId = 0,
+            HasShipRestrictions = false,
+            DungeonBriefingId = null,
+        };
         var objectives = BlueRead.Fields(MissionFixture.Reply(new MissionObjectives(offer, f.Clock.Now)));
         var dungeon = BlueRead.Fields(Assert.Single(Assert.IsType<List<object?>>(objectives["dungeons"])));
         // The native renderer branches on key presence, then uses restrictions as
@@ -780,6 +786,7 @@ public sealed class MissionProtocolTests
         var objectives = BlueRead.Fields(MissionFixture.Reply(f.Call(service, "GetMissionObjectiveInfo", [])));
         var dungeon = BlueRead.Fields(Assert.Single(Assert.IsType<List<object?>>(objectives["dungeons"])));
         Assert.Equal(188L, dungeon["dungeonID"]);
+        Assert.Equal(new object?[] { 114632L, (long)offer.MissionId }, Assert.IsType<object?[]>(dungeon["briefingMessage"]));
         Assert.Null(dungeon["objectiveCompleted"]);
         Assert.Equal(30000142L, BlueRead.Fields(dungeon["location"])["solarsystemID"]);
         // Docking rejects the actual warp through the ordinary flight owner.

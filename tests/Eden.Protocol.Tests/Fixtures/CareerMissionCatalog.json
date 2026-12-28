@@ -2,6 +2,14 @@
   "build": 3662168,
   "systems": [
     {
+      "id": 30000185,
+      "name": "Airaken",
+      "constellationId": 20000026,
+      "constellationName": "Aulari",
+      "regionId": 10000002,
+      "regionName": "The Forge"
+    },
+    {
       "id": 30011392,
       "name": "Jouvulen",
       "constellationId": 20000201,
@@ -29902,6 +29910,34 @@
       "attributes": []
     },
     {
+      "id": 26934,
+      "name": "Mission Generic Medium Wreck",
+      "groupId": 186,
+      "groupName": "Wreck",
+      "categoryId": 2,
+      "mass": 10000.0,
+      "radius": 14.0,
+      "capacity": 27500.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 1500.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 5000.0
+        },
+        {
+          "id": 901,
+          "value": 20.0
+        }
+      ]
+    },
+    {
       "id": 26935,
       "name": "Mission Generic Small Wreck",
       "groupId": 186,
@@ -31863,12 +31899,67 @@
       "attributes": []
     },
     {
+      "id": 28361,
+      "name": "Drone Synaptic Relay Wiring",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 0.5,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
       "id": 28362,
       "name": "Drone Capillary Fluid",
       "groupId": 886,
       "groupName": "Rogue Drone Components",
       "categoryId": 4,
       "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28363,
+      "name": "Drone Cerebral Fragment",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28364,
+      "name": "Drone Tactical Limb",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28365,
+      "name": "Drone Epidermal Shielding Chunk",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 5.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28366,
+      "name": "Drone Coronary Unit",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
       "radius": 1.0,
       "capacity": 0.0,
       "attributes": []
@@ -34593,6 +34684,178 @@
         {
           "id": 903,
           "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 32348,
+      "name": "Agent Rulie Isoryn",
+      "groupId": 1006,
+      "groupName": "Mission Faction Cruiser",
+      "categoryId": 11,
+      "mass": 11750000.0,
+      "radius": 553.0,
+      "capacity": 6000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 3000.0
+        },
+        {
+          "id": 37,
+          "value": 115.0
+        },
+        {
+          "id": 55,
+          "value": 346250.0
+        },
+        {
+          "id": 70,
+          "value": 0.93
+        },
+        {
+          "id": 79,
+          "value": 9000.0
+        },
+        {
+          "id": 136,
+          "value": 1.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 208,
+          "value": 0.0
+        },
+        {
+          "id": 209,
+          "value": 0.0
+        },
+        {
+          "id": 210,
+          "value": 0.0
+        },
+        {
+          "id": 211,
+          "value": 13.0
+        },
+        {
+          "id": 217,
+          "value": 395.0
+        },
+        {
+          "id": 246,
+          "value": 395.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 2000.0
+        },
+        {
+          "id": 265,
+          "value": 5000.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.65
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 271,
+          "value": 1.0
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 70000.0
+        },
+        {
+          "id": 456,
+          "value": 7.0
+        },
+        {
+          "id": 457,
+          "value": 9.0
+        },
+        {
+          "id": 479,
+          "value": 625000.0
+        },
+        {
+          "id": 482,
+          "value": 625.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 508,
+          "value": 65.0
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 250.0
+        },
+        {
+          "id": 562,
+          "value": 0.01
+        },
+        {
+          "id": 665,
+          "value": 90000.0
+        },
+        {
+          "id": 798,
+          "value": 2.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1766,
+          "value": 28.0
         }
       ]
     },
@@ -190454,6 +190717,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 228370,
+      "data": {
+        "language": "en-us",
+        "text": "Rulie Isoryn",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 231474,
       "data": {
         "language": "en-us",
@@ -199481,6 +199754,38 @@
     },
     {
       "dataset": "client/npccharacters",
+      "key": 3015787,
+      "data": {
+        "startDate": "2003-12-04 16:29:00",
+        "perception": 3,
+        "corporationID": 1000130,
+        "ancestryID": 17,
+        "bloodlineID": 8,
+        "ceo": 0,
+        "gender": 0,
+        "memory": 7,
+        "stationID": 60012670,
+        "agent": {
+          "agentType": 2,
+          "agentLevel": 1,
+          "agentDivisionID": 24,
+          "agentLocateCharacter": 0
+        },
+        "deleted": 0,
+        "charisma": 10,
+        "schoolID": 20,
+        "willpower": 6,
+        "uniqueName": 1,
+        "intelligence": 8,
+        "specialityID": 82,
+        "nameID": 228370,
+        "employmentRecord": 0,
+        "raceID": 8,
+        "careerID": 81
+      }
+    },
+    {
+      "dataset": "client/npccharacters",
       "key": 3018920,
       "data": {
         "startDate": "2007-03-20 14:04:00",
@@ -207755,6 +208060,99 @@
     },
     {
       "dataset": "client/npccorporations",
+      "key": 1000130,
+      "data": {
+        "taxRate": 0.0,
+        "tickerName": "SEVE",
+        "raceID": 8,
+        "iconID": 1546,
+        "factionID": 500016,
+        "hasPlayerPersonnelManager": 0,
+        "size": "M",
+        "memberLimit": -1,
+        "minSecurity": 1.0,
+        "corporationTrades": {
+          "3713": -0.567177587131337,
+          "61654": -0.1,
+          "89609": 0.0833333333333,
+          "89610": 0.0833333333333,
+          "89611": 0.0833333333333,
+          "61656": -0.1,
+          "89632": 0.0833333333333,
+          "89634": 0.0833333333333,
+          "89635": 0.0833333333333,
+          "89636": 0.0833333333333,
+          "43": 0.11921517947841892,
+          "61655": -0.1,
+          "90566": -1.0,
+          "62031": -0.1,
+          "62032": -0.1,
+          "62033": -0.1,
+          "62034": -0.1,
+          "62035": -0.1,
+          "62036": -0.1,
+          "62037": -0.1,
+          "62038": -0.1,
+          "62039": -0.1,
+          "62040": -0.1,
+          "60633": -0.1,
+          "62042": -0.1,
+          "62043": -0.1,
+          "62044": -0.1,
+          "62045": -0.1,
+          "62055": -0.1,
+          "62056": -0.1,
+          "62057": -0.1,
+          "33517": 0.083,
+          "11129": 0.035365425363250755,
+          "11130": 0.035365425363250755
+        },
+        "enemyID": 1000161,
+        "shares": 6184368688,
+        "friendID": 1000115,
+        "uniqueName": 1,
+        "minimumJoinStanding": 1,
+        "nameID": 61286,
+        "mainActivityID": 14,
+        "sendCharTerminationMessage": 0,
+        "deleted": 0,
+        "allowedMemberRaces": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "lpOfferTables": [
+          38,
+          59,
+          62,
+          101,
+          106
+        ],
+        "sizeFactor": 1.5,
+        "extent": "G",
+        "initialPrice": 80,
+        "descriptionID": 61104,
+        "divisions": {
+          "24": {
+            "divisionNumber": 2,
+            "leaderID": 3010166,
+            "size": 34
+          },
+          "22": {
+            "divisionNumber": 1,
+            "leaderID": 3013974,
+            "size": 65
+          }
+        },
+        "publicShares": 0,
+        "stationID": 60012595,
+        "ceoID": 3004525,
+        "solarSystemID": 30001978
+      }
+    },
+    {
+      "dataset": "client/npccorporations",
       "key": 1000134,
       "data": {
         "taxRate": 0.0,
@@ -212642,6 +213040,16 @@
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
           "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 32348,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": -11.0
         }
       }
     },
@@ -243902,6 +244310,31 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 26934,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 1500.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 901,
+            "value": 20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 26935,
       "data": {
         "dogmaAttributes": [
@@ -248630,6 +249063,175 @@
           {
             "attributeID": 903,
             "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 32348,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 37,
+            "value": 115.0
+          },
+          {
+            "attributeID": 55,
+            "value": 346250.0
+          },
+          {
+            "attributeID": 70,
+            "value": 0.93
+          },
+          {
+            "attributeID": 79,
+            "value": 9000.0
+          },
+          {
+            "attributeID": 136,
+            "value": 1.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 208,
+            "value": 0.0
+          },
+          {
+            "attributeID": 209,
+            "value": 0.0
+          },
+          {
+            "attributeID": 210,
+            "value": 0.0
+          },
+          {
+            "attributeID": 211,
+            "value": 13.0
+          },
+          {
+            "attributeID": 217,
+            "value": 395.0
+          },
+          {
+            "attributeID": 246,
+            "value": 395.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.65
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 271,
+            "value": 1.0
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 70000.0
+          },
+          {
+            "attributeID": 456,
+            "value": 7.0
+          },
+          {
+            "attributeID": 457,
+            "value": 9.0
+          },
+          {
+            "attributeID": 479,
+            "value": 625000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 625.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 508,
+            "value": 65.0
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 250.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.01
+          },
+          {
+            "attributeID": 665,
+            "value": 90000.0
+          },
+          {
+            "attributeID": 798,
+            "value": 2.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1766,
+            "value": 28.0
           }
         ],
         "dogmaEffects": []
@@ -258338,6 +258940,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 26934,
+      "data": {
+        "descriptionID": 82333,
+        "typeID": 26934,
+        "graphicID": 3116,
+        "capacity": 27500.0,
+        "typeNameID": 71173,
+        "published": 0,
+        "radius": 14.0,
+        "volume": 27500.0,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 186
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 26935,
       "data": {
         "descriptionID": 82334,
@@ -258792,6 +259412,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 28361,
+      "data": {
+        "descriptionID": 91943,
+        "typeID": 28361,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101942,
+        "iconID": 3333,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.01,
+        "mass": 0.5,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 28362,
       "data": {
         "descriptionID": 94018,
@@ -258804,6 +259443,82 @@
         "marketGroupID": 1906,
         "volume": 0.02,
         "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28363,
+      "data": {
+        "descriptionID": 91940,
+        "typeID": 28363,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101939,
+        "iconID": 3335,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.03,
+        "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28364,
+      "data": {
+        "descriptionID": 91944,
+        "typeID": 28364,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101943,
+        "iconID": 3336,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.07,
+        "mass": 2.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28365,
+      "data": {
+        "descriptionID": 91942,
+        "typeID": 28365,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101941,
+        "iconID": 3337,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.1,
+        "mass": 5.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28366,
+      "data": {
+        "descriptionID": 91941,
+        "typeID": 28366,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101940,
+        "iconID": 3338,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.08,
+        "mass": 2.0,
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 886
@@ -259143,6 +259858,27 @@
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 306
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 32348,
+      "data": {
+        "descriptionID": 86566,
+        "typeID": 32348,
+        "graphicID": 20385,
+        "capacity": 6000.0,
+        "raceID": 8,
+        "isDynamicType": 0,
+        "typeNameID": 75763,
+        "published": 0,
+        "radius": 553.0,
+        "volume": 275000.0,
+        "wreckTypeID": 26934,
+        "mass": 11750000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1006
       }
     },
     {
@@ -267302,6 +268038,40 @@
         "name": {
           "en": "The Exam (10 of 10)"
         }
+      }
+    },
+    {
+      "dataset": "sde/npcCharacters",
+      "key": 3015787,
+      "data": {
+        "agent": {
+          "agentTypeID": 2,
+          "divisionID": 24,
+          "isLocator": false,
+          "level": 1
+        },
+        "ancestryID": 17,
+        "bloodlineID": 8,
+        "careerID": 81,
+        "ceo": false,
+        "corporationID": 1000130,
+        "gender": false,
+        "locationID": 60012670,
+        "name": {
+          "de": "Rulie Isoryn",
+          "en": "Rulie Isoryn",
+          "es": "Rulie Isoryn",
+          "fr": "Rulie Isoryn",
+          "ja": "ルライ・イソルリン",
+          "ko": "룰리 아이소린",
+          "ru": "Rulie Isoryn",
+          "zh": "尤莉·伊索"
+        },
+        "raceID": 8,
+        "schoolID": 20,
+        "specialityID": 82,
+        "startDate": "2003-12-04 16:29:00",
+        "uniqueName": true
       }
     },
     {
@@ -285500,6 +286270,220 @@
     },
     {
       "dataset": "sde/npcCorporations",
+      "key": 1000130,
+      "data": {
+        "allowedMemberRaces": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "ceoID": 3004525,
+        "corporationTrades": [
+          {
+            "_key": 43,
+            "_value": 0.11921517947841892
+          },
+          {
+            "_key": 3713,
+            "_value": -0.567177587131337
+          },
+          {
+            "_key": 11129,
+            "_value": 0.035365425363250755
+          },
+          {
+            "_key": 11130,
+            "_value": 0.035365425363250755
+          },
+          {
+            "_key": 33517,
+            "_value": 0.083
+          },
+          {
+            "_key": 60633,
+            "_value": -0.1
+          },
+          {
+            "_key": 61654,
+            "_value": -0.1
+          },
+          {
+            "_key": 61655,
+            "_value": -0.1
+          },
+          {
+            "_key": 61656,
+            "_value": -0.1
+          },
+          {
+            "_key": 62031,
+            "_value": -0.1
+          },
+          {
+            "_key": 62032,
+            "_value": -0.1
+          },
+          {
+            "_key": 62033,
+            "_value": -0.1
+          },
+          {
+            "_key": 62034,
+            "_value": -0.1
+          },
+          {
+            "_key": 62035,
+            "_value": -0.1
+          },
+          {
+            "_key": 62036,
+            "_value": -0.1
+          },
+          {
+            "_key": 62037,
+            "_value": -0.1
+          },
+          {
+            "_key": 62038,
+            "_value": -0.1
+          },
+          {
+            "_key": 62039,
+            "_value": -0.1
+          },
+          {
+            "_key": 62040,
+            "_value": -0.1
+          },
+          {
+            "_key": 62042,
+            "_value": -0.1
+          },
+          {
+            "_key": 62043,
+            "_value": -0.1
+          },
+          {
+            "_key": 62044,
+            "_value": -0.1
+          },
+          {
+            "_key": 62045,
+            "_value": -0.1
+          },
+          {
+            "_key": 62055,
+            "_value": -0.1
+          },
+          {
+            "_key": 62056,
+            "_value": -0.1
+          },
+          {
+            "_key": 62057,
+            "_value": -0.1
+          },
+          {
+            "_key": 89609,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89610,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89611,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89632,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89634,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89635,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 89636,
+            "_value": 0.0833333333333
+          },
+          {
+            "_key": 90566,
+            "_value": -1.0
+          }
+        ],
+        "deleted": false,
+        "description": {
+          "de": "Die Sisters of EVE sind eine humanitäre Hilfsorganisation, die auf Religion basiert. Die Schwestern betreiben viele Stationen außerhalb des imperialen Herrschaftsgebietes, auf denen bedürftige Raumfahrer Zuflucht suchen können. Die Schwestern führen ein wissenschaftliches Forschungsprojekt am EVE-Tor durch, von dem sie annehmen, es sei ein Übergang in den Himmel, weshalb sie darauf aus sind, ihm alle Geheimnisse zu entlocken.",
+          "en": "The Sisters of EVE are a humanitarian aid organization that is based on religion. The Sisters operate many stations outside empire space where weary travelers can seek refuge. SOE is also engaged in a scientific research project on the EVE gate, which they consider to be the gateway to heaven and are determined to unlock its secrets.",
+          "es": "Sisters of EVE es una organización religiosa de ayuda humanitaria. Gestiona muchas estaciones fuera del espacio imperial donde los viajeros cansados pueden buscar refugio. SOE también está inmersa en un proyecto de investigación científica sobre el Portal de EVE, que considera la puerta del cielo, y está decidida a desvelar sus secretos.",
+          "fr": "Les Sisters of EVE sont une organisation d'aide humanitaire d'origine religieuse. Elles gèrent de nombreuses stations implantées en dehors de l'espace impérial où les voyageurs las peuvent trouver refuge. Les SOE sont également impliquées dans un projet de recherche scientifique sur l'EVE Gate, qu'elles considèrent comme la porte des cieux et dont elles sont déterminées à percer les secrets.",
+          "ja": "シスターズオブイブは宗教系の人道支援団体だ。諸帝国領の外で多数のステーションを運営し、疲れた旅人が立ち寄って休める場所を提供している。またEVEゲートの科学的調査プロジェクトにも加わっている。それが天国への門だと信じ、なんとしても開く方法を見つけ出す所存なのだ。",
+          "ko": "시스터 오브 이브(SOE)는 종교를 바탕으로 한 인도주의적인 지원 단체입니다. SOE는 제국 지역 밖에서 여러 정거장을 운영하며, 지친 여행자들에게 피난처를 제공하고 있습니다. 이외에도 SOE는 이브 게이트에 관한 과학 연구 프로젝트에 참여 중입니다. SOE는 이 게이트웨이가 천국으로 가는 문이라고 믿고 있으며 그 비밀을 발견하게 되면 세간에 공개할 생각입니다.",
+          "ru": "Конгрегация сестёр-служительниц «Евы» ― религиозно-благотворительная организация. Во владении Конгрегации — множество станций на фронтире; странники всегда могут рассчитывать на укрытие в них. Конгрегация также принимает участие в научно-исследовательских проектах по изучению «Евы», стремясь раскрыть всё её секреты. Сёстры-служительницы «Евы» считают эту червоточину вратами в рай.",
+          "zh": "姐妹会是一个基于宗教的人道主义援救组织。姐妹会足迹遍布帝国空域外的许多空间站，在那里疲惫的游客可寻求庇护。姐妹会也参与了新伊甸之门的科学研究项目，他们认为这是通向天堂的入口，并决定揭开它的秘密。"
+        },
+        "divisions": [
+          {
+            "_key": 22,
+            "divisionNumber": 1,
+            "leaderID": 3013974,
+            "size": 65
+          },
+          {
+            "_key": 24,
+            "divisionNumber": 2,
+            "leaderID": 3010166,
+            "size": 34
+          }
+        ],
+        "enemyID": 1000161,
+        "extent": "G",
+        "factionID": 500016,
+        "friendID": 1000115,
+        "hasPlayerPersonnelManager": false,
+        "iconID": 1546,
+        "initialPrice": 80,
+        "lpOfferTables": [
+          38,
+          59,
+          62,
+          101,
+          106
+        ],
+        "mainActivityID": 14,
+        "memberLimit": -1,
+        "minSecurity": 1.0,
+        "minimumJoinStanding": 1,
+        "name": {
+          "de": "Sisters of EVE",
+          "en": "Sisters of EVE",
+          "es": "Sisters of EVE",
+          "fr": "Sisters of EVE",
+          "ja": "シスターズオブイブ",
+          "ko": "시스터 오브 이브",
+          "ru": "Sisters of EVE",
+          "zh": "姐妹会"
+        },
+        "raceID": 8,
+        "sendCharTerminationMessage": false,
+        "shares": 6184368688,
+        "size": "M",
+        "sizeFactor": 1.5,
+        "solarSystemID": 30001978,
+        "stationID": 60012595,
+        "taxRate": 0.0,
+        "tickerName": "SEVE",
+        "uniqueName": true
+      }
+    },
+    {
+      "dataset": "sde/npcCorporations",
       "key": 1000134,
       "data": {
         "allowedMemberRaces": [
@@ -301521,6 +302505,28 @@
     },
     {
       "dataset": "sde/npcStations",
+      "key": 60012670,
+      "data": {
+        "celestialIndex": 5,
+        "operationID": 32,
+        "orbitID": 40011666,
+        "orbitIndex": 1,
+        "ownerID": 1000130,
+        "position": {
+          "x": -421925560320.0,
+          "y": -48603832320.0,
+          "z": -752080035840.0
+        },
+        "reprocessingEfficiency": 0.5,
+        "reprocessingHangarFlag": 4,
+        "reprocessingStationsTake": 0.05,
+        "solarSystemID": 30000185,
+        "typeID": 1529,
+        "useOperationName": true
+      }
+    },
+    {
+      "dataset": "sde/npcStations",
       "key": 60015001,
       "data": {
         "celestialIndex": 3,
@@ -301952,6 +302958,18 @@
   ],
   "stations": [
     {
+      "id": 60012670,
+      "solarSystemId": 30000185,
+      "typeId": 1529,
+      "ownerId": 1000130,
+      "ownerName": "Sisters of EVE",
+      "operationId": 32,
+      "orbitId": 40011666,
+      "x": -421925560320.0,
+      "y": -48603832320.0,
+      "z": -752080035840.0
+    },
+    {
       "id": 60015001,
       "solarSystemId": 30011407,
       "typeId": 1529,
@@ -302193,6 +303211,28 @@
     }
   ],
   "celestials": [
+    {
+      "id": 40011651,
+      "solarSystemId": 30000185,
+      "typeId": 2016,
+      "groupId": 7,
+      "radius": 3650000.0,
+      "orbitId": 40011650,
+      "x": -17290902624.0,
+      "y": -1991835459.0,
+      "z": -49167905663.0
+    },
+    {
+      "id": 40011666,
+      "solarSystemId": 30000185,
+      "typeId": 14,
+      "groupId": 8,
+      "radius": 160000.0,
+      "orbitId": 40011665,
+      "x": -421925305151.0,
+      "y": -48603907773.0,
+      "z": -752080236748.0
+    },
     {
       "id": 40338802,
       "solarSystemId": 30045042,

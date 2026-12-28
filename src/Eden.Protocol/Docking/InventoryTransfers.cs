@@ -263,12 +263,17 @@ internal sealed class InventoryTransfers(
             {
                 InventoryChangesWire.NotifyItemChange(context, new(relocated[change.Item.Id], change.Previous), qaVoidCargo: qaVoidCargo);
             }
+            // The pinned client updates the inventory rows through OnItemsChanged, then scatters
+            // OnMultipleItemChange to tasks such as ItemInShipCargoTask.
+            bool missionCargoPickup = looting && flag == (int)InventoryFlag.Cargo && MissionContainerRules.IsContainer(source);
             foreach (var change in changes)
             {
                 InventoryChangesWire.NotifyItemChange(
                     context,
                     relocated.TryGetValue(change.Item.Id, out var detached) ? change with { Previous = detached } : change,
-                    qaVoidCargo: qaVoidCargo
+                    beforeFlight: false,
+                    qaVoidCargo: qaVoidCargo,
+                    notifyItemsChanged: missionCargoPickup && change.Item.LocationId == destination && change.Item.Quantity > 0
                 );
             }
             if (looting)

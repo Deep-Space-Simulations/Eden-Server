@@ -13,6 +13,9 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
+using Eden.Protocol.Exploration;
+using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Targeting;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.Server;
 using Eden.World.Agents;
@@ -30,6 +33,8 @@ public sealed class CareerIndustryTests
     private const int Entrepreneur = 25;
     private const int Producer = 27;
     private const int Caldari = 500001;
+    private const int Amarr = 500003;
+    private const int BloodRaiderDataStorage = 64877;
     private const int Miner = (int)MiningLaserType.MinerI;
     private const int Veldspar = 1230;
     private const int CivilianSalvager = 26983;
@@ -74,6 +79,39 @@ public sealed class CareerIndustryTests
         Assert.Equal(MissionState.Completed, complete.Offer!.State);
         Assert.Equal(13873, complete.Continuation!.MissionId);
         Assert.Null(live.Economy.Inspect(world => world.Set<WorldAsteroid>().Find(deposit.Id)));
+    }
+
+    [Fact]
+    public void EntrepreneurCanLockBloodRaiderDataStorageWhileItIsInTheMissionScene()
+    {
+        using var f = Create(catalog =>
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO DogmaAttribute(Id,Name) VALUES
+                    (76,'maxTargetRange'),(192,'maxLockedTargets'),(564,'scanResolution');
+                INSERT OR REPLACE INTO TypeAttribute VALUES (601,76,27000),(601,192,3),(601,564,475);
+                """
+            )
+        );
+        var agent = DockAtAgent(f, Entrepreneur, previous: 13847, faction: Amarr);
+        var mission = f.Accept(f.Request(agent.Id));
+        Assert.Equal(3108, mission.MissionId);
+        var objects = f.Missions.Sites(mission.SystemId).SelectMany(site => site.Objects);
+        var device = Assert.Single(objects, body => body.TypeId == BloodRaiderDataStorage);
+        f.Relocate(mission.SystemId, device.Position + new SpacePosition(2_000, 0, 0));
+        f.Handler<CombatAnomalyHandler>().Advance(f.Context);
+        Assert.Equal(0, f.Context.Flight.LocalObject(device.Id)?.HackingState);
+
+        var targeting = f.Handler<TargetingHandler>();
+        var result = f.Call("dogmaIM", "AddTarget", [device.Id]);
+        Assert.True(result is PilotCallResult.Success, result.ToString());
+        f.Clock.AdvanceElapsed(TimeSpan.FromSeconds(30));
+        targeting.Advance(f.Context);
+        Assert.True(targeting.IsLocked(device.Id));
+
+        f.Context.Flight.RefreshAnomalies([]);
+        targeting.Advance(f.Context);
+        Assert.False(targeting.IsLocked(device.Id));
     }
 
     [Fact]
@@ -197,12 +235,12 @@ public sealed class CareerIndustryTests
             }
         );
 
-    private static CatalogAgent DockAtAgent(MissionFixture f, int division, int previous = 0)
+    private static CatalogAgent DockAtAgent(MissionFixture f, int division, int previous = 0, int faction = Caldari)
     {
         var agent = f
             .Services.GetRequiredService<INpcDirectory>()
             .Agents()
-            .First(a => a is { Type: AgentType.Career, FactionId: Caldari } && a.DivisionId == division);
+            .First(a => a.Type == AgentType.Career && a.FactionId == faction && a.DivisionId == division);
         Dock(f, agent.StationId!.Value);
         if (previous > 0)
         {

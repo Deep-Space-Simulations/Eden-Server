@@ -12,11 +12,25 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
         object?[] values = Objective.Kind switch
         {
             MissionObjectiveKind.Travel => ["TravelTo", Objective.LocationId],
+            MissionObjectiveKind.Approach => ["Approach", Objective.TypeId, Objective.TargetId],
+            MissionObjectiveKind.GoToGate => ["GoToGate", Objective.TargetId],
             MissionObjectiveKind.TalkToAgent => ["TalkToAgent", Objective.TargetId],
             MissionObjectiveKind.TransportMissing => ["TransportItemsMissing", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.TransportPresent => ["TransportItemsPresent", Objective.TypeId, Objective.LocationId, Objective.Quantity],
+            MissionObjectiveKind.ActivateDisruptor or MissionObjectiveKind.ActivateArmorRepairer =>
+            [
+                "dunTriggerEffectActivated",
+                new List<object?>
+                {
+                    Objective.Kind == MissionObjectiveKind.ActivateArmorRepairer
+                        ? MissionTrackingRules.RemoteArmorGroup
+                        : MissionTrackingRules.WarpDisruptorGroup,
+                },
+                Objective.TypeId,
+                Objective.TargetId > 0 ? new List<object?> { Objective.TargetId } : new List<object?>(),
+            ],
             MissionObjectiveKind.DestroyAll => ["DestroyAll"],
-            MissionObjectiveKind.Destroy => ["Destroy", Objective.TypeId, Objective.TargetId, null],
+            MissionObjectiveKind.Destroy => ["Destroy", Objective.TypeId, Objective.TargetId, Objective.ObjectNameId],
             MissionObjectiveKind.Fetch => ["MissionFetch", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.Mine =>
             [

@@ -167,6 +167,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Mission-tracker refresh compatibility, November 9, 2026](protocol/agents.md#mission-tracker-refresh-compatibility--november-9-2026)
 - [Blank combat conversation correction, November 9, 2026](protocol/agents.md#blank-combat-conversation-correction--november-9-2026)
 - [Agent conversation header correction, November 9, 2026](protocol/agents.md#agent-conversation-header-correction--november-9-2026)
+- [The Swap entrance gate](protocol/agents.md#the-swap-entrance-gate)
 - [Ordinary agent missions, November 9, 2026](protocol/agents.md#ordinary-agent-missions--november-9-2026)
 
 ### Alliances

@@ -97,6 +97,30 @@ public sealed class NpcContactMotionTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReturningPirateCapsuleStopsWithoutPropulsion(bool contactsOnly)
+    {
+        var attributes = new Dictionary<DogmaAttributeId, double>();
+        var capsule = CreateNpc() with
+        {
+            TypeId = 27287,
+            GroupId = NpcEncounterDefinitions.MissionCapsuleGroup,
+            AnchorKind = NpcAnchorKind.Mission,
+            Attributes = attributes,
+            Navigation = NpcNavigationState.Returning,
+        };
+        Assert.Null(LiveSystemMotionRules.Contact(capsule, attributes, 0, Now));
+        var stopped = LiveSystemMotionRules.Move(capsule, attributes, null, 0, Now, 0, contactsOnly);
+        Assert.Equal(NpcNavigationState.Idle, stopped.Navigation);
+        Assert.Equal(capsule.Position, stopped.Position);
+        Assert.Equal(SpacePosition.Zero, stopped.Velocity);
+
+        var mobile = capsule with { GroupId = 1 };
+        Assert.Throws<InvalidDataException>(() => LiveSystemMotionRules.Move(mobile, attributes, null, 0, Now, 0, contactsOnly));
+    }
+
     private static LiveCombatNpc CreateNpc()
     {
         HullDefense defense = new(10, 10, 10, 100, DamageVector.None, DamageVector.None, DamageVector.None);

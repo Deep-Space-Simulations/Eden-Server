@@ -337,7 +337,12 @@ internal sealed partial class PilotMissionStore(
                 long mission = offer.Id;
                 var members = world
                     .Filter<SavedMissionMember>(member =>
-                        member.MissionId == mission && (member.CompletesMission || offer.MiningCombatRequired && member.Required)
+                        member.MissionId == mission
+                        && (
+                            member.CompletesMission
+                            || offer.MiningCombatRequired && member.Required
+                            || MissionTrackingRules.IsModuleLesson(offer.MissionId)
+                        )
                     )
                     .Select(member => member.NpcId)
                     .ToArray();
@@ -366,24 +371,76 @@ internal sealed partial class PilotMissionStore(
             .ToLookup(target => target.MissionId);
         return Array.AsReadOnly(
             offers
-                .Select(offer => new MissionTrackingEntry(
-                    offer,
-                    Array.AsReadOnly(
-                        MissionCatalog.Find(catalog, offer.MissionId).Rooms.Select(room => offer.Position + room.Position).ToArray()
-                    )
-                )
+                .Select(offer =>
                 {
-                    Targets = Array.AsReadOnly(
-                        targets[offer.Id]
-                            .OrderBy(target => target.Id)
-                            .Select(target => new MissionTrackingTarget(
-                                target.TypeId,
-                                target.Id,
-                                new(target.HomeX, target.HomeY, target.HomeZ)
-                            ))
-                            .ToArray()
-                    ),
+                    var profile = MissionCatalog.Find(catalog, offer.MissionId);
+                    return new MissionTrackingEntry(
+                        offer,
+                        Array.AsReadOnly(profile.Rooms.Select(room => offer.Position + room.Position).ToArray())
+                    )
+                    {
+                        ApproachTarget = CareerApproachTarget(offer, profile),
+                        VisitRoomGates = TrackingGates(offer, profile),
+                        Targets = Array.AsReadOnly(
+                            targets[offer.Id]
+                                .OrderBy(target => target.Id)
+                                .Select(target => new MissionTrackingTarget(
+                                    target.TypeId,
+                                    target.Id,
+                                    new(target.HomeX, target.HomeY, target.HomeZ)
+                                ))
+                                .ToArray()
+                        ),
+                    };
                 })
+                .ToArray()
+        );
+    }
+
+    private static MissionTrackingTarget? CareerApproachTarget(MissionOffer offer, MissionProfile profile)
+    {
+        // Build 3662168, Cash Flow parts 4 and 8. Graphs 326 and 338 use the live scene ID to track distance.
+        const int hotelType = 64184;
+        bool mercy = offer.MissionId == MissionTrackingRules.AngelOfMercyAmarr;
+        if (!offer.VisitObjective || !profile.Definition.Career || !mercy && profile.Rooms.Length != 1)
+        {
+            return null;
+        }
+        var room = profile.Rooms.SingleOrDefault(r => r.CareerVisit is not null);
+        if (room?.CareerVisit is not { } visit)
+        {
+            return null;
+        }
+        var target = room.Objects.Single(body => body.Id == visit.ObjectId);
+        if (!mercy && profile.DungeonId != MissionRules.SmugglerGateDungeon && target.TypeId != hotelType)
+        {
+            return null;
+        }
+        long id = SceneObjectId(profile, offer.Id, target.Id, SceneObjectIndices(profile)[target.Id]);
+        return new(target.TypeId, id, offer.Position + target.Position);
+    }
+
+    private static IReadOnlyList<MissionTrackingGate> TrackingGates(MissionOffer offer, MissionProfile profile)
+    {
+        bool gatedVisit =
+            offer.VisitObjective && (profile.DungeonId == ExplorerTour.DungeonId || offer.MissionId == MissionTrackingRules.AngelOfMercyAmarr);
+        if (
+            !MissionTrackingRules.TracksEntranceGate(offer.MissionId)
+            && (!profile.Definition.Career || !gatedVisit && !MissionTrackingRules.IsCashFlowFinale(offer.MissionId))
+        )
+        {
+            return [];
+        }
+        // Client objective chain 24 uses GoToGate to show both the gate and the nearby supply container.
+        var indices = SceneObjectIndices(profile);
+        return Array.AsReadOnly(
+            profile
+                .Rooms.SelectMany(room =>
+                    room.Gates.Select(gate => new MissionTrackingGate(
+                        SceneObjectId(profile, offer.Id, gate.ObjectId, indices[gate.ObjectId]),
+                        offer.Position + room.Position
+                    ))
+                )
                 .ToArray()
         );
     }
@@ -1003,6 +1060,7 @@ internal sealed partial class PilotMissionStore(
         {
             NameId = profile.NameId,
             BriefingId = profile.BriefingId,
+            DungeonBriefingId = profile.DungeonBriefingId,
             Dialogue = profile.Dialogue,
             PilotId = row.PilotId,
             CombatComplete =
@@ -1028,7 +1086,11 @@ internal sealed partial class PilotMissionStore(
                 profile.Kind == MissionKind.Combat
                 && profile.Definition.CareerVisit is not null
                 && !profile.Definition.Waves.Any(wave => wave.Groups.Any(group => group.Required)),
-            ReturnPoint = row.ObjectiveComplete ? ReturnPoint(catalog, agent) : null,
+            // Build 3662168 reuses the accepted journal bookmarks when AllObjectivesComplete arrives.
+            ReturnPoint =
+                row.ObjectiveComplete || row.State == MissionState.Accepted && row.MissionId == MissionTrackingRules.BloodHabitat
+                    ? ReturnPoint(catalog, agent)
+                    : null,
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),
             RemoteAccept = profile.RemoteAccept,
             RemoteComplete = profile.RemoteComplete,
