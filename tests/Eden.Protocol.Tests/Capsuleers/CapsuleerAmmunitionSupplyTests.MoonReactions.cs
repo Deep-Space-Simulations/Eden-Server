@@ -218,7 +218,12 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.Equal(0, Stock(world, miner, athanor, cadmium));
                 Assert.Equal(0, Stock(world, miner, athanor, fuel));
                 Assert.Equal(0, Stock(world, miner, athanor, crystallite));
-                Assert.Equal(capital - job.CostCents, world.Set<SavedCorporation>().Find(corporation)!.BalanceCents);
+                var entries = world.Filter<SavedWalletLedger>(row => row.OwnerId == corporation && row.ReferenceId == job.Id).ToArray();
+                Assert.Equal(5300, job.CostCents);
+                Assert.Equal(-job.CostCents, Assert.Single(entries, row => row.EntryType == WalletEntryType.Reaction).AmountCents);
+                var tax = Assert.Single(entries, row => row.EntryType == WalletEntryType.IndustryFacilityTax);
+                Assert.Equal(300, tax.AmountCents);
+                Assert.Equal(capital - job.CostCents + tax.AmountCents, world.Set<SavedCorporation>().Find(corporation)!.BalanceCents);
                 return (job.Id, job.CostCents);
             });
             online.Dispose();
@@ -245,10 +250,11 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         }
         using WorldDbContext saved = new(fixture.Database.Path);
         Assert.Equal(IndustryJobStatus.Delivered, saved.Set<IndustryJob>().Single(job => job.PilotId == miner).Status);
-        var debit = Assert.Single(
-            saved.Set<SavedWalletLedger>().Where(row => row.OwnerId == corporation && row.EntryType == WalletEntryType.Manufacturing)
-        );
+        var payments = saved.Set<SavedWalletLedger>().Where(row => row.OwnerId == corporation && row.ReferenceId == jobId).ToArray();
+        var debit = Assert.Single(payments, row => row.EntryType == WalletEntryType.Reaction);
         Assert.Equal(-cost, debit.AmountCents);
+        Assert.Equal(300, Assert.Single(payments, row => row.EntryType == WalletEntryType.IndustryFacilityTax).AmountCents);
+        Assert.Equal(capital - 5000, saved.Set<SavedCorporation>().Find(corporation)!.BalanceCents);
 
         void AdvanceUntil(ServiceProvider host, Func<bool> ready)
         {
