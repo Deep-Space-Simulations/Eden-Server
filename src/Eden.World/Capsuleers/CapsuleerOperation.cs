@@ -217,7 +217,12 @@ internal sealed class CapsuleerOperation(
             }
             if (miner is not null)
             {
+                var previousMiner = live.MinerCheckpoints.GetValueOrDefault(miner.PilotId)?.Work;
                 live.MinerCheckpoints[miner.PilotId] = miner;
+                if (previousMiner is null || (previousMiner.Navigation.Warp is null) != (miner.Work.Navigation.Warp is null))
+                {
+                    live.SignalPatrols(miner.Work.ShipId);
+                }
                 live.PublishMercoxitExpedition(miner.PilotId, miner.Work.Mercoxit);
             }
             if (hauler is not null)
@@ -230,7 +235,16 @@ internal sealed class CapsuleerOperation(
                 {
                     live.MilitiaPatrolPilots.Remove(hauler.PilotId);
                 }
+                var previousWork = live.HaulerCheckpoints.GetValueOrDefault(hauler.PilotId)?.Work;
                 live.HaulerCheckpoints[hauler.PilotId] = hauler;
+                if (
+                    previousWork is null
+                    || previousWork.ShipId != hauler.Work.ShipId
+                    || AutonomousPilotPresence.Protected(previousWork) != AutonomousPilotPresence.Protected(hauler.Work)
+                )
+                {
+                    live.SignalPatrols(hauler.Work.ShipId);
+                }
                 live.PublishHuntAssignment(hauler.PilotId, hauler.Work);
             }
             if (IncomingMiner is { } mining)

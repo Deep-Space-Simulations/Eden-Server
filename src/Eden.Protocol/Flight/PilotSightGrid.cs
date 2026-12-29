@@ -112,7 +112,8 @@ internal sealed class PilotSightGrid
         long own,
         SpacePosition origin,
         long sample,
-        long now
+        long now,
+        PatrolSignals.Watch? watch = null
     )
     {
         var cell = Key(system, origin)!.Value;
@@ -130,6 +131,10 @@ internal sealed class PilotSightGrid
                             continue;
                         }
                         int count = occupants.Ids.Count;
+                        if (count > SamplesPerCell)
+                        {
+                            watch?.LimitSample();
+                        }
                         int start = (int)(TravelerRoutineRules.Mix(unchecked((ulong)(sample + own))) % (ulong)count);
                         for (int i = 0; i < Math.Min(count, SamplesPerCell); i++)
                         {
@@ -139,15 +144,22 @@ internal sealed class PilotSightGrid
                                 || !ships.TryGetValue(id, out var ship)
                                 || ship.Pilot.SystemId != system
                                 || ship.Pilot.Position is not { } at
-                                || ship.Cloaked && (ship.GateCloakUntil == 0 || ship.GateCloakUntil > now)
-                                || ship.Arriving && (ship.GateCloakUntil == 0 || ship.GateCloakUntil > now)
-                                || ship.UndockProtectionUntil > now
                                 || ship.DepartureGate is not null
                                 || ship.Warp is not null
                                 || ship.Health?.Remaining.Destroyed == true
                                 || origin.DistanceTo(at) > NpcEncounterDefinitions.VisibilityRange
                             )
                             {
+                                continue;
+                            }
+                            if ((ship.Cloaked || ship.Arriving) && ship.GateCloakUntil == 0)
+                            {
+                                continue;
+                            }
+                            long until = Math.Max(ship.UndockProtectionUntil, ship.Cloaked || ship.Arriving ? ship.GateCloakUntil : 0);
+                            if (until > now)
+                            {
+                                watch?.ProtectionUntil(until);
                                 continue;
                             }
                             var pilot = ship.Pilot;

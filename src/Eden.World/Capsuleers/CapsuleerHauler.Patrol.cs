@@ -135,17 +135,20 @@ internal sealed partial class CapsuleerHauler
         {
             return null;
         }
-        if (Work.ActiveTicks < patrol.NextLook)
+        if (!NeedsLook(_target.Position, activity.TargetId, patrol.NextLook, reporting: gang is not null))
         {
             var known = activity.TargetId == 0 ? null : defense.PatrolTarget(Pilot, activity.TargetId, _target.Position, Now);
-            return
-                known is not null
-                && (
-                    pursuitMeters == PatrolRules.PursuitMeters
-                    || PatrolRules.InPursuitRange(Pilot.Position!, _target.Position, known.Position, pursuitMeters)
-                )
-                ? known
-                : null;
+            if (
+                activity.TargetId == 0
+                || known is not null
+                    && (
+                        pursuitMeters == PatrolRules.PursuitMeters
+                        || PatrolRules.InPursuitRange(Pilot.Position!, _target.Position, known.Position, pursuitMeters)
+                    )
+            )
+            {
+                return known;
+            }
         }
         patrol = patrol with
         {
@@ -155,7 +158,7 @@ internal sealed partial class CapsuleerHauler
                 : patrol.LeaveGridAt > 0 ? patrol.LeaveGridAt
                 : PatrolRules.GridDeparture(pilotId, Pilot.SystemId, _target.Id, Work.ActiveTicks, Work.Gang, solo),
         };
-        var seen = defense.Observe(Pilot, Work.ActiveTicks);
+        var seen = PatrolContacts(_target.Position, pursuitMeters, activity.TargetId);
         ObserveRegional(seen, _target.Id);
         var screenOpponents = ScreenOpponents(order, seen);
         int? regionalGroup =

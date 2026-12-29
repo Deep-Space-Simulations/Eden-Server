@@ -135,13 +135,21 @@ internal sealed partial class CapsuleerDefense(
         (catalog, type) => Math.Max(0, catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.SignatureRadius))
     );
 
-    internal PilotSighting[] Observe(DockedPilot pilot, long elapsed) =>
-        pilot.Position is null
-            ? []
-            : presence
-                .Observe(pilot.SystemId, pilot.ShipId, pilot.Position, elapsed / TimeSpan.TicksPerSecond)
-                .Select(contact => contact with { SignatureEstimate = database.Catalog.Definition(s_observedSignature, contact.TypeId) })
-                .ToArray();
+    internal PatrolSignals? Signals => presence.PatrolSignals;
+
+    internal PilotSighting[] Observe(DockedPilot pilot, long elapsed, PatrolSignals.Watch? watch = null)
+    {
+        if (pilot.Position is not { } origin)
+        {
+            return [];
+        }
+        long sample = elapsed / TimeSpan.TicksPerSecond;
+        var seen = watch is null
+            ? presence.Observe(pilot.SystemId, pilot.ShipId, origin, sample)
+            : presence.ObservePatrol(pilot.SystemId, pilot.ShipId, origin, sample, watch);
+        return seen.Select(contact => contact with { SignatureEstimate = database.Catalog.Definition(s_observedSignature, contact.TypeId) })
+            .ToArray();
+    }
 
     internal CivilianDanger ObserveCivilianDanger(DockedPilot pilot, SpacePosition velocity, long elapsed, StaticSpaceObject? gate = null)
     {
@@ -635,7 +643,8 @@ internal sealed partial class CapsuleerDefense(
                     BotCombatTrace.Write(
                         pilot.PilotId,
                         $"tick={stamp} ship={pilot.ShipId} time={now} event=reject module={module.Item.Id} type={module.Item.TypeId} "
-                            + $"effect={module.Effect} target={moduleTarget?.ShipId} {Vitals(live, currentHealth, now)} reason={error.Message}"
+                            + $"effect={module.Effect} target={moduleTarget?.ShipId} "
+                            + $"{Vitals(live, currentHealth, now)} reason={error.Message}"
                     );
                 }
                 SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
@@ -656,7 +665,8 @@ internal sealed partial class CapsuleerDefense(
                 {
                     BotCombatTrace.Write(
                         pilot.PilotId,
-                        $"tick={stamp} ship={pilot.ShipId} time={now} event=reload module={module.Item.Id} type={module.Item.TypeId} readyAt={retry} "
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event=reload "
+                            + $"module={module.Item.Id} type={module.Item.TypeId} readyAt={retry} "
                             + Vitals(live, currentHealth, now)
                     );
                 }
@@ -679,7 +689,8 @@ internal sealed partial class CapsuleerDefense(
                     BotCombatTrace.Write(
                         pilot.PilotId,
                         $"tick={stamp} ship={pilot.ShipId} time={now} event={action} module={cycle.ModuleId} type={cycle.TypeId} "
-                            + $"effect={cycle.Effect} target={cycle.TargetId} charge={cycle.ChargeTypeId} heated={heated} readyAt={cycle.ReadyAt} {vitals}"
+                            + $"effect={cycle.Effect} target={cycle.TargetId} charge={cycle.ChargeTypeId} "
+                            + $"heated={heated} readyAt={cycle.ReadyAt} {vitals}"
                     );
                 }
             }
@@ -837,9 +848,11 @@ internal sealed partial class CapsuleerDefense(
                     pilot.PilotId,
                     string.Create(
                         System.Globalization.CultureInfo.InvariantCulture,
-                        $"tick={stamp} ship={pilot.ShipId} time={now} event=motion target={target.ShipId} locked={locked} distanceM={distance:F0} "
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event=motion target={target.ShipId} "
+                            + $"locked={locked} distanceM={distance:F0} "
                             + $"desiredM={desiredRange:F0} move={move} advanced={advance} speedBefore={initialSpeed:F1} "
-                            + $"speedMps={navigation.Velocity.Length:F1} maxMps={pilot.Flight.MaxSpeed:F1} throttle={navigation.SpeedFraction:F2} "
+                            + $"speedMps={navigation.Velocity.Length:F1} maxMps={pilot.Flight.MaxSpeed:F1} "
+                            + $"throttle={navigation.SpeedFraction:F2} "
                             + $"movedM={initialPosition.DistanceTo(pilot.Position!):F1} propRequested={propel?.ToString() ?? "unchanged"} "
                             + $"propActive={drive?.Effect.ToString() ?? "none"} propApplied={applyDrive} mwdBlocked={mwdBlocked} "
                             + $"baseMps={basis.MaxSpeed:F1} {Vitals(live, currentHealth, now, initialCap)} "

@@ -62,6 +62,19 @@ public static class PatrolRules
     public static int LookSeconds(long pilot, CapsuleerPatrolPolicy? policy = null) =>
         (PilotAwareness.LookSeconds(pilot) * (policy?.SoloLookIntervalPercent ?? 100) + 99) / 100;
 
+    public static long ReactionTicks(long pilot, int hullStage)
+    {
+        var (minimum, maximum) = hullStage switch
+        {
+            <= 1 => (3000, 5000),
+            2 => (1500, 3000),
+            3 => (700, 1500),
+            _ => (300, 700),
+        };
+        int jitter = (int)(TravelerRoutineRules.Mix((ulong)pilot) % (uint)(maximum - minimum + 1));
+        return (minimum + jitter) * TimeSpan.TicksPerMillisecond;
+    }
+
     public static long GridDeparture(
         long pilot,
         int system,

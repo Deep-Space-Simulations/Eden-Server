@@ -319,11 +319,17 @@ internal sealed partial class CapsuleerHauler
         {
             return current;
         }
-        foreach (var sighting in defense.Observe(Pilot, Work.ActiveTicks).OrderBy(sighting => sighting.Position.DistanceTo(Pilot.Position)))
+        if (NeedsLook(origin, 0, 0))
         {
-            if (defense.PatrolTarget(Pilot, sighting.ShipId, origin, Now, militiaOnly: true) is { } enemy)
+            foreach (
+                var sighting in PatrolContacts(origin, PatrolRules.PursuitMeters, 0)
+                    .OrderBy(sighting => sighting.Position.DistanceTo(Pilot.Position))
+            )
             {
-                return enemy;
+                if (defense.PatrolTarget(Pilot, sighting.ShipId, origin, Now, militiaOnly: true) is { } enemy)
+                {
+                    return enemy;
+                }
             }
         }
         long slot = MilitiaComplexRules.Slot(patrol.SystemId, patrol.Site.Family);

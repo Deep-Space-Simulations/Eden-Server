@@ -41,6 +41,8 @@
   frontier crews near each other. Lowsec and nullsec gangs can cross a regional border to raid or defend. Pilots from
   highsec can buy a combat fit and fly to lowsec when a nullsec hunt is out of reach. Hunters
   use regional reports and directional scanning. Loaded freight can turn back after a fresh warning about the next gate.
+  Idle PvP patrols react to local contact changes. A pilot's combat hull progression affects the delay before
+  selecting a new target. [Patrol reactions](protocol/capsuleers.md#patrol-reactions)
   Ratters can reload from cargo during a fight and respond to hostile pilots who prevent them from warping.
   [Trade hub refits](protocol/capsuleers.md#trade-hub-replacement-trips) ·
   [Replacement after pod loss](protocol/capsuleers.md#replacement-after-pod-loss-and-market-affordability) ·

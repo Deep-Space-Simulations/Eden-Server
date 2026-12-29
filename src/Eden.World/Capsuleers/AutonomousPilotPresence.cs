@@ -41,6 +41,11 @@ internal sealed class AutonomousPilotPresence(WorldDatabase database) : IAutonom
             nameof(Read)
         );
 
+    internal static bool Protected(HaulerProgress work) =>
+        work.Navigation.Warp is not null
+        || work.Activity is HaulerActivity.Jumping or HaulerActivity.Inbound
+        || work.Stamp < work.ArrivalUntil;
+
     private AutonomousPilotContact? ReadOwned(int system, long ship)
     {
         if (
@@ -65,10 +70,7 @@ internal sealed class AutonomousPilotPresence(WorldDatabase database) : IAutonom
         {
             return null;
         }
-        bool protectedShip =
-            navigation.Warp is not null
-            || hauler?.Activity is HaulerActivity.Jumping or HaulerActivity.Inbound
-            || hauler is not null && hauler.Stamp < hauler.ArrivalUntil;
+        bool protectedShip = hauler is null ? navigation.Warp is not null : Protected(hauler);
         var position = live.PublishedPosition(system, ship) ?? new SpacePosition(saved.X, saved.Y, saved.Z);
         int? alliance = live.Economy.Peek<SavedAllianceMember>(pilot.CorporationId)?.AllianceId;
         return new(
@@ -89,19 +91,19 @@ internal sealed class AutonomousPilotPresence(WorldDatabase database) : IAutonom
         );
     }
 
-    public PilotSighting[] Observe(int systemId, long ownShipId, SpacePosition origin, long sample) =>
+    public PilotSighting[] Observe(int systemId, long ownShipId, SpacePosition origin, long sample, PatrolSignals.Watch? watch = null) =>
         LiveWorld.Execute(
             database.Path,
             systemId,
             () =>
             {
                 using var ownership = LiveWorld.Find(database.Path)?.EnterShared("autonomous sight snapshot", new(systems: [systemId]));
-                return ObserveOwned(systemId, ownShipId, origin, sample);
+                return ObserveOwned(systemId, ownShipId, origin, sample, watch);
             },
             nameof(Observe)
         );
 
-    private PilotSighting[] ObserveOwned(int system, long own, SpacePosition origin, long sample)
+    private PilotSighting[] ObserveOwned(int system, long own, SpacePosition origin, long sample, PatrolSignals.Watch? watch)
     {
         if (LiveWorld.Find(database.Path) is not { } live)
         {
@@ -111,6 +113,10 @@ internal sealed class AutonomousPilotPresence(WorldDatabase database) : IAutonom
         if (pilots.Length == 0)
         {
             return [];
+        }
+        if (pilots.Length > MaximumSamples)
+        {
+            watch?.LimitSample();
         }
         int offset = (int)(TravelerRoutineRules.Mix(unchecked((ulong)(sample + own))) % (ulong)pilots.Length);
         List<PilotSighting> seen = [];

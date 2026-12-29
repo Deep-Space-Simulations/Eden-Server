@@ -7,5 +7,11 @@ public interface IAutonomousPilotPresence
 {
     bool Owns(long shipId);
     AutonomousPilotContact? Read(int systemId, long shipId);
-    PilotSighting[] Observe(int systemId, long ownShipId, Eden.Gameplay.Flight.SpacePosition origin, long sample);
+    PilotSighting[] Observe(
+        int systemId,
+        long ownShipId,
+        Eden.Gameplay.Flight.SpacePosition origin,
+        long sample,
+        PatrolSignals.Watch? watch = null
+    );
 }

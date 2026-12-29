@@ -270,14 +270,20 @@ internal sealed partial class SharedSpace(
     internal ShipEmblemAppearance ReadEmblems(long pilotId, long shipId) =>
         shipEmblems?.ReadAppearance(pilotId, shipId) ?? ShipEmblemAppearance.None;
 
-    public Eden.Gameplay.Capsuleers.PilotSighting[] Observe(int system, long ship, SpacePosition origin, long sample)
+    public PatrolSignals PatrolSignals { get; } = new();
+
+    public PilotSighting[] Observe(int system, long ship, SpacePosition origin, long sample) =>
+        ObservePatrol(system, ship, origin, sample, null);
+
+    public PilotSighting[] ObservePatrol(int system, long ship, SpacePosition origin, long sample, PatrolSignals.Watch? watch)
     {
-        var native = _sightGrid.Observe(_ships, system, ship, origin, sample, Now);
+        watch?.BeginSample();
+        var native = _sightGrid.Observe(_ships, system, ship, origin, sample, Now, watch);
         if (tethering is not null)
         {
             native = native.Where(contact => !TetherProtected(contact.ShipId)).ToArray();
         }
-        var residents = autonomous?.Observe(system, ship, origin, sample) ?? [];
+        var residents = autonomous?.Observe(system, ship, origin, sample, watch) ?? [];
         if (residents.Length == 0)
         {
             return autonomous is null ? native : native.Where(contact => !autonomous.Owns(contact.ShipId)).ToArray();
@@ -558,6 +564,7 @@ internal sealed partial class SharedSpace(
                             DestinationPoint = null,
                         };
                     _ships[shipId] = displaced;
+                    SignalPatrols(contact, displaced);
                     PublishMilitiaPresence(displaced);
                     stamp ??= contact.Stamp;
                 }
@@ -699,6 +706,7 @@ internal sealed partial class SharedSpace(
                             ShieldHarmonic = ship.ShieldHarmonic,
                         };
                         _ships[ship.Id] = moved;
+                        SignalPatrols(contact, moved);
                         PublishMilitiaPresence(moved);
                     }
                 }
@@ -735,6 +743,33 @@ internal sealed partial class SharedSpace(
         RunMotion(ship.Pilot.SystemId, () => PublishOwned(ship), nameof(Publish));
     }
 
+    private void SignalPatrols(ShipContact? before, ShipContact after)
+    {
+        var pilot = after.Pilot;
+        if (before is not null && before.Pilot.SystemId != pilot.SystemId)
+        {
+            PatrolSignals.Changed(before.Pilot.SystemId, pilot.ShipId, before.Pilot.Position);
+            before = null;
+        }
+        bool changed =
+            before is null
+            || before.Pilot.WarFaction != pilot.WarFaction
+            || before.Tether != after.Tether
+            || before.Health?.Remaining.Destroyed != after.Health?.Remaining.Destroyed
+            || (before.Warp is null) != (after.Warp is null)
+            || before.Cloaked != after.Cloaked
+            || before.Arriving != after.Arriving
+            || before.GateCloakUntil != after.GateCloakUntil
+            || before.UndockProtectionUntil != after.UndockProtectionUntil
+            || before.DepartureGate != after.DepartureGate
+            || before.Pilot.CorpId != pilot.CorpId
+            || before.Pilot.AllianceId != pilot.AllianceId;
+        if (changed || before?.Pilot.Position != pilot.Position || before?.Velocity != after.Velocity)
+        {
+            PatrolSignals.Changed(pilot.SystemId, pilot.ShipId, pilot.Position, before?.Pilot.Position, motionOnly: !changed);
+        }
+    }
+
     private void PublishOwned(ShipContact ship)
     {
         using (EnterMotion(systemId: ship.Pilot.SystemId))
@@ -763,6 +798,7 @@ internal sealed partial class SharedSpace(
                 ship.Pilot.SystemId,
                 ship.Pilot.Position
             );
+            SignalPatrols(current, ship);
         }
     }
 
@@ -811,6 +847,7 @@ internal sealed partial class SharedSpace(
             {
                 militiaPresence?.Withdraw(previous.Pilot.SystemId, shipId);
                 _sightGrid.Move(shipId, previous.Pilot.SystemId, previous.Pilot.Position, 0, null);
+                PatrolSignals.Changed(previous.Pilot.SystemId, shipId, previous.Pilot.Position);
             }
             _motion.TryRemove(shipId, out _);
             _displacements.TryRemove(shipId, out _);

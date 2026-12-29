@@ -476,6 +476,21 @@ internal sealed partial class CapsuleerHauler(
         }
         bool recallMilitia =
             Work.MilitiaPatrol is { Phase: not MilitiaPatrolPhase.Returning } militiaPatrol && !MilitiaPatrolActive(militiaPatrol);
+        _sightTicks = job.DueTicks;
+        if (
+            _watch is not null
+            && (
+                capsule
+                || !canWork
+                || recallMilitia
+                || _navigation.Warp is not null
+                || Work.Ratting is not { Patrol: not null, Phase: RattingPhase.Searching or RattingPhase.Fighting }
+                    && Work.MilitiaPatrol?.Phase != MilitiaPatrolPhase.Holding
+            )
+        )
+        {
+            StopWatching();
+        }
         var proactive = capsule || !canWork || recallMilitia ? null : ProactiveTarget();
         var combatRole = canWork && InActiveGang ? GangMember?.Role : null;
         if (combatRole == PvpRole.Scout && proactive is { Npc: false })
@@ -757,6 +772,10 @@ internal sealed partial class CapsuleerHauler(
         else if (_background && Work.Defense is null && Work.Activity == HaulerActivity.Jumping && Work.DueTicks > Work.ActiveTicks)
         {
             schedule = schedule with { DueTicks = Work.DueTicks };
+        }
+        if (_reactionDue > Work.ActiveTicks && _reactionDue < schedule.DueTicks)
+        {
+            schedule = schedule with { DueTicks = _reactionDue };
         }
         schedule = schedule with { DueTicks = CapsuleerDefenseRules.NextDeadline(Work.Defense, Now, Work.ActiveTicks, schedule.DueTicks) };
         return schedule;
@@ -1463,8 +1482,10 @@ internal sealed partial class CapsuleerHauler(
             {
                 BotCombatTrace.Write(
                     pilotId,
-                    FormattableString.Invariant(
-                        $"tick={Work.Stamp} ship={Pilot.ShipId} time={Now} event={(entered ? "warp" : "align")} destination={_target.Id} blocked={_warpBlocked} speedMps={speed:F1} maxMps={Pilot.Flight.MaxSpeed:F1}"
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"tick={Work.Stamp} ship={Pilot.ShipId} time={Now} event={(entered ? "warp" : "align")} "
+                            + $"destination={_target.Id} blocked={_warpBlocked} speedMps={speed:F1} maxMps={Pilot.Flight.MaxSpeed:F1}"
                     )
                 );
             }

@@ -272,16 +272,42 @@ public sealed class PilotAwarenessTests
         space.Publish(At(3, -2));
         space.Publish(At(4, 250_000) with { Cloaked = true });
         space.Publish(At(5, 250_000) with { Arriving = true });
+        using var watch = space.PatrolSignals.Subscribe(system, 99, origin);
+        Assert.True(watch.Consume(0));
+        space.Publish(At(1, 250_001));
+        Assert.False(watch.Consume(0));
+        space.Publish(At(4, 250_000));
+        Assert.True(watch.Consume(0));
+        space.Publish(At(4, 250_000) with { Cloaked = true });
+        Assert.True(watch.Consume(0));
+        space.Publish(At(1, 250_002));
+        Assert.True(watch.Consume(0));
+        space.Publish(At(1, 250_003));
+        Assert.False(watch.Consume(0, includeMotion: false));
+        space.Publish(At(1, 250_003) with { Cloaked = true });
+        space.Publish(At(1, 250_004));
+        space.Publish(At(1, 250_005));
+        Assert.True(watch.Consume(0, includeMotion: false));
         Assert.Equal(new long[] { 1, 2 }, space.Observe(system, 99, origin, 0).Select(s => s.ShipId));
         space.Publish(At(1, 2_000_000));
         space.Leave(2);
+        Assert.True(watch.Consume(0));
+        Assert.False(watch.Consume(0));
+        long until = DateTime.UtcNow.AddMinutes(2).ToFileTimeUtc();
+        space.Publish(At(6, 250_000) with { UndockProtectionUntil = until });
+        Assert.True(watch.Consume(0));
+        Assert.Empty(space.ObservePatrol(system, 99, origin, 0, watch));
+        Assert.False(watch.Consume(until - 1));
+        Assert.True(watch.Consume(until));
+        space.Leave(6);
         Assert.Empty(space.Observe(system, 99, origin, 0));
         for (int i = 100; i < 2100; i++)
         {
             space.Publish(At(i, 250_001));
         }
         using var metrics = SessionPerformance.Begin("crowded capsuleer sightings", _ => { }, force: true)!;
-        var first = space.Observe(system, 99, origin, 0);
+        var first = space.ObservePatrol(system, 99, origin, 0, watch);
+        Assert.True(watch.SampleLimited);
         Assert.Equal(12, first.Length);
         Assert.NotEqual(first, space.Observe(system, 99, origin, 15));
         Assert.Empty(space.Observe(system + 1, 99, origin, 0));
