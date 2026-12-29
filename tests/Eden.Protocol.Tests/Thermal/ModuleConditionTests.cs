@@ -40,6 +40,7 @@ public sealed class ModuleConditionTests
     private const int ShieldHardener = 2293;
     private const int DamageControl = 2048;
     private const int PulseLaser = 450;
+    private const long StartingCents = 10_000_000;
 
     private static Fixture Prepare()
     {
@@ -50,7 +51,7 @@ public sealed class ModuleConditionTests
             "INSERT OR REPLACE INTO SourceRecord VALUES ('client/stationoperations','14','{{\"services\":[13,17]}}')"
         );
         using WorldDbContext world = new(f.Db.Path);
-        world.Add(new PilotWallet { PilotId = f.PilotId, Cents = 100000 });
+        world.Add(new PilotWallet { PilotId = f.PilotId, Cents = StartingCents });
         world.SaveChanges();
         return f;
     }
@@ -75,21 +76,38 @@ public sealed class ModuleConditionTests
     }
 
     [Fact]
+    public void StationRepairUsesRealDamageForBurnoutAndRoundsTheCombinedPaymentOnce()
+    {
+        // Medium Armor Repairer II (3530), build 3662168 material value and HP.
+        const long price = 247_054;
+        const int hp = 40;
+        double rate = RepairRules.StationRate(price, hp, 16.62, module: true);
+        Assert.Equal(3088.175, rate);
+        Assert.Equal(rate, RepairRules.StationRate(price, hp, 39.9, module: true));
+        Assert.Equal(2 * rate, RepairRules.StationRate(price, hp, hp, module: true));
+        Assert.Equal(price, 50 * RepairRules.StationRate(price, hp, 50, module: true), 6);
+        RepairQuote[] quotes = [new(1, 3530, 62, 16.62, hp, rate), new(2, 3530, 62, 16.62, hp, rate)];
+        Assert.Equal(new RepairBudget(10_499_795, 1), RepairRules.Allocate(quotes, long.MaxValue));
+    }
+
+    [Fact]
     public void PaidModuleRepairQuotesActualDamageAndKeepsConditionAfterRestart()
     {
         using Fixture f = Prepare();
         long module = f.Fit(ShieldBooster);
-        Assert.Equal(10, Damage(f, module, 10).Current.Damage);
+        Assert.Equal(8, Damage(f, module, 8).Current.Damage);
         var quote = Assert.Single(Repairs(f).Quotes(f.PilotId, (int)f.StationId, [module])[module]);
-        Assert.Equal(10, quote.Damage);
+        Assert.Equal(8, quote.Damage);
         Assert.Equal(40, quote.MaxHealth);
+        // 1,327 Tritanium, 481 Pyerite and 113 Mexallon give 10,118 ISK despite a zero listed price.
+        Assert.Equal(126.475, quote.IskPerDamagePoint);
         Assert.Empty(Repairs(f).Payments(f.PilotId));
-        var partial = Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], 500, f.Clock.Now);
-        Assert.Equal(99500, partial.BalanceCents);
+        var partial = Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], 50_590, f.Clock.Now);
+        Assert.Equal(StartingCents - 50_590, partial.BalanceCents);
         Assert.Empty(partial.Ships);
-        Assert.Equal(new ModuleRepair(module, ShieldBooster, 5, 5), Assert.Single(partial.Modules));
+        Assert.Equal(new ModuleRepair(module, ShieldBooster, 4, 4), Assert.Single(partial.Modules));
         WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
-        Assert.Equal(5, SavedDamage(f, module));
+        Assert.Equal(4, SavedDamage(f, module));
         using (WorldDbContext world = new(f.Db.Path))
         {
             var details = JsonSerializer.Deserialize<StationRepairDetails>(world.Set<StationRepairPayment>().Single().RepairsJson)!;
@@ -97,7 +115,7 @@ public sealed class ModuleConditionTests
             Assert.True(world.Set<OwnedItem>().Find(module)!.Online);
         }
         var full = Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], 100000, f.Clock.Now);
-        Assert.Equal(99000, full.BalanceCents);
+        Assert.Equal(StartingCents - 101_180, full.BalanceCents);
         Assert.Equal(0, Assert.Single(full.Modules).RemainingDamage);
         Assert.Empty(Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], 100000, f.Clock.Now).Modules);
         Assert.Equal(2, Repairs(f).Payments(f.PilotId).Count);
@@ -138,15 +156,20 @@ public sealed class ModuleConditionTests
         Assert.Equal(9.5, rows[booster]["damage"]);
         Assert.Equal(40d, rows[repairer]["damage"]);
         Assert.Equal(40d, rows[repairer]["maxHealth"]);
-        Assert.Equal(1d, rows[booster]["costToRepairOneUnitOfDamage"]);
+        Assert.Equal(126.475, rows[booster]["costToRepairOneUnitOfDamage"]);
+        Assert.Equal(919.7, rows[repairer]["costToRepairOneUnitOfDamage"]);
 
         var store = Repairs(f);
         Assert.Empty(store.Repair(pilot.PilotId, pilot.StationId, [ship], 5000, f.Clock.Now).Modules);
-        Assert.Null(handler.CallWire(context, "repairSvc", "RepairItemsInStation", [new List<object?> { booster }, 10d]));
+        Assert.Null(handler.CallWire(context, "repairSvc", "RepairItemsInStation", [new List<object?> { booster }, 1264.75d]));
         var remaining = store.Quotes(pilot.PilotId, pilot.StationId, [ship])[ship];
         Assert.Equal(repairer, Assert.Single(remaining, q => q.Damage > 0).ItemId);
         Assert.DoesNotContain(remaining, q => q.ItemId == booster);
-        Assert.Equal(1000, Assert.Single(store.Payments(pilot.PilotId)).AmountCents);
+        Assert.Equal(126_475, Assert.Single(store.Payments(pilot.PilotId)).AmountCents);
+        Assert.Throws<InvalidDataException>(() => store.Repair(pilot.PilotId, pilot.StationId, [repairer], 1, f.Clock.Now));
+        var full = store.Repair(pilot.PilotId, pilot.StationId, [repairer], 3_678_800, f.Clock.Now);
+        Assert.Equal(0, Assert.Single(full.Modules).RemainingDamage);
+        Assert.Equal(StartingCents - 126_475 - 3_678_800, full.BalanceCents);
     }
 
     [Fact]
@@ -165,10 +188,10 @@ public sealed class ModuleConditionTests
             health.UpdatedAt = f.Clock.Now;
             world.SaveChanges();
         }
-        var result = Repairs(f).Repair(f.PilotId, (int)f.StationId, [ship, module], 1000, f.Clock.Now);
+        var result = Repairs(f).Repair(f.PilotId, (int)f.StationId, [ship, module], 51_190, f.Clock.Now);
         Assert.Equal(new ShipRepair(ship, 2, 4), Assert.Single(result.Ships));
         Assert.Equal(new ModuleRepair(module, ShieldBooster, 4, 16), Assert.Single(result.Modules));
-        Assert.Equal(99000, result.BalanceCents);
+        Assert.Equal(StartingCents - 51_190, result.BalanceCents);
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Equal(7, saved.Set<ShipHealthState>().Find(ship)!.ShieldCharge);
         Assert.Equal(8, saved.Set<ShipHealthState>().Find(ship)!.ArmorDamage);
@@ -194,7 +217,7 @@ public sealed class ModuleConditionTests
         Assert.Equal(online, burned.WentOffline);
         Assert.False(Damage(f, module, 1).WentOffline);
         Assert.Throws<InvalidDataException>(() => f.Fitting.SetOnline(f.PilotId, f.ShipId, module, true));
-        Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], 100000, f.Clock.Now);
+        Repairs(f).Repair(f.PilotId, (int)f.StationId, [module], StartingCents, f.Clock.Now);
         using (WorldDbContext world = new(f.Db.Path))
         {
             Assert.False(world.Set<OwnedItem>().Find(module)!.Online);
@@ -531,7 +554,7 @@ public sealed class ModuleConditionTests
             world.Set<OwnedItem>().Find(module)!.OwnerId = f.PilotId;
             world.SaveChanges();
         }
-        Repairs(f).Repair(f.PilotId, (int)station, [module], 100000, f.Clock.Now);
+        Repairs(f).Repair(f.PilotId, (int)station, [module], StartingCents, f.Clock.Now);
         Assert.Single(repack.Repackage(f.PilotId, (int)station, [new(module, station)]));
         using WorldDbContext saved = new(f.Db.Path);
         Assert.False(saved.Set<OwnedItem>().Find(module)!.Singleton);
@@ -593,13 +616,13 @@ public sealed class ModuleConditionTests
         context.Select(pilot);
         var handler = scope.ServiceProvider.GetRequiredService<RepairHandler>();
         Assert.IsType<PilotCallResult.Success>(
-            handler.Call(context, "repairSvc", "RepairItemsInStation", [new List<object?> { module }, 5d])
+            handler.Call(context, "repairSvc", "RepairItemsInStation", [new List<object?> { module }, 1264.75d])
         );
         var change = Assert.Single(Assert.Single(context.Notifications.OfType<ModuleAttributesChanged>()).Changes);
         Assert.Equal(new DogmaItemKey.Item(module), change.Item);
         Assert.Equal(DogmaAttributeId.Damage, change.Attribute);
-        Assert.Equal(5, change.Value);
-        Assert.Equal(5, builder.PrimeModule(pilot, item).Attributes[DogmaAttributeId.Damage]);
+        Assert.Equal(0, change.Value);
+        Assert.Equal(0, builder.PrimeModule(pilot, item).Attributes[DogmaAttributeId.Damage]);
     }
 
     [Fact]

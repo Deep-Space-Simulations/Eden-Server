@@ -2,7 +2,15 @@ using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Repair;
 
-public sealed record RepairQuote(long ItemId, int TypeId, int GroupId, double Damage, double MaxHealth);
+public sealed record RepairQuote(
+    long ItemId,
+    int TypeId,
+    int GroupId,
+    double Damage,
+    double MaxHealth,
+    double IskPerDamagePoint,
+    bool BurnedOut = false
+);
 
 public sealed record ShipRepair(long ShipId, double ArmorRepaired, double StructureRepaired);
 
@@ -33,9 +41,6 @@ public interface IPilotRepair
 
 public static class RepairDefinitions
 {
-    // Eden pricing policy. The client rounds each quote's damage upward before
-    // multiplying this rate, and allows an ISK budget for partial ship repairs.
-    public const int IskPerDamagePoint = 1;
     public const int StationGroup = 15;
     public const long FirstRepairJournalId = 7_000_000_000_000;
 

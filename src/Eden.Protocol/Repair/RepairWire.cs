@@ -15,7 +15,7 @@ internal sealed record RepairQuoteReply(RepairQuote Quote, bool Free) : BlueMode
                 ["groupID"] = Quote.GroupId,
                 ["damage"] = Quote.Damage,
                 ["maxHealth"] = Quote.MaxHealth,
-                ["costToRepairOneUnitOfDamage"] = Free ? 0d : RepairDefinitions.IskPerDamagePoint,
+                ["costToRepairOneUnitOfDamage"] = Free ? 0d : Quote.IskPerDamagePoint,
             }
         );
 }
