@@ -579,7 +579,11 @@ internal sealed partial class CapsuleerMiner(
     private MinerObservation Observation(bool includeHealth)
     {
         using var system = includeHealth ? Live?.UseSystem(Pilot.SystemId) : null;
-        return new(Pilot, Work, _laser, Work.WaitingReason) { Health = includeHealth ? health.Read(pilotId, Now) : null };
+        return new(Pilot, Work, _laser, Work.WaitingReason)
+        {
+            Health = includeHealth ? health.Read(pilotId, Now) : null,
+            Modules = includeHealth && Pilot.Position is not null ? defense.VisibleModules(pilotId, Pilot.ShipId) : [],
+        };
     }
 
     private void ObserveDanger(int destinyStamp)

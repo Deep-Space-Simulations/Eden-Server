@@ -747,6 +747,25 @@ internal sealed partial class CapsuleerDefense(
         );
     }
 
+    internal FittedSpaceModule[] VisibleModules(long pilot, long ship)
+    {
+        FittedSpaceModule[] Project(WorldAction world) =>
+            world
+                .FittedItems(pilot, ship)
+                .Where(item => FittedSpaceModule.Visible(item.FlagId))
+                .OrderBy(item => item.FlagId)
+                .Select(item => new FittedSpaceModule(item.Id, item.TypeId, item.FlagId))
+                .ToArray();
+
+        if (LiveWorld.Find(database.Path) is { } live)
+        {
+            FittedSpaceModule[] Load() => live.Economy.Read(Project, new(pilots: [pilot], ships: [ship]));
+            return live.Reads?.VisibleModules(pilot, ship, Load) ?? Load();
+        }
+        using WorldDbContext world = new(database.Path);
+        return Project(new SqlWorldAction(world));
+    }
+
     internal CapsuleerDefenseProfile Profile(long pilot)
     {
         CapsuleerDefenseProfile Load()

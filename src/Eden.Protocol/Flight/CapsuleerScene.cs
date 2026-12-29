@@ -88,6 +88,7 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                 observation.Work.Navigation,
                 observation.Work.Stamp,
                 observation.Health,
+                observation.Modules,
                 observation.Work.Activity == MinerActivity.Mining,
                 observation.Laser,
                 observation.Work.TargetId,
@@ -104,6 +105,7 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                 observation.Work.Navigation,
                 observation.Work.Stamp,
                 observation.Health,
+                observation.Modules,
                 DepartureGate: observation.Work.Activity == HaulerActivity.Jumping ? observation.Work.TargetId : null,
                 Arriving: observation.Work.Stamp < observation.Work.ArrivalUntil,
                 GateArrival: observation.Work is { ArrivalGateId: long gate, ArrivalAt: long arrived } ? new(gate, arrived) : null,
@@ -132,6 +134,7 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
         NavigationFrame Navigation,
         int Stamp,
         ShipHealth? Health,
+        FittedSpaceModule[] Modules,
         bool Mining = false,
         InventoryItem? Laser = null,
         long TargetId = 0,
@@ -232,7 +235,6 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                         .ToArray()
                     ?? [];
                 double Duration(CapsuleerModuleCycle cycle) => (cycle.ReadyAt - cycle.StartedAt) / (double)TimeSpan.TicksPerMillisecond;
-                var activeModules = cycles.Select(cycle => new FittedSpaceModule(cycle.ModuleId, cycle.TypeId, cycle.FlagId));
                 var contact = new ShipContact(
                     PilotContact.From(pilot),
                     nav.Velocity,
@@ -246,10 +248,8 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                     nav.FollowTarget?.Id ?? 0,
                     DepartureGate: observation.DepartureGate,
                     Arriving: observation.Arriving,
-                    Modules: activeModules
-                        .Concat(laser is null ? [] : new FittedSpaceModule[] { new(laser.Id, laser.TypeId, laser.FlagId) })
-                        .DistinctBy(module => module.ItemId)
-                        .ToArray(),
+                    // Build 3662168 fits remote hardpoints from the first slim item, before any weapon cycles.
+                    Modules: observation.Modules,
                     Mining: _mining is null ? [] : [_mining],
                     Health: observation.Health,
                     FollowMode: nav.FollowMode,

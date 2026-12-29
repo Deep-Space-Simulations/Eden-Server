@@ -2,6 +2,19 @@
 
 [Protocol index](../protocol.md)
 
+## Visible fittings on autonomous ships
+
+In build 3662168, `Ship._FitHardpoints` calls `TurretSet.FitTurrets`. For another pilot's ship the client
+reads `slimItem.modules` as triples of item ID, type ID and slot flag. A pilot arriving before combat
+must already see the fitted launchers and turrets. Active cycles alone leave an idle hull bare.
+
+The observer snapshot includes high slots and subsystems from the current hull's fitted items.
+Mining and combat effects still follow their own cycles. The resident view is keyed by pilot and hull
+and expires on changes to the pilot, hull or fit revision.
+
+`PatrolHullTests.IdleCaracalShowsAllFiveFittedLaunchersOnFirstContact` compares the initial ship
+slim item with the five launcher IDs, types and slots of a patrol Caracal before it fires.
+
 ## Lowsec and nullsec border patrols
 
 Unattended preparation rotates available pilot slots between nullsec, lowsec and highsec. Within the first two bands,

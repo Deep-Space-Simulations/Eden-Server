@@ -21,8 +21,6 @@ using Eden.Protocol.Targeting;
 
 namespace Eden.Protocol.Flight;
 
-internal sealed record FittedSpaceModule(long ItemId, int TypeId, int FlagId);
-
 internal sealed record MiningContact(
     long ModuleId,
     int TypeId,
