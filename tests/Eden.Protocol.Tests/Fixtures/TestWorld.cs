@@ -76,20 +76,29 @@ internal sealed class TestWorld : IDisposable
         Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
         Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null,
         Eden.Gameplay.Tournaments.TournamentHostOptions? tournament = null,
-        LauncherOptions? launcher = null
+        LauncherOptions? launcher = null,
+        TestWorldSeed? preparedSeed = null
     )
     {
-        bool useSeed = emptyWallets && clock is null && !freshInitialization && economy is null;
-        if (useSeed)
+        bool standardWorld = emptyWallets && !freshInitialization && economy is null;
+        if (preparedSeed is not null && !standardWorld)
         {
-            TestWorldSeed.CopyTo(new WorldDatabase(Path));
+            throw new ArgumentException("Prepared fixtures require the standard empty-wallet world.", nameof(preparedSeed));
+        }
+        if (standardWorld && clock is null)
+        {
+            preparedSeed ??= TestWorldSeed.Default;
+        }
+        if (preparedSeed is not null)
+        {
+            preparedSeed.CopyTo(new WorldDatabase(Path));
         }
         else
         {
             TestCatalog.Create(new WorldDatabase(Path).CatalogPath);
             WorldInitialization.Initialize(new WorldDatabase(Path), economy: economy);
         }
-        if (emptyWallets && !useSeed)
+        if (emptyWallets && preparedSeed is null)
         {
             // Feature tests supply their own budgets. Funding/migration tests use
             // emptyWallets: false to retain the real starting grant and journal.

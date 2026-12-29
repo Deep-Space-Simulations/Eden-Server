@@ -40,7 +40,8 @@ public sealed partial class DataCenterMissionTests
         var offer = f.Request(agent.Id);
         Assert.Equal(agent.Id, Assert.Single(Available()));
         Assert.NotEmpty(Actions(agent.Id));
-        f.Clock.Seconds += (offer.ExpiresAt - f.Clock.Now) / TimeSpan.TicksPerSecond;
+        // Reach the deadline without replaying flight ticks when the pilot disconnects in space.
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
         Assert.Empty(Available());
         Assert.False(f.Missions.Information(MissionFixture.PilotId, agent.Id).MissionAvailable);
         Assert.Null(Live(f).Economy.Inspect(world => world.Set<SavedMission>().Find(offer.Id)!.ClosedAt));
@@ -106,7 +107,7 @@ public sealed partial class DataCenterMissionTests
         long balance = Live(f).WalletBalance(MissionFixture.PilotId);
         if (terminal.EndsWith("expiry", StringComparison.Ordinal))
         {
-            f.Clock.Seconds += (offer.ExpiresAt - f.Clock.Now) / TimeSpan.TicksPerSecond;
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
             Assert.Equal(MissionState.Failed, f.Missions.Current(MissionFixture.PilotId, agent.Id)!.State);
         }
         else

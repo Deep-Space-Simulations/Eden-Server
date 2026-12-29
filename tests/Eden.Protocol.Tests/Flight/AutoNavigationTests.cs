@@ -238,7 +238,7 @@ public sealed class AutoNavigationTests
 
         public Fixture(int? landingMeters = null, bool clearStation = false)
         {
-            Db = new(clock: Clock);
+            Db = new(clock: Clock, preparedSeed: TestWorldSeed.Default);
             if (landingMeters is { } distance)
             {
                 var configuration = Db.Services.GetRequiredService<IWorldConfiguration>();

@@ -68,6 +68,12 @@ internal static class StaticCollisionCatalog
 
     private static StaticCollisionGeometry? Load(CatalogDbContext catalog, int typeId)
     {
+        // A type without a graphic can only use its sphere. Keep the mesh archive cold
+        // for sparse catalogs while retaining the type index as the first check once loaded.
+        if (!s_payload.IsValueCreated && catalog.Read(CatalogData.Client.Types, (long)typeId)?.GraphicID is null)
+        {
+            return null;
+        }
         var payload = s_payload.Value;
         if (
             !payload.Types.TryGetValue(typeId, out var binding)

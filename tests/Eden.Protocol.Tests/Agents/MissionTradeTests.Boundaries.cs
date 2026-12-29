@@ -167,7 +167,7 @@ public sealed partial class MissionTradeTests
         long balance = Live(f).WalletBalance(MissionFixture.PilotId);
         if (closure.EndsWith("expiry", StringComparison.Ordinal))
         {
-            f.Clock.Seconds += (offer.ExpiresAt - f.Clock.Now) / TimeSpan.TicksPerSecond;
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
             Assert.Equal(MissionState.Failed, f.Missions.Act(MissionFixture.PilotId, offer.Agent.Id, MissionAction.View).Offer!.State);
         }
         else
