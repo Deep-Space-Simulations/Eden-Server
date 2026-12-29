@@ -284,7 +284,7 @@ internal sealed class MilitiaProgressionStore(WorldDatabase database, TimeProvid
             return;
         }
         standing.Value = after;
-        world.Add(
+        world.RecordStanding(
             new SavedStandingTransaction
             {
                 PilotId = pilot.Id,

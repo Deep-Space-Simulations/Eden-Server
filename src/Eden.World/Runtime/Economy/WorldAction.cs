@@ -13,7 +13,9 @@ using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Notifications;
 using Eden.World.Fittings;
+using Eden.World.Mail;
 using Eden.World.Market;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +44,36 @@ internal abstract class WorldAction
         }
         _structureMissileAdvances[system] = now;
         return true;
+    }
+
+    private Dictionary<(long Pilot, long Time), (SavedInboxNotification Notice, List<StandingNotificationChange> Changes)>? _standings;
+
+    internal void RecordStanding(SavedStandingTransaction change)
+    {
+        Add(change);
+        if (change.Before == change.After)
+        {
+            return;
+        }
+        // Keep all owners affected by one settlement together, including derived faction changes.
+        _standings ??= [];
+        var key = (change.PilotId, change.Time);
+        if (!_standings.TryGetValue(key, out var batch))
+        {
+            var notice = Add(
+                new SavedInboxNotification
+                {
+                    Type = InboxNotificationType.NpcStandingsChanged,
+                    SenderId = change.SourceId,
+                    ReceiverId = change.PilotId,
+                    Created = change.Time,
+                }
+            ).Entity;
+            _standings[key] = batch = (notice, []);
+            PilotInboxStore.PublishResident(this);
+        }
+        batch.Changes.Add(new(change.SourceId, change.After - change.Before));
+        batch.Notice.Message = System.Text.Json.JsonSerializer.Serialize(batch.Changes);
     }
 
     internal void AfterCommit(Action action) => _committed.Add(action);

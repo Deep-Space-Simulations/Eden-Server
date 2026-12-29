@@ -55,6 +55,12 @@ internal abstract record DestinyCommand(string Name) : BlueModel
         protected override object?[] Arguments => Explode ? [Id, true] : [new BlueList<long>([Id])];
     }
 
+    // Park.RealFlushState collects the final argument for RemoveBalls. None selects the default explosion.
+    internal sealed record TerminalPlayDestructionEffect(long Id) : DestinyCommand("TerminalPlayDestructionEffect")
+    {
+        protected override object?[] Arguments => [Id, null];
+    }
+
     internal sealed record AddBalls(BallparkAddition Addition) : DestinyCommand("AddBalls")
     {
         protected override object?[] Arguments => [Addition];

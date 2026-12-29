@@ -4,6 +4,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Targeting;
 using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -170,7 +171,19 @@ internal sealed class TargetingHandler(
         shared.Remove(_shipId, target);
         if (notify && (pending || locked))
         {
-            Notify(context, TargetChange.Lost, target);
+            // Build 3662168 starts ClearDeadTarget only for "Exploding". Reuse the scene's
+            // destruction decision, including the grouped removal used for reinforcements.
+            bool exploding =
+                locked
+                && context.Flight.Updates.Any(update =>
+                    update.Command switch
+                    {
+                        DestinyCommand.RemoveBall { Explode: true } removal => removal.Id == target,
+                        DestinyCommand.TerminalPlayDestructionEffect effect => effect.Id == target,
+                        _ => false,
+                    }
+                );
+            context.Notifications.Add(new TargetChanged(TargetChange.Lost, target, exploding));
         }
     }
 

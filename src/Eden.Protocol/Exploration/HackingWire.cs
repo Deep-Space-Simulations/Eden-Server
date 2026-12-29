@@ -58,23 +58,29 @@ internal sealed record HackingEvents(
             ["strength"] = board.Strength,
         };
 
-    private static List<object?> Inventory(HackingBoard board) =>
-        board
-            .Inventory.Select(
-                (u, i) =>
-                    (object?)
-                        new Dictionary<string, object?>
-                        {
-                            ["id"] = u.Id,
-                            ["index"] = i,
-                            ["subtype"] = (int)u.Subtype,
-                            ["isInUse"] = u.Active,
-                            ["durationRemaining"] = u.Remaining,
-                            ["totalDuration"] = HackingRules.UtilityDuration,
-                            ["info"] = null,
-                        }
-            )
-            .ToList();
+    private static List<object?> Inventory(HackingBoard board, bool initial = false)
+    {
+        List<object?> slots = [];
+        foreach (var utility in board.Inventory)
+        {
+            // Build 3662168 supplies index itself in UtilityElementData(index=i, **element).
+            // Only later Update(**element) calls accept the additional status fields.
+            Dictionary<string, object?> slot = new()
+            {
+                ["id"] = utility.Id,
+                ["subtype"] = (int)utility.Subtype,
+                ["info"] = null,
+            };
+            if (!initial)
+            {
+                slot["isInUse"] = utility.Active;
+                slot["durationRemaining"] = utility.Remaining;
+                slot["totalDuration"] = HackingRules.UtilityDuration;
+            }
+            slots.Add(slot);
+        }
+        return slots;
+    }
 
     private static Dictionary<string, object?> Event(HackingEventId id, Dictionary<string, object?> data) =>
         new() { ["eventID"] = (int)id, ["eventData"] = data };
@@ -96,7 +102,7 @@ internal sealed record HackingEvents(
                 events.Add(Event(HackingEventId.Created, Tile(tile)));
             }
             var virus = Virus(Current);
-            virus["inventory"] = Inventory(Current);
+            virus["inventory"] = Inventory(Current, initial: true);
             events.Add(Event(HackingEventId.Virus, virus));
             events.Add(Event(HackingEventId.Start, new() { ["moduleTypeID"] = Contact.Module.TypeId, ["targetID"] = Contact.ContainerId }));
         }
@@ -166,7 +172,9 @@ internal sealed record HackingEvents(
                             )
                         );
                     }
-                    events.Add(Event(HackingEventId.Removed, new() { ["index"] = index }));
+                    // EVENT_UE_REMOVED reads eventData["inventory"]["inventory"], unlike pickup.
+                    var inventory = new Dictionary<string, object?> { ["inventory"] = Inventory(Current) };
+                    events.Add(Event(HackingEventId.Removed, new() { ["index"] = index, ["inventory"] = inventory }));
                 }
                 else
                 {

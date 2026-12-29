@@ -132,6 +132,20 @@ public sealed class StaticCollisionGeometryTests
     }
 
     [Fact]
+    public void NonSolidDungeonSceneryKeepsAuthoredRotationWithoutAddingCollision()
+    {
+        using TestWorld db = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath);
+        StaticSpaceObject scenery = new(3, 64058, 1, 2, 1, SpacePosition.Zero, 100) { Solid = false };
+        var bound = scenery.BindDungeon(catalog, new() { Yaw = 10, Pitch = 50, Roll = 41 });
+
+        Assert.Equal(SpaceRotation.FromDegrees(10, 50, 41), bound.Rotation);
+        Assert.False(bound.Solid);
+        Assert.Null(bound.Collision);
+        Assert.Same(scenery, scenery.BindDungeon(catalog));
+    }
+
+    [Fact]
     public void CatalogGateKeepsItsActivationSphereAndSharesTheAuthoredHullWithTheScene()
     {
         using TestWorld db = new();

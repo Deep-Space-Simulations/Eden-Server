@@ -183,8 +183,10 @@ public sealed class NpcEncounterTests
         Assert.NotEmpty(BlueMarshal.Encode(chunk));
     }
 
-    [Fact]
-    public void NativeTargetingUsesNpcSignatureAndClearsTheLockWhenItLeavesVisibility()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeTargetingUsesNpcSignatureAndClearsTheLockWhenItLeavesVisibility(bool destroyed)
     {
         using TestWorld db = new();
         Prepare(db);
@@ -215,7 +217,15 @@ public sealed class NpcEncounterTests
         Assert.Null(context.Flight.CallWire("beyonce", "CmdFollowBall", [npc.Id, 500d]));
         using (WorldDbContext world = new(db.Path))
         {
-            world.Set<WorldNpc>().Find(npc.Id)!.X += NpcEncounterDefinitions.VisibilityRange * 2;
+            var contact = world.Set<WorldNpc>().Find(npc.Id)!;
+            if (destroyed)
+            {
+                contact.DestroyedAt = s_now;
+            }
+            else
+            {
+                contact.X += NpcEncounterDefinitions.VisibilityRange * 2;
+            }
             world.SaveChanges();
         }
         context.Flight.RefreshNpcs();
@@ -223,7 +233,8 @@ public sealed class NpcEncounterTests
         Assert.False(targeting.IsLocked(npc.Id));
         Assert.Empty(context.Flight.VisibleNpcs);
         Assert.Null(context.Flight.FindTarget(npc.Id));
-        Assert.Contains(context.Notifications, n => n.Name == "OnTarget" && Equals(n.Arguments[0], "lost"));
+        var lost = Assert.Single(context.Notifications.OfType<TargetChanged>(), n => n.Change == TargetChange.Lost);
+        Assert.Equal(new object?[] { "lost", npc.Id, destroyed ? "Exploding" : null }, lost.Arguments);
     }
 
     [Fact]

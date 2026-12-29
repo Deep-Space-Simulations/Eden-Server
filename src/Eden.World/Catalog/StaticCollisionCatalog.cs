@@ -30,11 +30,11 @@ internal static class StaticCollisionCatalog
         ClientDungeonsRoomsValueObjectsValue? source = null
     )
     {
+        var rotation = SpaceRotation.FromDegrees(source?.Yaw ?? 0, source?.Pitch ?? 0, source?.Roll ?? 0);
         if (!body.Solid && body.GroupId != MissionGateRules.AccelerationGateGroup)
         {
-            return body;
+            return rotation == default ? body : body with { Rotation = rotation };
         }
-        var rotation = SpaceRotation.FromDegrees(source?.Yaw ?? 0, source?.Pitch ?? 0, source?.Roll ?? 0);
         var collider = Read(catalog, body.TypeId);
         if (rotation == default && collider is null)
         {

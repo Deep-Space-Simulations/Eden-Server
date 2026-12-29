@@ -346,7 +346,6 @@ internal sealed class PilotUpdateCoordinator(
         overload.Advance(context);
         burnout.Advance(context);
         naniteRepairs.Advance(context);
-        crimewatch.Advance(context);
         npcEwar.Advance(context);
         areaWeapons?.Advance(context);
         electronicWarfare.Advance(context);
@@ -412,6 +411,8 @@ internal sealed class PilotUpdateCoordinator(
         {
             npcCombat.Advance(context);
         }
+        // Sample after repeat cycles extend aggression. A transient countdown makes the client replay the timer alert.
+        crimewatch.Advance(context);
         bountyPayouts.Advance(context);
         missionTracker.Advance(context);
         autoMining?.Advance(context);

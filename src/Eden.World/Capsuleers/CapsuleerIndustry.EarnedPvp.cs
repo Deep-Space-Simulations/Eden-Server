@@ -22,6 +22,9 @@ internal sealed partial class CapsuleerIndustry
 
     internal static bool RequiresEarnedPvp(WorldAction world) => world.Settings.Capsuleers.EarnedPvpShips;
 
+    internal static bool RecoveringPvp(WorldAction world, CapsuleerOrganization organization) =>
+        RequiresEarnedPvp(world) && organization.PvpPacing is { LatestLossAt: not null, LatestReturnAt: null };
+
     internal static bool HasPvpShip(WorldAction world, long pilot, long ship) =>
         !RequiresEarnedPvp(world) || CapsuleerCorporations.Organization(world, pilot).EarnedPvpShipId == ship;
 

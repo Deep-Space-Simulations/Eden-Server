@@ -207,7 +207,7 @@ internal sealed partial class ResourceWarsStore
                 ?? world.Add(new SavedNpcStanding { PilotId = id, SourceId = issuer }).Entity;
             double before = standing.Value;
             standing.Value = MissionRules.Gain(before, ResourceWarsRules.StandingFraction);
-            world.Add(
+            world.RecordStanding(
                 new SavedStandingTransaction
                 {
                     PilotId = id,

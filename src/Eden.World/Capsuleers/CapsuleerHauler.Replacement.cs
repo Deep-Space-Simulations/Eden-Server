@@ -88,6 +88,7 @@ internal sealed partial class CapsuleerHauler
             ),
             RouteIndex = 0,
             RouteDirection = 1,
+            Retreating = false,
             Resupply = null,
             TrafficLane = null,
             ReplacementOrderDeadline = null,
@@ -106,7 +107,12 @@ internal sealed partial class CapsuleerHauler
         }
         if (ParkedWorkShipAfterPvpLoss(world) is not { } owned)
         {
-            return false;
+            var state = CapsuleerCorporations.Organization(world, pilotId);
+            return CapsuleerIndustry.RecoveringPvp(world, state)
+                && state.PvpPacing?.LatestLossAt is long loss
+                && world.ActiveTicks - loss >= TimeSpan.FromMinutes(30).Ticks
+                && (state.EarnedPvpShipId is not long lost || world.Ships.Find(lost) is null)
+                && TryRecoverParkedHull(world, now);
         }
         if (owned.StationId != Pilot.StationId)
         {
@@ -117,6 +123,12 @@ internal sealed partial class CapsuleerHauler
             StartReplacementTravel(new(Pilot.StationId, refuge.SourceStationId, refuge.Systems.Reverse().ToArray()));
             return true;
         }
+        ResumeParkedShip(world, owned, now);
+        return true;
+    }
+
+    private void ResumeParkedShip(EconomyTransaction world, Ship owned, long now)
+    {
         var previous = Pilot;
         var catalog = _operation.Catalog;
         CapsuleerWorkHulls.Board(world, catalog, previous, owned, now);
@@ -124,11 +136,59 @@ internal sealed partial class CapsuleerHauler
         CapsuleerCorporations.SaveOrganization(world, pilotId, organization with { EarnedPvpShipId = null, PvpWorkShipId = null });
         _pilot = ReadPilot(world, CapsuleerCommunityStore.MinerAccountId);
         ResetTradeHull();
-        if (CapsuleerCareerTraining.Profession(catalog, Pilot.ShipTypeId, (HullClass)Pilot.ShipGroupId) == CapsuleerProfession.Mining)
+        if (
+            CapsuleerCareerTraining.Profession(catalog, Pilot.ShipTypeId, (HullClass)Pilot.ShipGroupId) == CapsuleerProfession.Mining
+            && CapsuleerWorkHulls.CanFly(world, catalog, pilotId, owned, CapsuleerProfession.Mining, now)
+        )
         {
             CapsuleerWorkHandoff.ToMining(_operation, world, previous, owned, Work.ActiveTicks);
         }
-        return true;
+    }
+
+    private bool TryRecoverParkedHull(EconomyTransaction world, long now)
+    {
+        var catalog = _operation.Catalog;
+        var avoided = PvpShoppingThreats();
+        var pilot = world.Pilots.Find(pilotId)!;
+        var policy = world.Settings.Capsuleers;
+        var candidates = world
+            .Filter<Ship>(s => s.OwnerId == pilotId)
+            .AsEnumerable()
+            .Where(s => s.Id != Pilot.ShipId && s.Position is null && s.StructureId is null && s.StoredInId is null)
+            .OrderByDescending(s => s.StationId == Pilot.StationId)
+            .ThenBy(s => s.Id);
+        foreach (var ship in candidates)
+        {
+            if (
+                catalog.FindStation(ship.StationId) is not { } station
+                || !policy.CanWorkAtStation(catalog.Definitions, station.Id)
+                || !MilitiaEnlistmentStore.CanUseDocking(world, pilot, station.SolarSystemId, capsule: false)
+                || !CapsuleerWorkHulls.CanBoardCombatHull(world, catalog, pilotId, ship)
+            )
+            {
+                continue;
+            }
+            if (station.Id != Pilot.StationId)
+            {
+                var refuge = CapsuleerTrafficRoutes.CapsuleToRefuge(
+                    catalog,
+                    Pilot.SystemId,
+                    station.Id,
+                    station.SolarSystemId,
+                    avoided,
+                    (ulong)pilotId
+                );
+                if (refuge is null)
+                {
+                    continue;
+                }
+                StartReplacementTravel(new(Pilot.StationId, station.Id, refuge.Systems.Reverse().ToArray()));
+                return true;
+            }
+            ResumeParkedShip(world, ship, now);
+            return true;
+        }
+        return false;
     }
 
     private CapsuleerTrafficRoute? PvpLossRefuge()

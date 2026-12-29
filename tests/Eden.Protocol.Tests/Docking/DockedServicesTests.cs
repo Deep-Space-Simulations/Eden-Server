@@ -304,6 +304,18 @@ public sealed class DockedServicesTests
         Assert.Equal(pilot.ShipId, values[keys.IndexOf("itemID")]);
         Assert.Equal((long)pilot.StationId, values[keys.IndexOf("locationID")]);
         Assert.Equal(pilot.PilotId, values[keys.IndexOf("ownerID")]);
+
+        object? ListByFlags(params object?[] flags) =>
+            router.CallWire(context, boundService, "ListByFlags", Array.Empty<object?>(), _ => { }, new() { ["flags"] = flags.ToList() });
+
+        const long hangar = (long)InventoryFlag.Hangar;
+        const long cargo = (long)InventoryFlag.Cargo;
+        var listed = Assert.IsType<List<object?>>(ListByFlags(hangar));
+        Assert.Equal(BlueMarshal.Encode(items), BlueMarshal.Encode(listed));
+        Assert.Equal(BlueMarshal.Encode(items), BlueMarshal.Encode(ListByFlags(cargo, hangar, hangar)));
+        Assert.Empty(Assert.IsType<List<object?>>(ListByFlags(cargo)));
+        Assert.Empty(Assert.IsType<List<object?>>(ListByFlags()));
+        Assert.Same(PilotCallResult.Unsupported, ListByFlags(hangar, "bad"));
         Assert.Null(
             new PilotCallContext(
                 1000001,

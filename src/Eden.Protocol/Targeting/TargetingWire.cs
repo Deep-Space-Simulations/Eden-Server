@@ -11,7 +11,7 @@ internal enum TargetChange
     OtherLost,
 }
 
-internal sealed record TargetChanged(TargetChange Change, long TargetId) : PilotNotification("OnTarget")
+internal sealed record TargetChanged(TargetChange Change, long TargetId, bool Exploding = false) : PilotNotification("OnTarget")
 {
     public override object?[] Arguments =>
         [
@@ -24,7 +24,7 @@ internal sealed record TargetChanged(TargetChange Change, long TargetId) : Pilot
                 _ => throw new InvalidOperationException("Unknown target change."),
             },
             TargetId,
-            null,
+            Exploding ? "Exploding" : null,
         ];
 }
 

@@ -81,7 +81,9 @@ public sealed partial class SqliteWorld
         world.Positions.Remove(position);
         ShipHeatPersistence.CancelForTravel(world, shipId);
         world.SaveChanges();
-        return new DockingAttempt.Docked(FindPilot(world, pilot.AccountId, pilotId)!);
+        var docked = FindPilot(world, pilot.AccountId, pilotId)!;
+        RestoreDockedCharges(world, docked, now);
+        return new DockingAttempt.Docked(docked);
     }
 
     private static DockedPilot StructurePilot(WorldDbContext world, CatalogDbContext catalog, DockedPilot pilot, long structureId) =>

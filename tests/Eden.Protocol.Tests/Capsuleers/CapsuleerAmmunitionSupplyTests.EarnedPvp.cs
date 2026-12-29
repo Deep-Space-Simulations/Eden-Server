@@ -205,7 +205,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, false, true)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true, false, true)]
-    public async Task EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen(
+    public Task EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen(
         bool remoteSupplier,
         bool progress,
         PvpGoalBlocker goalBlocker,
@@ -215,6 +215,28 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         bool highsecHome = false,
         bool sameSystemSupplier = false,
         bool recoverFromDockedRefuge = false
+    ) => RunEarnedPatrol(
+        remoteSupplier, progress, goalBlocker, fundedRefit, splitAsks, withdrawStock,
+        highsecHome, sameSystemSupplier, recoverFromDockedRefuge
+    );
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task LostPatrolReturnsToAnOwnedHullWithoutStartingUnfittedWork(bool missingReference) =>
+        RunEarnedPatrol(false, false, PvpGoalBlocker.None, false, false, false, false, false, false, missingReference);
+
+    private static async Task RunEarnedPatrol(
+        bool remoteSupplier,
+        bool progress,
+        PvpGoalBlocker goalBlocker,
+        bool fundedRefit,
+        bool splitAsks,
+        bool withdrawStock,
+        bool highsecHome = false,
+        bool sameSystemSupplier = false,
+        bool recoverFromDockedRefuge = false,
+        bool? missingReference = null
     )
     {
         const int incursus = (int)TechOneHullType.Incursus;
@@ -971,6 +993,27 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             Assert.NotEqual(paidShipId, capsuleId);
             Assert.Equal(capsuleId, loss.Pilots.Find(pilotId)!.ActiveShipId);
             Assert.Equal(listingStation.Id, loss.Ships.Find(workShipId)!.StationId);
+            if (missingReference is bool missing)
+            {
+                var organization = CapsuleerCorporations.Organization(loss, pilotId);
+                int type = missing ? incursus : (int)CapsuleerMiningHull.Venture;
+                CapsuleerCommunityStore.GrantRequirements(loss, catalog, pilotId, type, []);
+                var spare = loss.Add(new Ship
+                {
+                    Id = loss.NextItemId(),
+                    OwnerId = pilotId,
+                    TypeId = type,
+                    StationId = listingStation.Id,
+                    Name = "Spare hull",
+                }).Entity;
+                Assert.False(CapsuleerWorkHulls.CanFly(loss, catalog, pilotId, spare, CapsuleerProfession.Combat, fixture.Clock.Now));
+                workShipId = spare.Id;
+                CapsuleerCorporations.SaveOrganization(loss, pilotId, organization with
+                {
+                    PvpWorkShipId = missing ? null : spare.Id,
+                    PvpPacing = organization.PvpPacing! with { LatestLossAt = loss.ActiveTicks - TimeSpan.FromMinutes(31).Ticks },
+                });
+            }
             if (recoverFromDockedRefuge)
             {
                 var refuge = SystemObjects.Geometry(catalog, lowsecObjective).Single(body => body.Id == lowsecRefuge);
@@ -997,6 +1040,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             }
         }
         Assert.True(scheduler.Read().Failures == 0, scheduler.Read().LastFailure);
+        if (missingReference is not null)
+        {
+            Assert.True(restored.Economy.ActiveShip(pilotId, workShipId));
+            Assert.NotNull(scheduler.Hauler(pilotId));
+            Assert.Null(scheduler.Miner(pilotId));
+            return;
+        }
         Assert.True(headedToWorkShip);
         var recovery = Assert.IsType<HaulerObservation>(scheduler.Hauler(pilotId));
         Assert.True(

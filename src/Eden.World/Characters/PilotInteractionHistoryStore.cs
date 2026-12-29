@@ -195,44 +195,7 @@ internal sealed partial class PilotInteractionHistoryStore(WorldDatabase databas
         WorldNpc npc,
         IReadOnlyDictionary<DogmaAttributeId, double> attributes,
         long now
-    )
-    {
-        bool mining = NpcPopulationRules.IsMining(npc.Role);
-        double fraction = mining
-            ? Eden.Gameplay.Mining.NpcMiningRules.CorporationLossFraction
-            : attributes.GetValueOrDefault(DogmaAttributeId.EntityFactionLoss);
-        int faction = mining ? npc.CorporationId : npc.FactionId;
-        if (faction == 0)
-        {
-            faction = checked((int)(catalog.Read(CatalogData.Client.Npccorporations, (long)npc.CorporationId)?.FactionID ?? 0));
-        }
-        if (faction == 0 || fraction == 0)
-        {
-            return;
-        }
-        var state =
-            world.Set<SavedNpcStanding>().Find(pilot.Id, (long)faction)
-            ?? world.Add(new SavedNpcStanding { PilotId = pilot.Id, SourceId = faction }).Entity;
-        double before = state.Value;
-        state.Value = StandingRules.FactionLoss(before, fraction);
-        if (before != state.Value)
-        {
-            world.Add(
-                new SavedStandingTransaction
-                {
-                    PilotId = pilot.Id,
-                    SourceId = faction,
-                    Time = now,
-                    Event = StandingEvent.CombatShipKill,
-                    Before = before,
-                    After = state.Value,
-                    VictimCorporationId = npc.CorporationId,
-                    SystemId = npc.SystemId,
-                    VictimTypeId = npc.TypeId,
-                }
-            );
-        }
-    }
+    ) => FactionLoss(new SqlWorldAction(world), catalog, pilot, npc, attributes, now);
 
     internal static IReadOnlyList<CombatLostItem> LostItems(long shipId, IReadOnlyList<OwnedItem> items, IReadOnlySet<long> survivors) =>
         items

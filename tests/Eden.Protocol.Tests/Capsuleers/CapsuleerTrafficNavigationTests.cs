@@ -169,6 +169,85 @@ public sealed class CapsuleerTrafficNavigationTests
         Assert.NotEqual(saved.Position, next.Position);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BackgroundReturnToDistantGateRecoversFromStaleApproachOrPreviousWarp(bool finishingWarp)
+    {
+        using CapsuleerHaulerTests.Fixture f = new();
+        MoveDestinationToRemote(f);
+        var founder = f.Founder();
+        SqliteWorld ships = new(f.Database, f.Clock);
+        var pilot = ships.FindPilot(-1, founder.PilotId)!;
+        using WorldDbContext world = new(f.Database.Path);
+        using CatalogDbContext catalog = new(f.Database.CatalogPath);
+        var route = new CapsuleerTrafficRoute(SourceStation, DestinationStation, [Source, Corridor, Remote]);
+        var work = CapsuleerTrafficFlight.Opening(
+            world,
+            catalog,
+            pilot,
+            route,
+            Corridor,
+            HaulerEncounterOpening.ApproachingStation,
+            0,
+            f.Clock.Now
+        );
+        var gate = SystemObjects.Geometry(catalog, Corridor).Single(body => body.DestinationSystemId == Source);
+        var origin = gate.Position + new SpacePosition(900_000_000_000, 0, 0);
+        ships.SetPosition(pilot.ShipId, origin, Corridor);
+        long elapsed = TimeSpan.FromHours(50).Ticks;
+        var frame = new NavigationState().Capture() with
+        {
+            FollowTarget = gate,
+            FollowRange = 500,
+            WarpTarget = gate.Id,
+            SpeedFraction = 1,
+            Warp = finishingWarp ? new WarpFrame(origin, origin + new SpacePosition(0, 900_000_000, 0), 0, 100) : null,
+        };
+        var checkpoint = work with
+        {
+            ActiveTicks = elapsed,
+            ClockOffsetTicks = elapsed,
+            TargetId = gate.Id,
+            RouteDirection = -1,
+            Retreating = true,
+            DestinationStationId = SourceStation,
+            Navigation = frame,
+            WarpReadyAt = 0,
+            Journey = new(TrafficJourneyKind.NullsecExpedition, SourceStation, SourceStation, SourceStation, [Source, Corridor], 0),
+        };
+        new HaulerCheckpoint(founder.PilotId, checkpoint).Apply(world);
+        world.Set<SavedCapsuleerClock>().Single().ElapsedTicks = elapsed;
+        var job = world.Set<SavedCapsuleerJob>().Single(j => j.PilotId == founder.PilotId);
+        job.Action = CapsuleerAction.Arrival;
+        job.DueTicks = elapsed + TimeSpan.FromDays(3650).Ticks;
+        world.SaveChanges();
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
+        var scheduler = host.GetRequiredService<CapsuleerScheduler>();
+        bool aligned = false;
+        for (int second = 0; second < 180; second++)
+        {
+            f.Clock.Seconds++;
+            scheduler.Run(second);
+            var current = scheduler.Hauler(founder.PilotId);
+            aligned |= current?.Work is { WarpReadyAt: > 0 } moving && moving.TargetId == gate.Id;
+            if (current?.Pilot.SystemId == Source)
+            {
+                Assert.True(aligned);
+                Assert.Equal(pilot.ShipId, current.Pilot.ShipId);
+                return;
+            }
+        }
+        var last = scheduler.Hauler(founder.PilotId)!;
+        var pending = scheduler.Jobs().FirstOrDefault(j => j.PilotId == founder.PilotId);
+        Assert.Fail(
+            $"Gate {gate.Id}, target {last.Work.TargetId}, active {last.Work.ActiveTicks}, aligned {aligned}, "
+                + $"activity {last.Work.Activity}, remaining {last.Pilot.Position?.DistanceTo(gate.Position)}, job {pending}, "
+                + $"failure {scheduler.Read().LastFailure}, waiting {last.Work.WaitingReason}, system {last.Pilot.SystemId}"
+        );
+    }
+
     [Fact]
     public async Task StationlessOpeningStartsAtARealGateAndContinuesToNextGate()
     {

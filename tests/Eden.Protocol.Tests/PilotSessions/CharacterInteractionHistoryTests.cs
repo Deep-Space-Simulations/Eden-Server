@@ -3,12 +3,14 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Gameplay.Characters;
 using Eden.Protocol.Characters;
+using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Combat;
 using Eden.Protocol.Tests.Persistence;
 using Eden.World.Characters;
 using Eden.World.Combat;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +18,43 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class CharacterInteractionHistoryTests
 {
+    [Fact]
+    public void NpcLossAppearsOnceAndSurvivesRestart()
+    {
+        using PilotCombatTests.Fixture combat = new();
+        InteractionHistoryPersistenceTests.PrepareFaction(combat);
+        combat.AlmostDefeated();
+        long id;
+        using (var live = new LiveWorld(new(combat.Db.Path), combat.Clock, _ => { }))
+        using (Fixture session = new(combat.Db))
+        {
+            session.Context.Select(session.Db.Store.FindPilot(1000001)!);
+            var inbox = session.Scope.ServiceProvider.GetRequiredService<InboxHandler>();
+            inbox.Enter(session.Context);
+            Assert.True(combat.Fire().Destroyed);
+            inbox.Advance(session.Context);
+            inbox.Advance(session.Context);
+            var toast = Assert.Single(session.Context.Notifications, n => n.Name == "OnNotificationReceived");
+            var args = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(toast.Arguments)));
+            id = Assert.IsType<long>(args[0]);
+            Assert.Equal(3001L, args[1]);
+            Assert.Equal(500001L, args[2]);
+            CheckLoss(args[4]);
+        }
+        using Fixture reopened = new(combat.Db);
+        reopened.Context.Select(reopened.Db.Store.FindPilot(1000001)!);
+        var rows = Assert.IsType<List<object?>>(Reply(reopened.Call("notificationMgr", "GetAllNotifications", [])));
+        var row = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(rows)).State);
+        Assert.Equal(id, row["notificationID"]);
+        CheckLoss(row["data"]);
+
+        static void CheckLoss(object? data)
+        {
+            var change = Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(data)));
+            Assert.Equal(new object?[] { 500001L, 90000001L, -0.001 }, change);
+        }
+    }
+
     [Fact]
     public void ActualKillAndStandingRowsRoundTripWithNativeFieldsAndRefreshNotifications()
     {

@@ -141,15 +141,15 @@ public static class CapsuleerScheduleRules
         double approachRange
     )
     {
+        double clearance = position.DistanceTo(target.Position) - target.Radius - flight.ShipRadius;
+        // Navigation advances thrust by one second per pulse. Recheck a distant gate each tick until warp starts.
+        if (target.DestinationGateId is not null && clearance >= NavigationDefinitions.MinimumWarpDistance)
+        {
+            return checked(activeTicks + TimeSpan.TicksPerSecond);
+        }
         double seconds = navigation.WarpDestination is not null
             ? Math.Max(1, Math.Ceiling(flight.InertiaTime * Math.Log(4)))
-            : Math.Max(
-                1,
-                Math.Ceiling(
-                    (position.DistanceTo(target.Position) - target.Radius - flight.ShipRadius - approachRange)
-                        / Math.Max(1, flight.MaxSpeed)
-                )
-            );
+            : Math.Max(1, Math.Ceiling((clearance - approachRange) / Math.Max(1, flight.MaxSpeed)));
         return checked(activeTicks + TimeSpan.FromSeconds(seconds).Ticks);
     }
 

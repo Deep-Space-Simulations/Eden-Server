@@ -114,6 +114,62 @@
       ]
     },
     {
+      "id": 222,
+      "name": "Antimatter Charge S",
+      "groupId": 85,
+      "groupName": "Hybrid Charge",
+      "categoryId": 8,
+      "mass": 0.01,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 114,
+          "value": 0.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 7.0
+        },
+        {
+          "id": 118,
+          "value": 5.0
+        },
+        {
+          "id": 120,
+          "value": 0.5
+        },
+        {
+          "id": 124,
+          "value": 16764120.0
+        },
+        {
+          "id": 128,
+          "value": 1.0
+        },
+        {
+          "id": 137,
+          "value": 74.0
+        },
+        {
+          "id": 317,
+          "value": 0.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 779,
+          "value": 0.5
+        }
+      ]
+    },
+    {
       "id": 230,
       "name": "Antimatter Charge M",
       "groupId": 85,
@@ -15843,6 +15899,68 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 222,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 114,
+            "value": 0.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 7.0
+          },
+          {
+            "attributeID": 118,
+            "value": 5.0
+          },
+          {
+            "attributeID": 120,
+            "value": 0.5
+          },
+          {
+            "attributeID": 124,
+            "value": 16764120.0
+          },
+          {
+            "attributeID": 128,
+            "value": 1.0
+          },
+          {
+            "attributeID": 137,
+            "value": 74.0
+          },
+          {
+            "attributeID": 317,
+            "value": 0.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 779,
+            "value": 0.5
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 596,
+            "isDefault": 0
+          },
+          {
+            "effectID": 804,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 230,
       "data": {
         "dogmaAttributes": [
@@ -22125,6 +22243,28 @@
         "metaGroupID": 1,
         "mass": 0.01,
         "basePrice": 200.0,
+        "portionSize": 100,
+        "techLevel": 1,
+        "groupID": 85
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 222,
+      "data": {
+        "descriptionID": 79853,
+        "typeID": 222,
+        "graphicID": 1047,
+        "capacity": 0.0,
+        "typeNameID": 67751,
+        "volume": 0.0025,
+        "iconID": 1047,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 107,
+        "metaGroupID": 1,
+        "mass": 0.01,
+        "basePrice": 1000.0,
         "portionSize": 100,
         "techLevel": 1,
         "groupID": 85

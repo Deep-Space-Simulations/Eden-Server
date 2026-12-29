@@ -43,52 +43,60 @@ internal sealed class InventoryHandler(
 
     private static InventoryRow Item(InventoryItem item) => InventoryRow.From(item);
 
-    private PilotCallResult ListCapsuleerDeliveries(long pilotId)
-    {
-        try
-        {
-            return new BlueList<InventoryRow>(
-                corporationStorage.Deliveries(pilotId, CorporationDeliveryBucket.Capsuleer).Select(Item).ToArray()
-            );
-        }
-        catch (InvalidDataException error)
-        {
-            return new PilotCallResult.Failure(error.Message);
-        }
-    }
-
     // Build 3662168 invCacheContainer.List normally forwards the requested flag as a keyword.
     internal static long? ListFlag(object?[] args, Dictionary<string, object?>? keywords) =>
         (args.Length == 0 ? keywords?.GetValueOrDefault("flag") : args[0]) as long?;
 
-    private BlueList<InventoryRow> List(DockedPilot pilot, string service, long? flag, bool showQaFilament = false)
+    private PilotCallResult ListHangar(DockedPilot pilot, HashSet<long>? flags)
     {
+        // A null filter is List() while ListByFlags([]) requests no rows.
+        if (pilot.Position is not null || flags is { Count: 0 })
+        {
+            return BlueEmpty.List;
+        }
         List<InventoryRow> result = [];
-        if (service == "@hangar" && pilot.Position is not null)
+        long location = pilot.DockedLocationId;
+        // Consume special flags through their own access checks before reading personal stacks.
+        if (pilot.InStructure && flags?.Remove(CorporationStorageRules.CapsuleerDeliveriesFlag) == true)
         {
-            return new(result);
-        }
-        long location = service == "@hangar" ? pilot.DockedLocationId : ShipContainer(service, pilot);
-        if (service == "@hangar" && (flag is null or (long)InventoryFlag.Hangar))
-        {
-            result.AddRange(fleet.Ships(pilot.PilotId, pilot.DockedLocationId).Select(Item));
-        }
-        if (service == "@hangar" && safety is not null && flag is (null or (long)InventoryFlag.AssetSafety))
-        {
-            result.AddRange(safety.LocalDeliveries(pilot.PilotId, location).Select(Item));
-            if (flag is not null)
+            try
             {
-                return new(result);
+                result.AddRange(corporationStorage.Deliveries(pilot.PilotId, CorporationDeliveryBucket.Capsuleer).Select(Item));
+            }
+            catch (InvalidDataException error)
+            {
+                return new PilotCallResult.Failure(error.Message);
             }
         }
+        if (flags is null || flags.Contains((long)InventoryFlag.Hangar))
+        {
+            result.AddRange(fleet.Ships(pilot.PilotId, location).Select(Item));
+        }
+        if (safety is not null && (flags is null || flags.Remove((long)InventoryFlag.AssetSafety)))
+        {
+            result.AddRange(safety.LocalDeliveries(pilot.PilotId, location).Select(Item));
+        }
+        if (flags is { Count: 0 })
+        {
+            return new BlueList<InventoryRow>(result);
+        }
         result.AddRange(
-            ShipItems(pilot, location, flag is null or (long)InventoryFlag.ShipMaintenanceBay)
-                .Where(i => flag is null || i.FlagId == flag)
-                .Where(i => service != "@hangar" || safety is null || i.FlagId != (int)InventoryFlag.AssetSafety)
-                .Select(item => CargoRow(item, pilot, showQaFilament))
+            inventory
+                .List(pilot.PilotId, location)
+                .Where(i => flags is null || flags.Contains(i.FlagId))
+                .Where(i => safety is null || i.FlagId != (int)InventoryFlag.AssetSafety)
+                .Select(item => CargoRow(item, pilot, false))
         );
-        return new(result);
+        return new BlueList<InventoryRow>(result);
     }
+
+    private BlueList<InventoryRow> ListShip(DockedPilot pilot, long container, long? flag, bool showQaFilament = false) =>
+        new(
+            ShipItems(pilot, container, flag is null or (long)InventoryFlag.ShipMaintenanceBay)
+                .Where(i => flag is null || i.FlagId == flag)
+                .Select(item => CargoRow(item, pilot, showQaFilament))
+                .ToArray()
+        );
 
     private static InventoryRow CargoRow(InventoryItem item, DockedPilot pilot, bool showQaFilament) =>
         Item(InventoryWire.PresentQaVoidFilament(item, pilot, showQaFilament));
@@ -557,13 +565,13 @@ internal sealed class InventoryHandler(
             }
             if (method == "List")
             {
-                return List(pilot, service, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace));
+                return ListShip(pilot, container, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace));
             }
             // Build 3662168's empty launch tube menu lists the bound ship's fighter bay.
             if (method == "ListFighterBay")
             {
                 return args.Length == 0 && keywords is not { Count: > 0 }
-                    ? List(pilot, service, (long)InventoryFlag.FighterBay)
+                    ? ListShip(pilot, container, (long)InventoryFlag.FighterBay)
                     : new PilotCallResult.Failure("Fighter bay listing does not accept arguments.");
             }
             if (
@@ -659,10 +667,13 @@ internal sealed class InventoryHandler(
                 $"{Eden.Protocol.Contracts.CourierPackageHandler.InventoryPrefix}{id}",
                 PilotBindingLifetime.Location
             ),
-            ("@hangar", "List") when pilot.InStructure && ListFlag(args, keywords) == CorporationStorageRules.CapsuleerDeliveriesFlag =>
-                ListCapsuleerDeliveries(pilot.PilotId),
-            ("@hangar", "List") => List(pilot, service, ListFlag(args, keywords)),
-            ("@ship", "List") => List(pilot, service, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace)),
+            ("@hangar", "List") => ListHangar(pilot, ListFlag(args, keywords) is long flag ? [flag] : null),
+            ("@hangar", "ListByFlags")
+                when args.Length == 0
+                    && keywords is { Count: 1 }
+                    && keywords.GetValueOrDefault("flags") is List<object?> flags
+                    && flags.All(f => f is long) => ListHangar(pilot, flags.Cast<long>().ToHashSet()),
+            ("@ship", "List") => ListShip(pilot, pilot.ShipId, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace)),
             ("@ship", "GetAvailableTurretSlots") => AvailableTurrets(pilot, pilot.ShipId, args, keywords),
             ("@pilot", "List") => BlueEmpty.List,
             ("@hangar" or "@ship", "Add" or "MultiAdd") => MoveFromWire(context, service, method, args, keywords),
