@@ -24,7 +24,7 @@ public sealed class PresenceListTests
             );
             var expression = ClientExpression.Create("eden-presence-test", "Eden.Protocol.Docking.presence_lists_client.py");
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "portrait-client-tests", "presence_lists_client_test.py"));
             start.ArgumentList.Add(path);
             start.ArgumentList.Add(Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!);

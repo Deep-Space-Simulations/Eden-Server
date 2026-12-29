@@ -33,7 +33,7 @@ public sealed class ClientHudDiagnosticsTests
         Assert.Contains("showModuleTooltips", Encoding.ASCII.GetString(producer));
         Assert.Contains("showEmptySlots", Encoding.ASCII.GetString(producer));
         Assert.DoesNotContain("showEmptySlots", Encoding.ASCII.GetString(BlueRead.Bytes(BlueMarshal.Decode(disabled.Code))));
-        ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = await PythonInterpreter.StartInfoAsync();
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "PilotSessions", "client_hud_settings_test.py"));
         start.ArgumentList.Add(Convert.ToHexString(producer));
         start.ArgumentList.Add(Convert.ToHexString(BlueRead.Bytes(BlueMarshal.Decode(disabled.Code))));

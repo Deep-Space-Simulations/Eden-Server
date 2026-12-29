@@ -20,7 +20,7 @@ public sealed class CorporationClientDiagnosticsTests
                 "Eden.Protocol.Corporations.corporation_diagnostics_client.py"
             );
             await File.WriteAllBytesAsync(expressionPath, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(
                 Path.Combine(AppContext.BaseDirectory, "corporation-client-tests", "corporation_diagnostics_client_test.py")
             );

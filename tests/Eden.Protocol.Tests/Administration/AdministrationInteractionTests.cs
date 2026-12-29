@@ -31,12 +31,7 @@ public sealed partial class AdministrationTests
             var frames = fixture.World.Services.GetRequiredService<SessionFrameMonitor>();
             frames.Record(TimeSpan.FromMilliseconds(4), TimeSpan.FromMilliseconds(1));
             frames.Record(TimeSpan.FromMilliseconds(12), TimeSpan.FromMilliseconds(3));
-            System.Diagnostics.ProcessStartInfo start = new("python")
-            {
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(
                 Path.Combine(AppContext.BaseDirectory, "administration-browser-tests", "Test-AdministrationInteractivity.py")
             );

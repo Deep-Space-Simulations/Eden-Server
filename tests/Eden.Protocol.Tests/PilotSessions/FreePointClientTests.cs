@@ -25,7 +25,7 @@ public sealed class FreePointClientTests
         {
             var expression = ClientExpression.Create("eden-free-points-test", "Eden.Protocol.Skills.free_points_client.py");
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "portrait-client-tests", script));
             start.ArgumentList.Add(path);
             if (clientRoot is not null)

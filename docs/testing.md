@@ -4,6 +4,24 @@
 
 The [README build order](../README.md#build-and-run) is the quick reference. This guide retains filter selection, test infrastructure and reporting details.
 
+## Python interpreter
+
+The first test that runs a Python script checks the interpreter once per test host. It must run
+64-bit Python 3.11 or later. This check also runs under direct `dotnet test`. Tests that do not
+launch Python do not require the interpreter check.
+
+By default the tests use `python` on PATH. If that resolves to a Windows Store alias or your
+interpreter is named `python3`, select an executable before starting the test runner.
+Use a path or command name without arguments.
+
+```powershell
+$env:EDEN_TEST_PYTHON = (Get-Command python3 -CommandType Application).Source
+& $env:EDEN_TEST_PYTHON -c "import sys, struct; print(sys.executable, sys.version, struct.calcsize('P') * 8)"
+```
+
+The override applies to Python scripts launched by the .NET tests. Standalone tools still use
+the interpreter selected by your shell.
+
 ## Focused tests
 
 During an edit, run the exact rule method through the feature runner:

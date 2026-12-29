@@ -292,7 +292,7 @@ public sealed class CharacterPortraitTests
         try
         {
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(PortraitClient.Expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "portrait-client-tests", "portrait_client_test.py"));
             start.ArgumentList.Add(path);
             start.ArgumentList.Add(Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!);

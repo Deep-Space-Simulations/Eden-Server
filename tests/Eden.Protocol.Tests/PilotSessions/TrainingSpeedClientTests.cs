@@ -15,7 +15,7 @@ public sealed class TrainingSpeedClientTests
         var directory = TestDirectory.Create("eden-training-speed-client-");
         try
         {
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "portrait-client-tests", "training_speed_client_test.py"));
             foreach (decimal multiplier in new[] { 2.5m, .1m, 1m })
             {
