@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string] $DevelopmentRoot,
     [string] $PrepareFrom,
+    [switch] $Download,
     [switch] $Login,
     [ValidateSet('Pilot', 'Wing')][string] $Pilot = 'Pilot',
     [switch] $Hidden
@@ -42,6 +43,31 @@ try {
     }
 } catch {}
 
+function Initialize-ClientFolder {
+    if (!(Test-Path -LiteralPath $marker -PathType Leaf)) {
+        if ((Test-Path -LiteralPath $root) -and (Get-ChildItem -LiteralPath $root -Force | Select-Object -First 1)) {
+            throw 'Choose an empty development folder for initial preparation.'
+        }
+        [IO.Directory]::CreateDirectory($root) | Out-Null
+        [IO.File]::WriteAllText($marker, '3662168')
+    }
+    if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready }
+}
+
+function Complete-ClientPreparation {
+    Assert-ClientBuild (Join-Path $root 'tq')
+    [IO.File]::WriteAllText($ready, '3662168')
+}
+
+if ($Download) {
+    if ($PrepareFrom -or $Login) { throw 'Use -Download separately from -PrepareFrom and -Login.' }
+    Initialize-ClientFolder
+    & python (Join-Path $PSScriptRoot 'Download-Client.py') $root
+    if ($LASTEXITCODE -ne 0) { throw 'Client download failed. Run the same command again to resume.' }
+    Complete-ClientPreparation
+    return
+}
+
 if ($PrepareFrom) {
     $source = (Resolve-Path -LiteralPath $PrepareFrom).ProviderPath.TrimEnd('\')
     if (($root + '\').StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
@@ -53,14 +79,7 @@ if ($PrepareFrom) {
     if (!(Test-Path -LiteralPath (Join-Path $source 'ResFiles') -PathType Container)) {
         throw 'The source must contain the shared ResFiles cache.'
     }
-    if (!(Test-Path -LiteralPath $marker -PathType Leaf)) {
-        if ((Test-Path -LiteralPath $root) -and (Get-ChildItem -LiteralPath $root -Force | Select-Object -First 1)) {
-            throw 'Choose an empty development folder for initial preparation.'
-        }
-        [IO.Directory]::CreateDirectory($root) | Out-Null
-        [IO.File]::WriteAllText($marker, '3662168')
-    }
-    if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready }
+    Initialize-ClientFolder
     foreach ($name in 'tq', 'ResFiles') {
         $srcPath = Join-Path $source $name
         $dstPath = Join-Path $root $name
@@ -99,8 +118,7 @@ if ($PrepareFrom) {
             }
         }
     }
-    Assert-ClientBuild (Join-Path $root 'tq')
-    [IO.File]::WriteAllText($ready, '3662168')
+    Complete-ClientPreparation
     return
 }
 

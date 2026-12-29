@@ -5,7 +5,7 @@
 Eden is a self-hosted C# server emulator for EVE Online. Play solo or invite friends to a persistent world where simulated
 pilots mine, trade, and form corporations.
 
-**Client required** · EVE Online 24.01 for Windows, build 3662168. Supply the matching client and resource cache separately.
+**Client required** · EVE Online 24.01 for Windows, build 3662168. The setup tool can download it directly from CCP.
 
 **[Set up on Windows](#start-here)** · [Connect and play](#connect-and-play) · [Host with Docker](docs/docker.md) ·
 [Gameplay coverage](docs/feature-notes.md#gameplay-overview) · [Documentation](docs/README.md) ·
@@ -18,17 +18,26 @@ pilots mine, trade, and form corporations.
 You’ll need PowerShell 7, 64-bit Python 3.11 or later, and a stable .NET 10 SDK.
 [Download the .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-From the repository root, run these commands in PowerShell 7. Replace `E:\Eve` with the folder containing your matching
-`tq` and `ResFiles` directories. Use a separate, empty folder in place of `E:\EdenDev\3662168`.
+From the repository root in PowerShell 7, choose an empty folder outside the repository and your regular EVE installation.
+Allow at least 50 GiB for the client and resource cache. Keep this copy separate from CCP launcher updates.
 
 ```powershell
-.\tools\DevelopmentClient.ps1 -PrepareFrom 'E:\Eve' -DevelopmentRoot 'E:\EdenDev\3662168'
+.\tools\DevelopmentClient.ps1 -Download -DevelopmentRoot 'E:\EdenDev\3662168'
+```
+
+This downloads the [pinned build](https://binaries.eveonline.com/eveonline_3662168.txt) and its Windows resources from CCP.
+Run the same command again after an interruption. It checks existing files and downloads only missing or damaged files.
+If you already have build 3662168 and its cache, you can [copy them with -PrepareFrom](docs/development-client.md#stage-the-client)
+instead. A newer EVE build will fail the hash checks.
+
+Once preparation succeeds, use the same folder to build the server and download the matching catalog data.
+
+```powershell
 .\tools\Setup-Catalog.ps1 -DevelopmentRoot 'E:\EdenDev\3662168'
 dotnet run --no-build --project src/Eden.Server
 ```
 
-The first command copies and verifies the client. Catalog setup builds the server and downloads the matching game data on
-its first run. For staging, offline setup, and troubleshooting, see the [Windows client guide](docs/development-client.md).
+For offline setup and troubleshooting, see the [Windows client guide](docs/development-client.md).
 For a new save, [import the Standard market snapshot](docs/world-configuration.md#market-presets) and follow the server console to
 [World setup](docs/world-configuration.md#first-start). Account creation and sign-in open once the world is ready.
 

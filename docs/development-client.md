@@ -27,7 +27,12 @@ Follow the [contributor testing policy](../AGENTS.md#testing) and [automated val
 
 ## Stage the client
 
-Use a shared EVE installation containing the sibling directories `tq` and `ResFiles`. Choose a separate, empty destination with room for both directories. The example paths below can be changed.
+For a fresh installation, use the [download command](../README.md#start-a-local-server-on-windows).
+It stages the client directly in the development folder. Run it again to verify or repair the download while the client is closed.
+Availability depends on CCP continuing to host the manifest and files for build 3662168.
+
+Alternatively, copy an existing Windows build 3662168 with sibling `tq` and `ResFiles` directories into a separate, empty folder.
+If you see `Wrong client build or modified file`, check `build` in `tq\start.ini` and use the download command for a clean copy.
 
 ```powershell
 .\tools\DevelopmentClient.ps1 -PrepareFrom 'E:\Eve' -DevelopmentRoot 'E:\EdenDev\3662168'
