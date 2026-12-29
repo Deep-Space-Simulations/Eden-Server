@@ -11,6 +11,7 @@ using Eden.Gameplay.Repair;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Tests.Combat;
+using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Exploration;
@@ -45,6 +46,7 @@ public sealed class IncursionLogisticsTests
         var sites = setup.Db.Services.GetRequiredService<ICombatAnomalies>();
         var space = setup.Db.Services.GetRequiredService<SharedSpace>();
         long siteId;
+        long? fleetId = null;
         double credit;
 
         using (LiveWorld world = new(database, clock, _ => { }, fleets: fleets))
@@ -63,15 +65,11 @@ public sealed class IncursionLogisticsTests
             var targetPosition = onGrid ? center + new SpacePosition(200, 0, 0) : sourcePosition - new SpacePosition(200, 0, 0);
             setup.Db.Store.SetPosition(source.ShipId, sourcePosition, system);
             setup.Db.Store.SetPosition(target.ShipId, targetPosition, system);
-            foreach (long account in new long[] { 1000001, 1000002 })
-            {
-                var pilot = setup.Db.Store.FindPilot(account)!;
-                fleets.Update(Guid.NewGuid(), new(pilot.PilotId, pilot.CorpId, pilot.ShipId, pilot.ShipTypeId, system, pilot.Position));
-                space.Publish(new(PilotContact.From(pilot), SpacePosition.Zero, null, 0, null));
-            }
+            ConnectPilots(fleets, space);
             if (sameFleet)
             {
                 var fleet = fleets.Create(source.PilotId);
+                fleetId = fleet.Id;
                 fleets.Invite(source.PilotId, fleet.Id, target.PilotId, new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member));
                 fleets.Accept(target.PilotId, fleet.Id);
             }
@@ -150,8 +148,19 @@ public sealed class IncursionLogisticsTests
             }
         }
 
-        using LiveWorld reopened = new(database, clock, _ => { }, fleets: fleets);
+        using var restarted = ServerServices.Build(database, clock, population: new TestNpcPopulationSeeder(), liveWorld: true);
+        var reopened = restarted.GetRequiredService<LiveWorld>();
+        var rewards = restarted.GetRequiredService<IIncursionDirectory>();
         Assert.Equal(credit, ReadCredit(reopened), 6);
+        var restored = restarted.GetRequiredService<ICooperativeFleets>();
+        foreach (long pilot in new[] { source.PilotId, target.PilotId })
+        {
+            Assert.Equal(fleetId, restored.JoinMembership(pilot)?.FleetId);
+            Assert.Null(restored.Membership(pilot));
+        }
+        ConnectPilots(restored, restarted.GetRequiredService<SharedSpace>());
+        Assert.Equal(fleetId, restored.Identity(source.PilotId)?.FleetId);
+        Assert.Equal(fleetId, restored.Identity(target.PilotId)?.FleetId);
         using (var action = reopened.Economy.Begin(new(pilots: [source.PilotId, target.PilotId])))
         {
             using CatalogDbContext catalog = new(setup.CatalogPath);
@@ -161,8 +170,22 @@ public sealed class IncursionLogisticsTests
             IncursionStore.CompleteSite(action, catalog, site, clock.Now);
             action.Commit();
         }
-        long targetPoints = Assert.Single(directory.PendingLoyalties(target.PilotId, clock.Now)).Amount;
-        Assert.Equal(sameFleet && onGrid ? targetPoints : 0, directory.PendingLoyalties(source.PilotId, clock.Now).Sum(row => row.Amount));
+        long targetPoints = Assert.Single(rewards.PendingLoyalties(target.PilotId, clock.Now)).Amount;
+        Assert.True(targetPoints > 0);
+        Assert.Equal(sameFleet && onGrid ? targetPoints : 0, rewards.PendingLoyalties(source.PilotId, clock.Now).Sum(row => row.Amount));
+
+        void ConnectPilots(ICooperativeFleets store, SharedSpace contacts)
+        {
+            foreach (long account in new long[] { 1000001, 1000002 })
+            {
+                var pilot = setup.Db.Store.FindPilot(account)!;
+                store.Update(
+                    Guid.NewGuid(),
+                    new(pilot.PilotId, pilot.CorpId, pilot.ShipId, pilot.ShipTypeId, pilot.SystemId, pilot.Position)
+                );
+                contacts.Publish(new(PilotContact.From(pilot), SpacePosition.Zero, null, 0, null));
+            }
+        }
 
         double ReadCredit(LiveWorld world) =>
             world.Economy.Inspect(action => action.Set<SavedIncursionContribution>().Find(siteId, source.PilotId)?.Repair ?? 0);
