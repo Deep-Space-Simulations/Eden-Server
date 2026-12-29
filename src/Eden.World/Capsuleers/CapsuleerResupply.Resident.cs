@@ -407,11 +407,7 @@ internal sealed partial class CapsuleerResupply
         {
             // Purchases and transfers above touch station stock and cargo holds. Fitted modules
             // and their magazines are still the inputs captured for this dock transaction.
-            reloaded = Reload(world, catalog, pilotId, ship.Id, magazines, now);
-        }
-        if (reloaded)
-        {
-            fit = null;
+            reloaded = Reload(world, catalog, pilotId, ship.Id, magazines, now, fit);
         }
         if (inventoryChanged || reloaded)
         {
@@ -438,7 +434,8 @@ internal sealed partial class CapsuleerResupply
         long pilotId,
         long ship,
         IReadOnlyList<SupplyMagazine> magazines,
-        long now
+        long now,
+        FittingCalculation? fit = null
     )
     {
         bool changed = false;
@@ -466,7 +463,8 @@ internal sealed partial class CapsuleerResupply
                         group.Select(candidate => candidate.ModuleId).ToArray(),
                         sources.Select(source => source.Id).ToArray(),
                         ship,
-                        now
+                        now,
+                        fit
                     );
                     changed = true;
                 }
@@ -483,7 +481,7 @@ internal sealed partial class CapsuleerResupply
                         {
                             break;
                         }
-                        PilotAmmunitionStore.Load(world, catalog, pilotId, ship, [candidate.ModuleId], available, ship, now);
+                        PilotAmmunitionStore.Load(world, catalog, pilotId, ship, [candidate.ModuleId], available, ship, now, fit);
                         changed = true;
                     }
                 }

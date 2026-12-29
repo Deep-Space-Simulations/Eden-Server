@@ -473,7 +473,7 @@ internal sealed partial class CapsuleerDefense(
             if (
                 previous?.ReadyAt > now
                 && (
-                    IsWeapon(module.Effect)
+                    !retreat && IsWeapon(module.Effect)
                     || !IsOffensive(module.Effect)
                     || offensive && moduleLocked && previous.TargetId == moduleTarget!.ShipId
                 )

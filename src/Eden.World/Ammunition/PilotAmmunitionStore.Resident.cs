@@ -252,7 +252,8 @@ internal sealed partial class PilotAmmunitionStore
         IReadOnlyList<long> moduleIds,
         IReadOnlyList<long> chargeIds,
         long sourceId,
-        long now
+        long now,
+        FittingCalculation? fit = null
     )
     {
         var pilot = Pilot(world, pilotId, shipId);
@@ -266,7 +267,7 @@ internal sealed partial class PilotAmmunitionStore
             throw new InvalidDataException("Load distinct ammunition stacks from your ship's holds or current docked station hangar.");
         }
         var modules = Modules(world, catalog, pilot, moduleIds, now);
-        var fitting = FittingCalculation.Read(world, catalog, pilot);
+        var fitting = fit ?? FittingCalculation.Read(world, catalog, pilot);
         var sources = world
             .Set<OwnedItem>()
             .Where(i => Enumerable.Contains(chargeIds, i.Id) && i.OwnerId == pilotId && i.LocationId == sourceId)

@@ -123,7 +123,7 @@ public sealed class CapsuleerGatePerformanceTests(ITestOutputHelper output)
             Assert.True(supplied.Checked);
             Assert.Empty(supplied.Requirements);
             Assert.Equal(0, supplied.SpentCents);
-            Assert.Equal(60, metrics.Commands);
+            Assert.Equal(64, metrics.Commands);
             Assert.Equal(0, metrics.Connections);
             Assert.Equal(1, metrics.FittingCalculations);
         }

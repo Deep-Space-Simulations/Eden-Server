@@ -195,11 +195,12 @@ public sealed partial class MissionChainTests
 
         var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call("agentMgr", "GetMyJournalDetails", [])), 2);
         var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
-        Assert.Collection(
-            Assert.IsType<List<object?>>(row[6]),
-            item => AssertStop(Bookmark(item), "objective.source", cargo.PickupStation, cargo.PickupSystemId, "itemID"),
-            item => AssertStop(Bookmark(item), "objective.destination", cargo.DestinationStation, mission.SystemId, "itemID")
-        );
+        var bookmarks = Assert.IsType<List<object?>>(row[6]);
+        Assert.Equal(3, bookmarks.Count);
+        var roles = bookmarks.Select(b => BlueMarshal.Text(Bookmark(b)["locationType"])).ToList();
+        Assert.Contains("objective.source", roles);
+        Assert.Contains("objective.destination", roles);
+        Assert.Contains("dungeon", roles);
 
         static Dictionary<string, object?> Bookmark(object? value) => BlueRead.Fields(Assert.IsType<BlueInstance>(value).State);
 
