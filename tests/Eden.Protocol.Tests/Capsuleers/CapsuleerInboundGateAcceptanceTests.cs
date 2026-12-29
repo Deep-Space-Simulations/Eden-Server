@@ -121,6 +121,23 @@ public sealed class CapsuleerInboundGateAcceptanceTests(ITestOutputHelper output
         first.Snapshot();
         using var second = factory.Create(secondPilot);
         second.Snapshot();
+        if (first.ReturningFromEmergencyWarp || second.ReturningFromEmergencyWarp)
+        {
+            first.SourceStatePublished();
+            second.SourceStatePublished();
+            for (int step = 0; step < 90 && (first.ReturningFromEmergencyWarp || second.ReturningFromEmergencyWarp); step++)
+            {
+                clock.Seconds++;
+                first.Checkpoint();
+                second.Checkpoint();
+                first.StartEmergencyReturn();
+                second.StartEmergencyReturn();
+            }
+            Assert.False(first.ReturningFromEmergencyWarp);
+            Assert.False(second.ReturningFromEmergencyWarp);
+            Assert.Equal(firstPilot.Position, first.Pilot.Position);
+            Assert.Equal(secondPilot.Position, second.Pilot.Position);
+        }
         host.GetRequiredService<CapsuleerMaintenance>().Refresh();
         host.PrepareActivatedPopulations();
         var firstSession = Guid.NewGuid();
@@ -382,7 +399,9 @@ public sealed class CapsuleerInboundGateAcceptanceTests(ITestOutputHelper output
             var saved = world.Pilots.Single(p => p.Id == id);
             // These are actual saved observer ships, not synthetic viewers
             // injected into a system-wide contact query.
-            var position = gate.Position + new SpacePosition(gate.Radius + ObserverClearance, 0, 0);
+            // Return to distinct points on the same watch grid so the hulls cannot displace each other.
+            double offset = gate.Radius + ObserverClearance;
+            var position = gate.Position + new SpacePosition(id == humans[0] ? offset : -offset, 0, 0);
             SqliteWorld.SetPosition(world, catalog, saved.ActiveShipId, position, receivingSystem, clock.Now);
         }
         transaction.Commit();
