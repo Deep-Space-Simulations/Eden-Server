@@ -579,7 +579,16 @@ internal sealed partial class CapsuleerHauler(
             {
                 ApplyGangReturn();
             }
-            if (Pilot.Position is not null && _warpBlocked && _navigation.Warp is null && _navigation.WarpDestination is not null)
+            // A retreat keeps its refuge and speed through repeated tackle. Fly cancels
+            // only the pending warp and checks disruption again before every release.
+            if (
+                Pilot.Position is not null
+                && _warpBlocked
+                && !Work.Retreating
+                && !defended.Escape
+                && _navigation.Warp is null
+                && _navigation.WarpDestination is not null
+            )
             {
                 if (Work.SovereigntyExpedition is { Returning: false } interrupted)
                 {
@@ -1346,7 +1355,7 @@ internal sealed partial class CapsuleerHauler(
         _target = CapsuleerTrafficFlight.Target(_route, Work, Pilot.SystemId, Objects);
         var saved = _operation.World.Pilots.Single(p => p.Id == Pilot.PilotId);
         Eden.World.Combat.CrimewatchPersistence.CheckTravel(_operation.World, _operation.Catalog, saved, CrimewatchTravel.Warp, Now);
-        if (_warpBlocked)
+        if (_warpBlocked && !Work.Retreating)
         {
             throw new InvalidDataException("Warp disruption prevents the hauler from escaping.");
         }
@@ -1446,6 +1455,20 @@ internal sealed partial class CapsuleerHauler(
             _obstacles
         );
         _pilot = Pilot with { Position = tick.Position };
+        if (Work.Retreating && !wasWarping && BotCombatTrace.Enabled(pilotId) && _target is not null)
+        {
+            double speed = _navigation.Velocity.Length;
+            bool entered = _navigation.Warp is not null;
+            if (entered || Work.WarpReadyAt == Work.ActiveTicks + CapsuleerWarpRules.Delay(pilotId))
+            {
+                BotCombatTrace.Write(
+                    pilotId,
+                    FormattableString.Invariant(
+                        $"tick={Work.Stamp} ship={Pilot.ShipId} time={Now} event={(entered ? "warp" : "align")} destination={_target.Id} blocked={_warpBlocked} speedMps={speed:F1} maxMps={Pilot.Flight.MaxSpeed:F1}"
+                    )
+                );
+            }
+        }
         if (_operation.HasWorld)
         {
             // An open mutation must see subsequent movement in its private transaction.

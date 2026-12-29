@@ -13,7 +13,6 @@ internal sealed record FitCacheEntry(string Revision, FrozenDictionary<DogmaAttr
 
 internal sealed record MissileFittingSnapshot(
     FrozenDictionary<long, FrozenDictionary<DogmaAttributeId, double>> Charges,
-    HullDefense Defense,
     double MaximumTargetRange,
     double DamageMultiplier
 );
@@ -50,7 +49,6 @@ internal sealed record FittingSnapshot(
                 ? null
                 : new(
                     missiles,
-                    ShipHealth.DefenseFrom(graph.Attributes(ship)),
                     graph.Read(ship, DogmaAttributeId.MaxTargetRange),
                     graph.Read(pilot, DogmaAttributeId.MissileDamageMultiplier)
                 )

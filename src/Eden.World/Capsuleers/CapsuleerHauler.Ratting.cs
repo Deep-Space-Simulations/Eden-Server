@@ -298,7 +298,7 @@ internal sealed partial class CapsuleerHauler
     {
         var saved = _operation.World.Pilots.Single(p => p.Id == pilotId);
         CrimewatchPersistence.CheckTravel(_operation.World, _operation.Catalog, saved, CrimewatchTravel.Warp, Now);
-        if (_warpBlocked)
+        if (_warpBlocked && !Work.Retreating)
         {
             throw new InvalidDataException("Warp disruption prevents the pilot from leaving.");
         }

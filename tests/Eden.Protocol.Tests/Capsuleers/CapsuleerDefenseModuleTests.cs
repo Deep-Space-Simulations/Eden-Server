@@ -323,6 +323,101 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.Equal(10, Assert.Single(f.Inventory.List(f.PilotId, f.ShipId), i => i.Id == incompatible).Quantity);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ScrambledLauncherKeepsFiringOnSkillGrantedHull(bool overload, bool heatAhead)
+    {
+        using Fixture f = Prepare(1877, DogmaEffect.UseMissiles, tackle: true, heat: true);
+        f.Train(OverloadRules.ThermodynamicsSkill, 3);
+        f.Train((int)DefenseSkill.Mechanics, 5);
+        f.Train((int)MissileSkill.LightMissiles, 5);
+        long gun = f.Fit(1877);
+        long tackle = f.Grant(447);
+        var ammo = f.Db.Services.GetRequiredService<IPilotAmmunition>();
+        ammo.Load(f.PilotId, f.ShipId, [gun], [f.Grant(27371, 20)], f.StationId, f.Clock.Now);
+        f.Grant(27371, 20, cargo: true);
+        f.Clock.Milliseconds += 60_000;
+        Space(f, DogmaEffect.UseMissiles);
+        var health = f.Db.Services.GetRequiredService<IPilotHealth>();
+        double hull = health.Read(f.PilotId, f.Clock.Now).Defense.Structure;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Set<ShipHealthState>().Find(f.ShipId)!.StructureDamage = hull * .95;
+            world.SaveChanges();
+        }
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var defense = f.Db.Services.GetRequiredService<CapsuleerDefense>();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var target = Assert.IsType<CapsuleerAttacker>(defense.PatrolTarget(pilot, EnemyShip, pilot.Position!, f.Clock.Now));
+        using (var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId])))
+        {
+            tx.Add(
+                new WorldTackle
+                {
+                    ModuleId = tackle,
+                    PilotId = Enemy,
+                    SourceShipId = EnemyShip,
+                    TargetId = pilot.ShipId,
+                    SystemId = System,
+                    TargetKind = TackleTargetKind.Ship,
+                    StartedAt = f.Clock.Now,
+                    ExpiresAt = f.Clock.Now + TimeSpan.TicksPerMinute,
+                    Effect = DogmaEffect.WarpScrambler,
+                    TypeId = 447,
+                    Strength = 2,
+                    MwdBlock = 1,
+                }
+            );
+            tx.Commit();
+        }
+        f.Db.Services.GetRequiredService<IPilotTargetLocks>().Add(f.ShipId, EnemyShip);
+        NavigationState navigation = new();
+        CapsuleerDefenseState state = new()
+        {
+            ShipId = f.ShipId,
+            Locks = [new(EnemyShip, f.Clock.Now)],
+            Budgets = [new CapsuleerModuleBudget(gun, overload ? 0 : PvpResources.MaximumHeatedCycles) { AmmoCheckAt = long.MaxValue }],
+        };
+        var first = defense.Advance(pilot, navigation, state, f.Clock.Now, 1, [], proactive: target);
+        Assert.True(first.Escape);
+        Assert.True(first.WarpBlocked);
+        var shot = Assert.Single(first.State!.Cycles, c => c.ModuleId == gun);
+        Assert.Equal(DogmaEffect.UseMissiles, shot.Effect);
+        Assert.Equal(19, Assert.Single(ammo.Read(f.PilotId, f.ShipId)).Quantity);
+        if (overload)
+        {
+            Assert.Equal(1, Assert.Single(first.State.Budgets, b => b.ModuleId == gun).HeatedCycles);
+        }
+        else
+        {
+            // A reacquired target can have a fresh defense state before the paid cycle expires.
+            var early = defense.Advance(first.Pilot, navigation, state, f.Clock.Now, 2, [], proactive: target);
+            var pending = Assert.Single(early.State!.Cycles, c => c.ModuleId == gun);
+            Assert.False(pending.Unavailable);
+            Assert.InRange(pending.ReadyAt, f.Clock.Now + 1, shot.ReadyAt);
+            var magazine = Assert.Single(ammo.Read(f.PilotId, f.ShipId));
+            Assert.Equal(19, magazine.Quantity);
+            Assert.Equal(0, magazine.ReadyAt);
+            first = early;
+        }
+        f.Clock.Milliseconds += (shot.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond + 1;
+        long tick = f.Clock.Now;
+        if (heatAhead)
+        {
+            f.Clock.Milliseconds += 50;
+            f.Db.Services.GetRequiredService<IPilotShipHeat>().Read(f.PilotId, f.ShipId, f.Clock.Now);
+        }
+        var second = defense.Advance(first.Pilot, navigation, first.State, tick, 5, [], proactive: target);
+        Assert.Contains(second.State!.Cycles, c => c.ModuleId == gun && c.Effect == DogmaEffect.UseMissiles);
+        if (overload)
+        {
+            Assert.Equal(2, Assert.Single(second.State.Budgets, b => b.ModuleId == gun).HeatedCycles);
+        }
+        Assert.Equal(18, Assert.Single(ammo.Read(f.PilotId, f.ShipId)).Quantity);
+    }
+
     [Fact]
     public void DefenseHeatsTackleThroughThePaidOwnerAndHonorsItsSavedBudget()
     {
@@ -498,6 +593,17 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.Equal(cycle.ReadyAt, Assert.Single(caught.State!.Cycles, value => value.ModuleId == drive).ReadyAt);
         var stopped = defense.Advance(caught.Pilot, navigation, caught.State, f.Clock.Now, 4, [], canFight: false);
         Assert.Equal(pilot.Flight, stopped.Pilot.Flight);
+        using (var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId])))
+        {
+            tx.Remove(tx.Set<WorldTackle>().Find(tackleModule)!);
+            tx.Commit();
+        }
+        f.Clock.Milliseconds += 15_000;
+        var released = defense.Advance(stopped.Pilot, navigation, null, f.Clock.Now, 19, [], forceRetreat: true, proactive: target);
+        Assert.False(released.WarpBlocked);
+        Assert.True(released.Escape);
+        Assert.Equal(pilot.Flight, released.Pilot.Flight);
+        Assert.DoesNotContain(released.State!.Cycles, c => c.ModuleId == drive && c.Propulsion is not null);
     }
 
     // Supported module IDs from the committed build-3662168 fixture extracts.
@@ -567,9 +673,13 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.Equal(before.Remaining, f.Db.Services.GetRequiredService<IPilotHealth>().Read(f.PilotId, f.Clock.Now).Remaining);
     }
 
-    internal static Fixture Prepare(int type, DogmaEffect effect, bool tackle = false)
+    internal static Fixture Prepare(int type, DogmaEffect effect, bool tackle = false, bool heat = false)
     {
         Fixture f = new();
+        if (heat)
+        {
+            PassiveCatalogFixture.LoadOverload(f.CatalogPath);
+        }
         int hull = 601;
         if (effect == DogmaEffect.SignatureSuppression)
         {

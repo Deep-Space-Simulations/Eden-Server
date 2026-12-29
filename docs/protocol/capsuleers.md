@@ -3601,6 +3601,17 @@ avoiding unrelated priced-material changes to its active configuration.
 **Optional maintainer checks:** Observe a range-driven owned-ammo change and a short overheated tackle catch.
 Native reload/heat indicators and combat feel remain unverified.
 
+## Retreat under tackle
+
+When a patrol breaks off, it starts aligning toward its return station or gate even while tackled.
+The pilot keeps firing while trapped. Repeated disruption cancels the pending warp without resetting
+velocity or the departure deadline. Once tackle clears, a pilot who has finished preparing and meets
+the normal speed and heading requirements can warp on that tick. The pilot avoids starting another
+propulsion cycle on release. Combat tracing records the alignment and warp destination.
+
+Missile launch checks use the same fitted hull hit points as incoming damage, including Mechanics.
+A rejected activation with enough rounds for the next shot preserves the magazine and its cooldown.
+
 ## Tactical missile reloads from owned cargo
 
 Against a locked pilot, a bot can compare trained, compatible targeted missiles from its own cargo. The fit projection

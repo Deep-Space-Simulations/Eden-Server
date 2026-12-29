@@ -236,6 +236,55 @@ public sealed class CapsuleerInboundRuntimeTests
         Assert.Equal(0, HaulerCheckpoint.Read(legacy.ToJsonString())!.DwellSequence);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RetreatAlignsUnderTackleAndWarpsOnRelease(bool patrol)
+    {
+        using CapsuleerHaulerTests.Fixture f = new();
+        var founder = f.Founder();
+        long pilot = founder.PilotId;
+        const int station = 60015157;
+        var ships = new SqliteWorld(f.Database, f.Clock);
+        using var catalog = new CatalogDbContext(f.Database.CatalogPath);
+        var destination = SystemObjects.Geometry(catalog, Observer).Single(body => body.Id == station);
+        var origin = destination.Position + new SpacePosition(1_000_000_000, 0, 0);
+        ships.SetPosition(founder.FounderShipId, origin, Observer);
+        using (WorldDbContext world = new(f.Database.Path))
+        {
+            var work = new HaulerProgress(HaulerActivity.Flying, 0, 0, founder.FounderShipId, station, 0, new NavigationState().Capture())
+            {
+                Ratting = patrol ? new(station, [1], 0, TimeSpan.FromMinutes(15).Ticks) { Phase = RattingPhase.Searching } : null,
+            };
+            new HaulerCheckpoint(pilot, work).Apply(world);
+            world.SaveChanges();
+        }
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: false);
+        BlockingTackle tackle = new(host.GetRequiredService<IPilotTackle>());
+        var hauler = CreateHauler(host, f, pilot, tackle);
+        var job = host.GetRequiredService<ICapsuleerScheduler>().Jobs().Single(j => j.PilotId == pilot);
+        _ = hauler.Read();
+        hauler.ObserveAggression(founder.FounderShipId);
+        for (int tick = 1; tick <= 45; tick++)
+        {
+            f.Clock.Seconds++;
+            job = hauler.Execute(job, tick);
+            var current = hauler.Read()!;
+            Assert.Null(current.Work.WaitingReason);
+            Assert.True(current.Work.Retreating);
+            Assert.Equal(station, current.Work.TargetId);
+            Assert.Null(current.Work.Navigation.Warp);
+            Assert.Null(current.Work.Navigation.WarpDestination);
+        }
+        var aligned = hauler.Read()!;
+        Assert.True(aligned.Work.Navigation.Velocity.X < -.75 * aligned.Pilot.Flight.MaxSpeed);
+        Assert.True(aligned.Pilot.Position!.X < origin.X);
+        tackle.Blocked = false;
+        f.Clock.Seconds++;
+        hauler.Execute(job, 46);
+        Assert.NotNull(hauler.Read()!.Work.Navigation.Warp);
+    }
+
     [Fact]
     public void WarpDisruptionBlocksHiddenInboundTransferUntilItClears()
     {
@@ -243,7 +292,25 @@ public sealed class CapsuleerInboundRuntimeTests
         long pilot = CreateLegacyInbound(f, s_gate);
         using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: false);
         BlockingTackle tackle = new(host.GetRequiredService<IPilotTackle>());
-        CapsuleerHauler hauler = new(
+        var hauler = CreateHauler(host, f, pilot, tackle);
+        var job = host.GetRequiredService<ICapsuleerScheduler>().Jobs().Single(j => j.PilotId == pilot);
+        _ = hauler.Read();
+        job = hauler.ArmInbound(job, 0, s_gate);
+        var before = hauler.Read()!;
+        var retry = hauler.Execute(job, 1, background: true);
+        Assert.Equal(Source, hauler.SystemId);
+        Assert.Equal(before.Pilot.Position, hauler.Read()!.Pilot.Position);
+        Assert.Equal(HaulerActivity.Waiting, hauler.Read()!.Work.Activity);
+        Assert.Contains("Warp disruption", hauler.Read()!.Work.WaitingReason);
+        tackle.Blocked = false;
+        var armed = hauler.ArmInbound(retry, retry.DueTicks, s_gate);
+        hauler.Execute(armed, 2, background: true);
+        Assert.Equal(Observer, hauler.SystemId);
+        Assert.Equal(before.Pilot.ShipId, hauler.Read()!.Pilot.ShipId);
+    }
+
+    private static CapsuleerHauler CreateHauler(IServiceProvider host, CapsuleerHaulerTests.Fixture f, long pilot, IPilotTackle tackle) =>
+        new(
             pilot,
             f.Database,
             host.GetRequiredService<SqliteWorld>(),
@@ -267,21 +334,6 @@ public sealed class CapsuleerInboundRuntimeTests
             host.GetRequiredService<CapsuleerCareerTraining>(),
             host.GetRequiredService<MilitiaComplexStore>()
         );
-        var job = host.GetRequiredService<ICapsuleerScheduler>().Jobs().Single(j => j.PilotId == pilot);
-        _ = hauler.Read();
-        job = hauler.ArmInbound(job, 0, s_gate);
-        var before = hauler.Read()!;
-        var retry = hauler.Execute(job, 1, background: true);
-        Assert.Equal(Source, hauler.SystemId);
-        Assert.Equal(before.Pilot.Position, hauler.Read()!.Pilot.Position);
-        Assert.Equal(HaulerActivity.Waiting, hauler.Read()!.Work.Activity);
-        Assert.Contains("Warp disruption", hauler.Read()!.Work.WaitingReason);
-        tackle.Blocked = false;
-        var armed = hauler.ArmInbound(retry, retry.DueTicks, s_gate);
-        hauler.Execute(armed, 2, background: true);
-        Assert.Equal(Observer, hauler.SystemId);
-        Assert.Equal(before.Pilot.ShipId, hauler.Read()!.Pilot.ShipId);
-    }
 
     [Theory]
     [InlineData(false)]
