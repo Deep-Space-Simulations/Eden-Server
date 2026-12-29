@@ -218,18 +218,27 @@ public sealed class WorldWipeTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void PartialBackupOrWorldReplacementFailurePreservesOriginalWorldAndModState(bool failBackup)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void PartialBackupOrWorldReplacementFailurePreservesOriginalWorldAndModState(bool failBackup, bool withMetadata)
     {
         using TestWorld fixture = new(liveWorld: true);
         var mods = fixture.Services.GetRequiredService<ModStore>();
+        string? identity = withMetadata ? mods.WorldIdentity() : null;
         mods.WriteState("test.world", "pilot", "90000001");
         fixture.Services.GetRequiredService<LiveWorld>().Dispose();
+        string metadata = ModDbContext.FilePath(fixture.Path);
+        Assert.Equal(withMetadata, File.Exists(metadata));
+        byte[]? originalMetadata = withMetadata ? SHA256.HashData(File.ReadAllBytes(metadata)) : null;
         byte[] original = SHA256.HashData(File.ReadAllBytes(fixture.Path));
         string backup = fixture.Path + ".backups/failure";
-        string failurePath = Path.GetFullPath(failBackup ? Path.Combine(backup, "world.sqlite.mods.sqlite") : fixture.Path);
-        Assert.Throws<IOException>(() =>
+        string backupWorld = Path.Combine(backup, "world.sqlite");
+        string backupMetadata = ModDbContext.FilePath(backupWorld);
+        string failurePath = failBackup ? backupMetadata : Path.GetFullPath(fixture.Path);
+        var failure = new IOException("Injected disk write failure.");
+        var thrown = Assert.Throws<IOException>(() =>
             WorldWipe.Execute(
                 fixture.Path,
                 backup,
@@ -237,18 +246,42 @@ public sealed class WorldWipeTests
                 {
                     if (path == failurePath)
                     {
-                        throw new IOException("Injected disk write failure.");
+                        throw failure;
                     }
                     LiveWorld.PersistSnapshot(image, path);
                 },
                 reconfigure: true
             )
         );
+        Assert.Same(failure, thrown);
         Assert.Equal(original, SHA256.HashData(File.ReadAllBytes(fixture.Path)));
         Assert.Null(WorldSetupStore.Read(fixture.Path));
         Assert.Equal("90000001", mods.ReadState("test.world", "pilot"));
+        Assert.Equal(withMetadata, File.Exists(metadata));
+        Assert.Equal(!failBackup, File.Exists(backupMetadata));
+        if (!withMetadata && !failBackup)
+        {
+            using var empty = WorldConnections.FileConnection(backupMetadata);
+            empty.Open();
+            using var query = empty.CreateCommand();
+            query.CommandText = "SELECT COUNT(*) FROM ModState";
+            Assert.Equal(0L, query.ExecuteScalar());
+        }
+        if (withMetadata)
+        {
+            if (failBackup)
+            {
+                Assert.Equal(originalMetadata, SHA256.HashData(File.ReadAllBytes(metadata)));
+            }
+            else
+            {
+                Assert.Equal(identity, new ModStore(new(backupWorld)).WorldIdentity());
+            }
+            Assert.Equal(identity, mods.WorldIdentity());
+        }
+        Assert.Equal("90000001", new ModStore(new(backupWorld)).ReadState("test.world", "pilot"));
         Assert.NotEmpty(fixture.Store.ListPilots(1000001));
-        using WorldDbContext saved = new(Path.Combine(backup, "world.sqlite"));
+        using WorldDbContext saved = new(backupWorld);
         Assert.NotEmpty(saved.Set<Pilot>());
         Assert.Throws<IOException>(() => WorldWipe.Execute(fixture.Path, backup));
     }
