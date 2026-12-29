@@ -147,6 +147,28 @@ public sealed class RepairTests
     }
 
     [Fact]
+    public void ShipRepairUsesTheCatalogPricePerPortionAndBothDamageLayers()
+    {
+        using Fixture f = new();
+        using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                UPDATE SourceRecord SET Data=json_set(Data,'$.basePrice',120000,'$.portionSize',2)
+                WHERE Dataset='client/types' AND Key='601'
+                """
+            );
+        }
+        var pilot = f.Pilot;
+        var quote = Assert.Single(f.Store.Quotes(pilot.PilotId, pilot.StationId, [pilot.ShipId])[pilot.ShipId]);
+        Assert.Equal(20, quote.IskPerDamagePoint);
+        var result = f.Run();
+        Assert.Equal(40_000, result.BalanceCents);
+        Assert.Equal(60_000, Assert.Single(f.Store.Payments(pilot.PilotId)).AmountCents);
+        Assert.Equal(new ShipRepair(pilot.ShipId, 10, 20), Assert.Single(result.Ships));
+    }
+
+    [Fact]
     public void FullRepairAndReceiptSurviveRestartWithoutRefillingShieldOrCapacitor()
     {
         using Fixture f = new();

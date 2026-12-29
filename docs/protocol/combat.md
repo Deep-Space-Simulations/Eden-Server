@@ -1784,7 +1784,13 @@ The pinned `eve/client/script/ui/station/repairshop/base_repairshop.pyj` creates
 
 World version **22** adds `WorldRepairPayment`, retaining the payer, station and station owner, amount, balance, timestamp and a JSON audit of the armor/hull repaired per ship. Migration grants no money, health, equipment or skills. Quotes require owned assembled ships or supported modules in the current station; inactive hulls use their own catalog stats with the owner's trained skills. Eden does not yet simulate module heat/damage, so assembled modules quote zero damage. Structures, packaged items and inaccessible ships are rejected.
 
-Eden's explicit initial price is **1 ISK per rounded armor-plus-hull damage point per selected ship**. This is local pricing policy, not a claim about Tranquility repair rates. Payment revalidates all items, service availability, damage and wallet in one SQLite transaction. A partial budget removes the same fraction of saved armor and hull damage from all selected ships. A fresh remaining quote rounds upward again. The debit is capped at the recomputed full bill, so a competing or repeated payment for a completed repair cannot charge twice. Insufficient funds reject the entire operation. Zero payment changes nothing. Shield snapshots/timestamps, capacitor, cargo and fitting are retained; natural recharge continues. The active hull receives armor/hull dogma updates and the wallet receives `OnAccountChange`. The personal journal combines saved market, bounty and Repair Bill entries with disjoint IDs.
+The [catalog tariff](#npc-station-repair-prices) supersedes the original flat charge. Payment revalidates all items,
+service availability, damage and wallet in one transaction. A partial budget removes the same fraction of saved armor and
+hull damage from all selected ships. A fresh remaining quote rounds upward again. The debit is capped at the recomputed
+full bill, so a competing or repeated payment for a completed repair cannot charge twice. Insufficient funds reject the
+entire operation. Zero payment changes nothing. The ship keeps its shields, recharge timestamps, capacitor, cargo and fit.
+The active hull receives armor/hull dogma updates and the wallet receives `OnAccountChange`. The personal journal combines
+saved market, bounty and Repair Bill entries with disjoint IDs.
 
 **Automated checks.** Restore, build with zero warnings/errors, all **215 tests**, and formatting verification passed. Repair coverage checks nonmutating native quotes, partial rounding and layer proportions, full repair, retained shields/capacitor/inventory, restart and receipts, inactive hulls with trained health, zero/insufficient payments, concurrent stale payments, owned assembled modules, whole-batch ownership/location/service rejection, version-21 migration without repairs, selected-pilot binding and expiry, quote serialization, health/wallet notifications and Repair Bill journal fields.
 
@@ -1799,6 +1805,27 @@ ship's list, skips undamaged rows and deduplicates by item ID. `RepairItems` sen
 Eden includes damaged modules in high, medium and low slots, even on an intact hull. Settlement uses only the submitted
 IDs so a hull payment leaves unselected modules alone. `ShipRepairQuoteListsHeatDamageAndBillsOnlySelectedRows`
 covers the quote, selective payment and refresh in the resident world.
+
+## NPC station repair prices
+
+[CCP's Trinity notes](https://www.eveonline.com/news/view/eve-trinity-features-improvements-and-balance-changes-1)
+give module price limits of 50% of base value for partial damage and 100% for burnout.
+In build **3662168**, `repair/__init__.pyj` sets `STATION_REPAIR_COST_MULTIPLIER` to 0.1. The client dogma defaults
+for `nonBrokenModuleRepairCostMultiplier` (1276) and `brokenRepairCostMultiplier` (1264) are 5 and 10.
+The client receives the rate from the server. These inputs support the following approximation of Tranquility pricing.
+
+Eden uses the static material valuation from `inventoryUtil.GetComputedBasePrice(typeID, 1)` used by the
+[nanite repair calculation](fitting.md#nanite-repair-calculations-and-character-skills-november-7-2026).
+For a ship, 10% of that value covers its fitted armor and hull HP together. For a module, 50% covers its HP until
+actual damage reaches maximum HP, when the full value applies. A burned-out module requires full payment.
+Eden caps the fraction at one, charges at least one cent per damaged row and retains 1 ISK per HP for unpriced items.
+Eligible Upwell repairs remain free. The exact live server valuation and ship rate have not been independently confirmed.
+
+Build 3662168 `RepairShopWindow.RepairItems` multiplies each rate by the rounded-up damage and submits their sum.
+Eden converts that sum to wallet cents once. A Medium Armor Repairer II at 16.62 of 40 HP damage costs
+`17 × 247054 × 0.5 / 40 = 52498.975` ISK before wallet rounding. The native window displays 52,499 ISK.
+`StationRepairUsesRealDamageForBurnoutAndRoundsTheCombinedPaymentOnce` checks the boundary and combined bill.
+`ShipRepairUsesTheCatalogPricePerPortionAndBothDamageLayers` covers the listed-price fallback and wallet debit.
 
 ## Rookie wrecks and native looting, November 2, 2026
 

@@ -600,6 +600,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="civilian-weapon-firing-npc-destruction-and-bounties-november-2-2026"></a>[Civilian weapon firing, NPC destruction and bounties, November 2, 2026](protocol/combat.md#civilian-weapon-firing-npc-destruction-and-bounties-november-2-2026)
 - <a id="rookie-retaliation-and-capsule-escape-november-2-2026"></a>[Rookie retaliation and capsule escape, November 2, 2026](protocol/combat.md#rookie-retaliation-and-capsule-escape-november-2-2026)
 - <a id="native-station-repair-november-2-2026"></a>[Native station repair, November 2, 2026](protocol/combat.md#native-station-repair-november-2-2026)
+- [NPC station repair prices](protocol/combat.md#npc-station-repair-prices)
 - <a id="rookie-wrecks-and-native-looting-november-2-2026"></a>[Rookie wrecks and native looting, November 2, 2026](protocol/combat.md#rookie-wrecks-and-native-looting-november-2-2026)
 - <a id="player-wrecks-and-surviving-inventory-november-2-2026"></a>[Player wrecks and surviving inventory, November 2, 2026](protocol/combat.md#player-wrecks-and-surviving-inventory-november-2-2026)
 - <a id="retaliatory-npc-pursuit-and-return-november-2-2026"></a>[Retaliatory NPC pursuit and return, November 2, 2026](protocol/combat.md#retaliatory-npc-pursuit-and-return-november-2-2026)

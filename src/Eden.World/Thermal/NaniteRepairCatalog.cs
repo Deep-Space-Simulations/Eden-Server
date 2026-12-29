@@ -4,6 +4,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Thermal;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Repair;
 
 namespace Eden.World.Thermal;
 
@@ -46,22 +47,7 @@ internal static class NaniteRepairCatalog
         {
             throw new InvalidDataException("Nanite repair pricing requires a supported ship module.");
         }
-        var rows = catalog.Read(CatalogData.Client.Typematerials, (long)type)?.Materials ?? [];
-        var materials = rows.Select(row =>
-            {
-                var material = row.MaterialTypeID is long id ? catalog.Read(CatalogData.Client.Types, id) : null;
-                if (
-                    material?.BasePrice is not double price
-                    || material.PortionSize is not long portion
-                    || row.Quantity is not long quantity
-                )
-                {
-                    throw new InvalidDataException("Missing nanite repair material price.");
-                }
-                return new NaniteMaterialValue(price, portion, quantity);
-            })
-            .ToArray();
-        long computed = NaniteRepairRules.ComputedBasePrice(basePrice, portionSize, materials);
+        long computed = RepairPriceCatalog.ComputedBasePrice(catalog, type, basePrice, portionSize);
         double paste =
             PastePrice(catalog, NaniteRepairRules.PasteType) ?? throw new InvalidDataException("Missing nanite repair paste base price.");
         return new(computed, paste);

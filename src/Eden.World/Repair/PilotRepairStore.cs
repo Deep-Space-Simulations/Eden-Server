@@ -91,11 +91,9 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
             throw new InvalidDataException("This item does not support repairs yet.");
         }
         double hp = catalog.FittingAttributes(type.Id).GetValueOrDefault(DogmaAttributeId.StructureHitPoints, 0);
-        if (damage != 0)
-        {
-            _ = ModuleConditionRules.Define(item.Id, hp, damage);
-        }
-        return new(item.Id, type.Id, type.GroupId, damage, hp);
+        bool burnedOut = damage != 0 && ModuleConditionRules.Define(item.Id, hp, damage).BurnedOut;
+        double rate = RepairRules.StationRate(RepairPriceCatalog.Price(catalog, type.Id), hp, damage, module: true);
+        return new(item.Id, type.Id, type.GroupId, damage, hp, rate, burnedOut);
     }
 
     private static Dictionary<long, IReadOnlyList<RepairQuote>> Quotes(
@@ -140,7 +138,9 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
                 {
                     throw new InvalidDataException("Invalid saved ship damage.");
                 }
-                List<RepairQuote> rows = [new(id, type.Id, type.GroupId, damage, defense.Armor + defense.Structure)];
+                double hp = defense.Armor + defense.Structure;
+                double rate = RepairRules.StationRate(RepairPriceCatalog.Price(catalog, type.Id), hp, damage, module: false);
+                List<RepairQuote> rows = [new(id, type.Id, type.GroupId, damage, hp, rate)];
                 // Build 3662168 requests quotes by ship but pays by the selected rows' item IDs.
                 if (includeFittedModules)
                 {
