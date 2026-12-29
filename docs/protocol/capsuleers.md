@@ -3610,6 +3610,11 @@ The estimate uses a thirty-second horizon and charges the reload delay when a ba
 bank requires more than 25% estimated improvement over firing the rest of the clip and reloading the original type if it
 has a reserve. The bank shares the existing thirty-second recheck timing across its launchers.
 
+After the final volley, combat planning still counts an empty weapon with compatible, trained ammunition
+in cargo. A linked bank needs at least one complete volley. The pilot waits for the current firing cycle,
+then reloads without waiting for the tactical recheck. Normal movement, locking and tackle continue during
+the paid reload. An empty hold or unusable ammunition can still trigger withdrawal, as can combat damage.
+
 The ordinary ammunition owner loads the chosen type from all its available stacks and pays its existing cooldown. A bank
 needs enough cargo for a complete volley before the bot tries a tactical switch. Fittings and owned ammunition retain their
 normal checkpoint behavior. PvE, auto-targeting missiles, festival launchers and Breacher Pods use their ordinary paths.

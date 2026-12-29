@@ -12,6 +12,7 @@ using Eden.World.Combat.Weapons;
 using Eden.World.Drones;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Eden.World.Thermal;
@@ -27,6 +28,7 @@ internal sealed record CapsuleerDefenseEquipment(
 )
 {
     internal OverloadProfile? Overload { get; init; }
+    internal int ReloadTypeId { get; init; }
 }
 
 internal sealed partial record CapsuleerDefenseProfile(bool Combat, CapsuleerDefenseEquipment[] Modules)
@@ -132,8 +134,9 @@ internal sealed partial record CapsuleerDefenseProfile(bool Combat, CapsuleerDef
     {
         List<RattingWeapon> result = [];
         var cargo = world.Set<OwnedItem>().Where(i => i.OwnerId == pilotId && i.LocationId == ship).ToArray();
-        foreach (var module in modules)
+        for (int index = 0; index < modules.Length; index++)
         {
+            var module = modules[index];
             if (module.Item.GroupId == Eden.Gameplay.Propulsion.InterdictionRules.LauncherGroup)
             {
                 continue;
@@ -144,10 +147,21 @@ internal sealed partial record CapsuleerDefenseProfile(bool Combat, CapsuleerDef
                 continue;
             }
             var charge = world.Set<OwnedItem>().SingleOrDefault(i => i.LocationId == module.Item.Id);
-            var attributes = module.Attributes;
-            var damage = charge is null ? attributes : fit.Graph.Attributes(charge.Id);
+            var weaponFit = fit;
+            int loaded = charge?.Quantity ?? 0;
+            if (charge is null && module.Item.TypeId != (int)CombatWeaponType.CivilianGatlingRailgun)
+            {
+                if (ReserveCharge(new SqlWorldAction(world), catalog, pilotId, ship, module, cargo) is not { } reserve)
+                {
+                    continue;
+                }
+                (charge, weaponFit) = reserve;
+                modules[index] = module with { ReloadTypeId = charge.TypeId };
+            }
+            var attributes = ReferenceEquals(weaponFit, fit) ? module.Attributes : weaponFit.Graph.Attributes(module.Item.Id);
+            var damage = charge is null ? attributes : weaponFit.Graph.Attributes(charge.Id);
             double cycle = attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime);
-            if (cycle <= 0 || charge is null && module.Item.TypeId != (int)CombatWeaponType.CivilianGatlingRailgun)
+            if (cycle <= 0)
             {
                 continue;
             }
@@ -188,7 +202,7 @@ internal sealed partial record CapsuleerDefenseProfile(bool Combat, CapsuleerDef
                             Math.Min(
                                 int.MaxValue,
                                 (
-                                    charge.Quantity
+                                    loaded
                                     + cargo
                                         .Where(i => i.FlagId == (int)InventoryFlag.Cargo && i.TypeId == charge.TypeId)
                                         .Sum(i => i.Quantity)
@@ -216,7 +230,7 @@ internal sealed partial record CapsuleerDefenseProfile(bool Combat, CapsuleerDef
                     ),
                     shots,
                     warhead,
-                    charge is null || crystal ? 0 : checked((int)charge.Quantity / rounds)
+                    crystal ? 0 : loaded / rounds
                 )
             );
         }

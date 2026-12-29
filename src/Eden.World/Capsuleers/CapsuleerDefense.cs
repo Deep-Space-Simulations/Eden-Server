@@ -350,6 +350,9 @@ internal sealed partial class CapsuleerDefense(
             hasDamage =
                 turrets
                 || launchers
+                || profile.Modules.Any(module =>
+                    module.ReloadTypeId != 0 && !state.Cycles.Any(c => c.ModuleId == module.Item.Id && c.Unavailable)
+                )
                 || drones.HasControlled(pilot.PilotId, pilot.ShipId)
                 || !state.DroneLaunchAttempted
                     && DroneRules.SupportsHull(pilot.ShipTypeId)
@@ -540,38 +543,45 @@ internal sealed partial class CapsuleerDefense(
                 bool missile = module.Effect == DogmaEffect.UseMissiles;
                 var turret = live?.Turrets.GetValueOrDefault(module.Item.Id);
                 if (
-                    !target.Npc
-                    && moduleTarget is { Npc: false }
-                    && moduleLocked
-                    && budget.AmmoCheckAt <= now
-                    && (missile || turret is { Definition.Error: null, ChargeItemId: not null } && turret.ReadyAt <= now)
+                    module.ReloadTypeId != 0
+                    || !target.Npc
+                        && moduleTarget is { Npc: false }
+                        && moduleLocked
+                        && budget.AmmoCheckAt <= now
+                        && (missile || turret is { Definition.Error: null, ChargeItemId: not null } && turret.ReadyAt <= now)
                 )
                 {
                     budgets[module.Item.Id] = budget = budget with { AmmoCheckAt = checked(now + PvpResources.AmmunitionCheckTicks) };
-                    var missileBank = missile ? live?.Banks.Values.FirstOrDefault(members => members.Contains(module.Item.Id)) : null;
-                    if (missileBank is not null)
+                    var weaponBank = live?.Banks.Values.FirstOrDefault(members => members.Contains(module.Item.Id));
+                    if (weaponBank is not null)
                     {
-                        foreach (long member in missileBank)
+                        foreach (long member in weaponBank)
                         {
                             var checkedModule = budgets.GetValueOrDefault(member) ?? new CapsuleerModuleBudget(member);
                             budgets[member] = checkedModule with { AmmoCheckAt = budget.AmmoCheckAt };
                         }
                     }
-                    var reloaded = missile
-                        ? ChooseMissileAmmunition(pilot, module, moduleTarget, now)
+                    // An empty magazine cannot wait for the next tactical ammo comparison.
+                    var reloaded =
+                        missile && !target.Npc ? ChooseMissileAmmunition(pilot, module, moduleTarget ?? target, now)
+                        : module.ReloadTypeId != 0 ? null
                         : ChooseAmmunition(
                             pilot,
                             module,
                             turret!.Definition.Weapon,
                             turret.Quantity >= turret.Definition.Rounds,
-                            moduleTarget,
+                            moduleTarget ?? target,
                             navigation.Velocity,
                             now
                         );
+                    if (reloaded is null && module.ReloadTypeId != 0)
+                    {
+                        reloaded = ReloadReserve(pilot, module, now);
+                    }
                     if (reloaded is not null)
                     {
                         SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
-                        foreach (long reloadedModule in missileBank ?? reloaded.ModuleIds)
+                        foreach (long reloadedModule in weaponBank ?? reloaded.Magazines.Select(m => m.ModuleId).ToArray())
                         {
                             var item = profile.Modules.First(item => item.Item.Id == reloadedModule).Item;
                             active[reloadedModule] = new(item.Id, item.TypeId, DogmaEffect.Online, 0, now, reloaded.ReadyAt)
@@ -582,9 +592,11 @@ internal sealed partial class CapsuleerDefense(
                             budgets[item.Id] = changed with { AmmoCheckAt = budget.AmmoCheckAt };
                             if (trace)
                             {
+                                var magazine = reloaded.Magazines.FirstOrDefault(m => m.ModuleId == item.Id);
                                 BotCombatTrace.Write(
                                     pilot.PilotId,
-                                    $"tick={stamp} ship={pilot.ShipId} time={now} event=reload module={item.Id} type={item.TypeId} readyAt={reloaded.ReadyAt} "
+                                    $"tick={stamp} ship={pilot.ShipId} time={now} event=reload module={item.Id} type={item.TypeId} "
+                                        + $"charge={magazine?.TypeId} quantity={magazine?.Quantity} readyAt={reloaded.ReadyAt} "
                                         + Vitals(live, currentHealth, now)
                                 );
                             }

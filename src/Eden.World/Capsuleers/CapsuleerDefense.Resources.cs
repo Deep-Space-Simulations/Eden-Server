@@ -21,7 +21,7 @@ namespace Eden.World.Capsuleers;
 
 internal sealed record CapsuleerChargeProfile(int Group, IReadOnlyDictionary<DogmaAttributeId, double> Attributes);
 
-internal sealed record CapsuleerAmmunitionReload(long ReadyAt, long[] ModuleIds);
+internal sealed record CapsuleerAmmunitionReload(long ReadyAt, Magazine[] Magazines);
 
 internal sealed partial class CapsuleerDefense
 {
@@ -266,13 +266,23 @@ internal sealed partial class CapsuleerDefense
             );
     }
 
+    private CapsuleerAmmunitionReload? ReloadReserve(DockedPilot pilot, CapsuleerDefenseEquipment module, long now)
+    {
+        var stacks = inventory
+            .List(pilot.PilotId, pilot.ShipId)
+            .Where(item => item.FlagId == (int)InventoryFlag.Cargo && item.TypeId == module.ReloadTypeId)
+            .Select(item => item.Id)
+            .ToArray();
+        return stacks.Length == 0 ? null : ReloadAmmunition(pilot, module.Item.Id, stacks, now);
+    }
+
     private CapsuleerAmmunitionReload? ReloadAmmunition(DockedPilot pilot, long module, long[] stacks, long now)
     {
         try
         {
             var transfer = ammunition.Load(pilot.PilotId, pilot.ShipId, [module], stacks, pilot.ShipId, now);
             long ready = checked(now + Math.Max(1, (long)Math.Ceiling(transfer.ReloadMilliseconds * TimeSpan.TicksPerMillisecond)));
-            return new(ready, transfer.Magazines.Select(change => change.Current?.ModuleId).OfType<long>().Distinct().ToArray());
+            return new(ready, transfer.Magazines.Select(change => change.Current).OfType<Magazine>().ToArray());
         }
         catch (InvalidDataException)
         {
