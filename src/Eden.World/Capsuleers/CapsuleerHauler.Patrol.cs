@@ -276,7 +276,11 @@ internal sealed partial class CapsuleerHauler
             );
         }
         var target = decision.TargetId == 0 ? null : defense.PatrolTarget(Pilot, decision.TargetId, _target.Position, Now);
-        if (BotCombatTrace.Enabled(pilotId) && (candidates.Length > 0 || activity.TargetId != 0 || decision.TargetId != 0))
+        if (
+            BotCombatTrace.Enabled(pilotId)
+            && (candidates.Length > 0 || activity.TargetId != 0 || decision.TargetId != 0)
+            && (activity.TargetId != decision.TargetId || patrol.DecisionReason != decision.Reason)
+        )
         {
             BotCombatTrace.Write(
                 pilotId,

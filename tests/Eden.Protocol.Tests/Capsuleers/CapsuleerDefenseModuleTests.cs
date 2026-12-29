@@ -1,6 +1,7 @@
 using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Propulsion;
 using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
@@ -8,6 +9,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Targeting;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
@@ -265,6 +267,139 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.DoesNotContain(module, f.Db.Services.GetRequiredService<IPilotOverloading>().Requested(f.PilotId, f.ShipId));
         Assert.DoesNotContain(cooled.State!.Cycles, current => current.ModuleId == module && current.Effect == DogmaEffect.WarpDisruptor);
         Assert.True(heat.Read(f.PilotId, f.ShipId, f.Clock.Now).Heat(ModuleRack.Medium) > 0);
+    }
+
+    [Fact]
+    public void CombatTraceSuppressesPassiveRechargeAndReportsDamageAndManeuvers()
+    {
+        DamageVector resonance = new(1, 1, 1, 1);
+        HullDefense defense = new(100, 200, 300, 100000, resonance, resonance, resonance);
+        LiveHealth health = new(defense, new(50, 180, 300), 0);
+        LiveCombatShip ship = new(
+            1,
+            2,
+            1000044,
+            601,
+            System,
+            SpacePosition.Zero,
+            30,
+            50000,
+            200,
+            100000,
+            100,
+            0,
+            health,
+            [],
+            new Dictionary<long, LiveTurret>(),
+            new Dictionary<long, IReadOnlyList<long>>(),
+            419,
+            40,
+            new Dictionary<long, Eden.Gameplay.Characters.CombatParty>()
+        );
+        long now = TimeSpan.TicksPerSecond * 10;
+        var status = new ShipHealth(ship.ShipId, defense, health.At(now));
+        var line = CapsuleerDefense.Vitals(ship, status, now);
+        Assert.Contains("cap=135.3 capMax=200.0 capPct=67.6", line);
+        Assert.Contains("shield=67.6/100.0 shieldPct=67.6", line);
+        Assert.Contains("armor=180.0/200.0 armorPct=90.0", line);
+        Assert.Contains("hull=300.0/300.0 hullPct=100.0", line);
+        CapsuleerDefense.CombatSample first = new(
+            2,
+            3,
+            true,
+            "Orbit",
+            null,
+            false,
+            false,
+            false,
+            false,
+            250,
+            300,
+            16000,
+            health.Remaining.Fractions(defense)
+        );
+        var recharged = first with { Fractions = status.Remaining.Fractions(defense) };
+        Assert.False(recharged.Changed(first));
+        Assert.False((first with { Distance = 16100, Speed = 260 }).Changed(first));
+        Assert.True((first with { Fractions = new(.44, .9, 1) }).Changed(first));
+        Assert.True((first with { Move = "Evade" }).Changed(first));
+        Assert.True((first with { Speed = 0 }).Changed(first));
+    }
+
+    [Theory]
+    [InlineData(434, DogmaEffect.Microwarpdrive)]
+    [InlineData(439, DogmaEffect.Afterburner)]
+    public void PaidPropulsionChangesMotionWithoutStackingAndOnlyScramsSuppressMwd(int type, DogmaEffect effect)
+    {
+        using Fixture f = Prepare(type, effect);
+        long drive = f.Fit(type);
+        f.Fit((int)CombatWeaponType.CivilianGatlingRailgun);
+        long tackleModule = f.Grant(3242);
+        Space(f, effect);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var defense = f.Db.Services.GetRequiredService<CapsuleerDefense>();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var origin = pilot.Position!;
+        var target = new CapsuleerAttacker(
+            Enemy,
+            EnemyShip,
+            601,
+            origin + new SpacePosition(16_000, 0, 0),
+            SpacePosition.Zero,
+            30,
+            40,
+            f.Clock.Now,
+            false,
+            false
+        );
+        NavigationState navigation = new();
+        var first = defense.Advance(pilot, navigation, null, f.Clock.Now, 1, [], proactive: target);
+        var cycle = Assert.Single(first.State!.Cycles, value => value.ModuleId == drive);
+        Assert.Equal(effect, cycle.Effect);
+        var boosted = cycle.Propulsion!.Apply(pilot.Flight);
+        Assert.True(boosted.MaxSpeed > pilot.Flight.MaxSpeed);
+        Assert.Equal(boosted, first.Pilot.Flight);
+        Assert.Equal(boosted.MaxSpeed * (1 - Math.Exp(-1 / boosted.InertiaTime)), navigation.Velocity.Length, 5);
+        Assert.True(first.Pilot.Position!.DistanceTo(origin) > 0);
+        var repeat = defense.Advance(first.Pilot, navigation, first.State, f.Clock.Now, 1, [], proactive: target);
+        Assert.Equal(boosted, repeat.Pilot.Flight);
+        Assert.Equal(first.Pilot.Position, repeat.Pilot.Position);
+
+        void Tackle(bool scram)
+        {
+            using var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId]));
+            var row =
+                tx.Set<WorldTackle>().Find(tackleModule)
+                ?? tx.Add(
+                    new WorldTackle
+                    {
+                        ModuleId = tackleModule,
+                        PilotId = Enemy,
+                        SourceShipId = EnemyShip,
+                        TargetId = pilot.ShipId,
+                        SystemId = System,
+                        TargetKind = TackleTargetKind.Ship,
+                        StartedAt = f.Clock.Now,
+                        ExpiresAt = cycle.ReadyAt,
+                    }
+                ).Entity;
+            row.Effect = scram ? DogmaEffect.WarpScrambler : DogmaEffect.WarpDisruptor;
+            row.TypeId = scram ? 447 : 3242;
+            row.Strength = scram ? 2 : 1;
+            row.MwdBlock = scram ? 1 : 0;
+            tx.Commit();
+        }
+        Tackle(false);
+        f.Clock.Milliseconds += 1000;
+        var pointed = defense.Advance(repeat.Pilot, navigation, repeat.State, f.Clock.Now, 2, [], proactive: target);
+        Assert.Equal(boosted, pointed.Pilot.Flight);
+        Tackle(true);
+        f.Clock.Milliseconds += 1000;
+        var caught = defense.Advance(pointed.Pilot, navigation, pointed.State, f.Clock.Now, 3, [], proactive: target);
+        Assert.Equal(effect == DogmaEffect.Microwarpdrive ? pilot.Flight : boosted, caught.Pilot.Flight);
+        Assert.Equal(cycle.ReadyAt, Assert.Single(caught.State!.Cycles, value => value.ModuleId == drive).ReadyAt);
+        var stopped = defense.Advance(caught.Pilot, navigation, caught.State, f.Clock.Now, 4, [], canFight: false);
+        Assert.Equal(pilot.Flight, stopped.Pilot.Flight);
     }
 
     // Supported module IDs from the committed build-3662168 fixture extracts.

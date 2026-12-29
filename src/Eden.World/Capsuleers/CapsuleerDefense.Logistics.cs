@@ -26,7 +26,7 @@ internal sealed partial class CapsuleerDefense
         var combat = database.Settings.Capsuleers.CombatRoutine;
         if (CapsuleerDefenseRules.Retreat(health.Read(pilot.PilotId, now), true, combat))
         {
-            Stop(pilot.PilotId, state);
+            Stop(pilot.PilotId, state, now);
             return new(pilot, null, false, true, false);
         }
         var profile = Profile(pilot.PilotId);
@@ -36,7 +36,7 @@ internal sealed partial class CapsuleerDefense
             .ToArray();
         if (modules.Length == 0)
         {
-            Stop(pilot.PilotId, state);
+            Stop(pilot.PilotId, state, now);
             return new(pilot, null, false, false, false);
         }
         var playerJams = warfare.Incoming(pilot.ShipId);
@@ -77,6 +77,16 @@ internal sealed partial class CapsuleerDefense
             if (ongoing is null || cycle.TargetId != ongoing.ShipId || !modules.Any(module => module.ItemId == cycle.Module.ItemId))
             {
                 remoteRepairs.Stop(pilot.PilotId, cycle.Module.ItemId);
+                TraceAction(
+                    pilot.PilotId,
+                    pilot.ShipId,
+                    now,
+                    "stop",
+                    cycle.Module.ItemId,
+                    cycle.Module.TypeId,
+                    cycle.Module.Effect,
+                    cycle.TargetId
+                );
                 continue;
             }
             if (cycle.CompletesAt > now)
@@ -87,11 +97,32 @@ internal sealed partial class CapsuleerDefense
             try
             {
                 remoteRepairs.Complete(pilot.PilotId, cycle.Module.ItemId, now);
+                TraceAction(
+                    pilot.PilotId,
+                    pilot.ShipId,
+                    now,
+                    "complete",
+                    cycle.Module.ItemId,
+                    cycle.Module.TypeId,
+                    cycle.Module.Effect,
+                    cycle.TargetId
+                );
                 settled = true;
             }
-            catch (InvalidDataException)
+            catch (InvalidDataException error)
             {
                 remoteRepairs.Stop(pilot.PilotId, cycle.Module.ItemId);
+                TraceAction(
+                    pilot.PilotId,
+                    pilot.ShipId,
+                    now,
+                    "stop",
+                    cycle.Module.ItemId,
+                    cycle.Module.TypeId,
+                    cycle.Module.Effect,
+                    cycle.TargetId,
+                    error.Message
+                );
             }
         }
         if (settled && ongoing is not null)
@@ -115,7 +146,7 @@ internal sealed partial class CapsuleerDefense
                     .FirstOrDefault();
         if (target is null)
         {
-            StopLogistics(pilot.PilotId, state with { RemoteRepairs = [] });
+            StopLogistics(pilot.PilotId, state with { RemoteRepairs = [] }, now);
             return new(pilot, null, false, false, false);
         }
         var scan = state.RepairLock;
@@ -159,9 +190,21 @@ internal sealed partial class CapsuleerDefense
                         now
                     );
                     cycling.Add(activation.Cycle);
+                    TraceAction(pilot.PilotId, pilot.ShipId, now, "activate", module.ItemId, module.TypeId, module.Effect, scan.TargetId);
                 }
-                catch (InvalidDataException)
+                catch (InvalidDataException error)
                 {
+                    TraceAction(
+                        pilot.PilotId,
+                        pilot.ShipId,
+                        now,
+                        "reject",
+                        module.ItemId,
+                        module.TypeId,
+                        module.Effect,
+                        scan.TargetId,
+                        error.Message
+                    );
                     // Current range, assistance, module condition and capacitor belong to the native repair owner.
                 }
             }
@@ -175,7 +218,7 @@ internal sealed partial class CapsuleerDefense
     private static double Remaining(RepairRequest request, RemoteRepairModule module) =>
         module.Kind == RemoteRepairKind.Shield ? request.Remaining.Shield : request.Remaining.Armor;
 
-    private void StopLogistics(long pilot, CapsuleerDefenseState state)
+    private void StopLogistics(long pilot, CapsuleerDefenseState state, long now)
     {
         if (state.RepairLock is { } scan)
         {
@@ -184,6 +227,7 @@ internal sealed partial class CapsuleerDefense
         foreach (var cycle in state.RemoteRepairs)
         {
             remoteRepairs.Stop(pilot, cycle.Module.ItemId);
+            TraceAction(pilot, state.ShipId, now, "stop", cycle.Module.ItemId, cycle.Module.TypeId, cycle.Module.Effect, cycle.TargetId);
         }
     }
 }

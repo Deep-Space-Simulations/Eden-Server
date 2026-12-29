@@ -3368,6 +3368,16 @@ To trace a fight locally, set `EDEN_BOT_COMBAT_LOG` to a writable file in an exi
 `EDEN_BOT_COMBAT_PILOTS` to comma-separated pilot IDs before starting the server. Both settings are required.
 The server appends patrol decisions, module rejections, movement and outbound motion commands for those pilots.
 Match `tick` and `ship` to compare simulated speed in meters per second with commands queued for each observer.
+The simulation applies a paid propulsion cycle to the fitted mass and speed before steering. A scrambler
+can suppress an active microwarpdrive mid-cycle. Compare `propActive` with `propApplied` and `mwdBlocked`.
+The trace reports recharged capacitor in GJ before and after the module pass (`capBefore` and `cap`),
+capacity in GJ (`capMax`) and remaining percentage (`capPct`). At a PvP propulsion decision, `propCapPct`
+shows the percentage available at that point and `propReservePct` gives the configured threshold.
+Each module activation, repeat, rejection, reload and stop is an event. Bank members share the volley's
+capacitor balances. Shield, armor and hull show remaining and maximum HP plus the remaining percentage.
+An empty field means the value was unavailable or the decision did not run. Passive regeneration alone
+does not produce events. Motion summaries report changes of combat state, starting or stopping, a speed
+change of 100 m/s, a range change of 2 km, or a loss of five percentage points or depletion of any HP layer.
 Repeated evaluations with `advanced=False` do not represent another physics step. The trace uses a bounded
 queue and can drop lines under load. Unset either variable on the next start to disable it.
 
