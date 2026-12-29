@@ -15,6 +15,20 @@ and expires on changes to the pilot, hull or fit revision.
 `PatrolHullTests.IdleCaracalShowsAllFiveFittedLaunchersOnFirstContact` compares the initial ship
 slim item with the five launcher IDs, types and slots of a patrol Caracal before it fires.
 
+## Patrol reactions
+
+Roamers, gate camps and militia pilots holding a site take an initial look on arrival. On a quiet grid they
+wait for changes to local contacts or the end of arrival protection. The normal flight pulse still handles
+incoming attacks and departure deadlines. Watches are transient and rebuild on resume. A notification
+only invalidates the view. The patrol checks visibility, range and Crimewatch before selecting a target.
+
+Eden uses the highest combat hull stage as an experience estimate. New pilots and stage 1 take 3–5 seconds,
+stage 2 takes 1.5–3 seconds, stage 3 takes 0.7–1.5 seconds and stage 4 takes 0.3–0.7 seconds. The delay
+is stable per pilot and starts when a contact is first seen in pursuit range. Motion during that interval
+does not restart it. The scheduler evaluates the decision on the first available turn at or after the deadline.
+Incoming fire still invokes self-defense independently. During combat the pilot continues to check the
+current target and periodically reassesses tactics. Crowded grids rotate bounded samples.
+
 ## Lowsec and nullsec border patrols
 
 Unattended preparation rotates available pilot slots between nullsec, lowsec and highsec. Within the first two bands,

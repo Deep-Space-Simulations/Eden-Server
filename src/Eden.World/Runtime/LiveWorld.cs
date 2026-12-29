@@ -293,6 +293,28 @@ internal sealed partial class LiveWorld : IDisposable
         }
         foreach (var change in changes)
         {
+            if (CombatPresence?.PatrolSignals is { } signals)
+            {
+                if (change.Table is "WorldPosition" or "WorldPositionMembership" or "WorldPilotTether" or "WorldSpatialNavigation")
+                {
+                    if (
+                        change.Table == "WorldPositionMembership"
+                        && KnownShipSystem(change.Id) is int previous
+                        && Economy.Peek<Eden.Data.World.Docking.FlightPosition>(change.Id)?.SystemId != previous
+                    )
+                    {
+                        signals.Changed(previous, change.Id, null);
+                    }
+                    SignalPatrols(change.Id, motionOnly: change.Table == "WorldPosition");
+                }
+                else if (
+                    change.Table is "WorldCrimewatch" or "WorldPilot" or "WorldMilitiaEnlistment" or "WorldCapsuleerSuspension"
+                    && Economy.Peek<Eden.Data.World.Characters.Pilot>(change.Id) is { } pilot
+                )
+                {
+                    SignalPatrols(pilot.ActiveShipId);
+                }
+            }
             if (change.Table is "schema" or "WorldConfigurationState")
             {
                 CapsuleerInputReset++;
@@ -521,6 +543,18 @@ internal sealed partial class LiveWorld : IDisposable
     internal Eden.Gameplay.Flight.ICapitalInventoryEvents? InventoryEvents { get; }
     internal IBountyPayoutEvents? BountyPayoutEvents { get; }
     internal IPilotCombatPresence? CombatPresence { get; }
+
+    internal void SignalPatrols(long ship, bool motionOnly = false)
+    {
+        if (
+            CombatPresence?.PatrolSignals is { } signals
+            && Economy.Peek<Eden.Data.World.Docking.FlightPosition>(ship) is { SystemId: int system } at
+        )
+        {
+            signals.Changed(system, ship, new(at.X, at.Y, at.Z), motionOnly: motionOnly);
+        }
+    }
+
     internal bool PlayerBounties { get; }
     internal Eden.World.Combat.EssBankStore? Ess { get; }
     private readonly Eden.World.Redemption.AccountLoginMilestoneStore? _loginMilestones;

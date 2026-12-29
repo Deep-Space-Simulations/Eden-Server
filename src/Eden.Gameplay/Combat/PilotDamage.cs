@@ -16,6 +16,11 @@ public sealed record PilotCombatPresence(long ShipId, SpacePosition Position, Sp
 
 public interface IPilotCombatPresence
 {
+    PatrolSignals? PatrolSignals => null;
+
+    PilotSighting[] ObservePatrol(int system, long ship, SpacePosition origin, long sample, PatrolSignals.Watch watch) =>
+        Observe(system, ship, origin, sample);
+
     PilotSighting[] Observe(int system, long ship, SpacePosition origin, long sample) => [];
 
     PilotCombatPresence? Find(int systemId, long shipId);

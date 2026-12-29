@@ -63,13 +63,18 @@ internal sealed partial class CapsuleerHauler
         {
             return null;
         }
-        if (Work.ActiveTicks < patrol.NextLook)
+        if (!NeedsLook(_target.Position, activity.TargetId, patrol.NextLook, reporting: camp.Role == CampRole.Scout))
         {
-            return activity.TargetId > 0 && camp.Role != CampRole.Scout
-                ? defense.PatrolTarget(Pilot, activity.TargetId, _target.Position, Now)
-                : null;
+            if (activity.TargetId == 0 || camp.Role == CampRole.Scout)
+            {
+                return null;
+            }
+            if (defense.PatrolTarget(Pilot, activity.TargetId, _target.Position, Now) is { } known)
+            {
+                return known;
+            }
         }
-        var seen = defense.Observe(Pilot, Work.ActiveTicks);
+        var seen = PatrolContacts(_target.Position, PatrolRules.PursuitMeters, activity.TargetId);
         bool Ally(PilotSighting other) =>
             (PatrolRules.Unaffiliated(Pilot.CorpId, other.CorporationId) || PatrolRules.Friendly(Pilot, other))
             && (watch.Member(other.PilotId) || other.Camp is { } mate && mate.GateId == camp.GateId && mate.Until == camp.Until);

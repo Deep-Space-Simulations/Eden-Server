@@ -18,6 +18,21 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed class PatrolTests
 {
+    [Theory]
+    [InlineData(1, 3000, 5000)]
+    [InlineData(2, 1500, 3000)]
+    [InlineData(3, 700, 1500)]
+    [InlineData(4, 300, 700)]
+    public void ReactionDelayIsStableWithinEachCareerStage(int stage, int minimum, int maximum)
+    {
+        for (long pilot = 1; pilot <= 100; pilot++)
+        {
+            long delay = PatrolRules.ReactionTicks(pilot, stage);
+            Assert.InRange(delay, minimum * TimeSpan.TicksPerMillisecond, maximum * TimeSpan.TicksPerMillisecond);
+            Assert.Equal(delay, PatrolRules.ReactionTicks(pilot, stage));
+        }
+    }
+
     [Fact]
     public void SoloPatrolPolicyControlsGridTimingAndContactRange()
     {

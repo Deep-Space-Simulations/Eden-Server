@@ -167,7 +167,10 @@ internal sealed partial class CapsuleerScheduler
     {
         _offscreenPresence.Remove(pilot);
         _miners.Remove(pilot);
-        _haulers.Remove(pilot);
+        if (_haulers.Remove(pilot, out var hauler))
+        {
+            hauler.StopWatching();
+        }
     }
 
     private bool ApplyWorkerChange(LiveWorld? live, long pilot, int system, bool restoreCrew)

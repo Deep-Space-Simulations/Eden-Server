@@ -490,6 +490,10 @@ internal sealed partial class LiveCombatRuntime
         }
         _savedPositions.TryAdd(id, null);
         _positions[id] = new(_savedPositions[id] is { } saved ? saved.System : system, position);
+        if (previous?.Position != position)
+        {
+            owner.CombatPresence?.PatrolSignals?.Changed(system, id, position, previous?.Position, motionOnly: previous is not null);
+        }
         if (_positions[id] != _savedPositions[id])
         {
             _dirtyPositions.Add(id);

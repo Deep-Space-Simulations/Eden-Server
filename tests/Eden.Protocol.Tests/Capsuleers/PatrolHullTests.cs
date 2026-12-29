@@ -209,6 +209,52 @@ public sealed class PatrolHullTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QuietPatrolWaitsForContactThenReactsToPlayerOrResident(bool rival)
+    {
+        using var fixture = new RoamingGangTests.Fixture(
+            regional: true,
+            patrolSeed: RoamingGangTests.Fixture.DestroyerSeed,
+            soloHull: CapsuleerPatrolFit.Catalyst
+        );
+        long pilot = fixture.Live.Economy.Read(world =>
+            world
+                .Set<SavedCapsuleerHauler>()
+                .AsEnumerable()
+                .Single(row => world.Set<SavedCapsuleerSuspension>().Find(row.PilotId) is null)
+                .PilotId
+        );
+        HaulerProgress Work() => fixture.Live.HaulerCheckpoints[pilot].Work;
+        for (int turn = 0; turn < 300 && fixture.Scheduler.Hauler(pilot)?.Work.Ratting?.Phase != RattingPhase.Searching; turn++)
+        {
+            fixture.Tick();
+        }
+        fixture.Tick();
+        var first = Work().Ratting!.Patrol!;
+        Assert.True(first.NextLook > 0);
+        for (int turn = 0; turn < 14 && Work().ActiveTicks <= first.NextLook; turn++)
+        {
+            fixture.Tick();
+        }
+        Assert.True(Work().ActiveTicks > first.NextLook);
+        Assert.Equal(first.NextLook, Work().Ratting!.Patrol!.NextLook);
+        var hunter = fixture.Scheduler.Hauler(pilot)!.Pilot;
+        var victim = PlaceTarget(fixture, hunter, rival, Work().Ratting!.StationId, solo: true);
+        long arrived = Work().ActiveTicks;
+        long delay = PatrolRules.ReactionTicks(pilot, Work().CareerPlan?.HighestHullStage ?? 0);
+        fixture.Tick();
+        Assert.Equal(0, Work().Ratting!.TargetId);
+        for (int turn = 0; turn < 8 && Work().Ratting!.TargetId == 0; turn++)
+        {
+            fixture.Tick();
+        }
+        Assert.Equal(victim.ShipId, Work().Ratting!.TargetId);
+        Assert.InRange(Work().ActiveTicks - arrived, delay, delay + 2 * TimeSpan.TicksPerSecond);
+        Assert.Equal(0, fixture.Scheduler.Read().Failures);
+    }
+
+    [Theory]
     [MemberData(nameof(PatrolEncounters), false)]
     public void SoloPatrolUndocksAndEngagesAVisiblePlayerOrRival(int seed, int hull, bool rival)
     {
