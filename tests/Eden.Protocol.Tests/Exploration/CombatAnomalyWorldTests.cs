@@ -292,6 +292,13 @@ public sealed class CombatAnomalyWorldTests
         using CatalogDbContext catalog = new(database.CatalogPath);
         foreach (var faction in Enum.GetValues<NpcPirateFaction>())
         {
+            if (faction == NpcPirateFaction.Drifters)
+            {
+                Assert.DoesNotContain(NpcPirateGroups.EncounterLoot, group => group.Faction == faction && group.Commander);
+                Assert.Throws<ArgumentOutOfRangeException>(() => NpcCommanderLootRules.Roll(faction, 1));
+                Assert.Throws<ArgumentOutOfRangeException>(() => NpcCommanderLootRules.Roll(faction, 0));
+                continue;
+            }
             var common = NpcCommanderLootRules.Roll(faction, 1);
             var rare = NpcCommanderLootRules.Roll(faction, 0);
             Assert.Equal(2, common.Count);

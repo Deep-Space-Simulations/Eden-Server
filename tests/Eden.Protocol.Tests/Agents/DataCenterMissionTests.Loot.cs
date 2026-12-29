@@ -23,13 +23,19 @@ public sealed partial class DataCenterMissionTests
         using CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath);
         var expected = MissionCatalog.Read(catalog).Where(p => !p.Definition.FixedAgentIds.IsEmpty).Select(p => p.CargoType).ToHashSet();
         HashSet<int> actual = [];
-        foreach (var faction in Enum.GetValues<NpcPirateFaction>().Where(faction => faction != NpcPirateFaction.RogueDrones))
+        foreach (var faction in Enum.GetValues<NpcPirateFaction>())
         {
             foreach (var hull in Enum.GetValues<NpcHullClass>())
             {
                 foreach (int seed in new[] { 0, 4 })
                 {
-                    var drop = NpcTagLootCatalog.Roll(catalog, faction, hull, seed)!;
+                    var drop = NpcTagLootCatalog.Roll(catalog, faction, hull, seed);
+                    if (faction is NpcPirateFaction.RogueDrones or NpcPirateFaction.Drifters)
+                    {
+                        Assert.Null(drop);
+                        continue;
+                    }
+                    Assert.NotNull(drop);
                     Assert.Equal(1, drop.Quantity);
                     Assert.True(actual.Add(drop.TypeId));
                 }
@@ -38,7 +44,6 @@ public sealed partial class DataCenterMissionTests
         }
         Assert.Equal(50, actual.Count);
         Assert.True(expected.SetEquals(actual));
-        Assert.Null(NpcTagLootCatalog.Roll(catalog, NpcPirateFaction.RogueDrones, NpcHullClass.Battleship, 0));
     }
 
     private sealed record TagCarrier(long Id, int SystemId, SpacePosition Position, NpcLootDrop Tag);
