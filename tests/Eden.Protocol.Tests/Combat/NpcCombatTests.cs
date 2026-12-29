@@ -978,19 +978,21 @@ public sealed class NpcCombatTests
                     if (input.Count == 1)
                     {
                         f.Clock.Seconds += 8;
-                        using WorldDbContext world = new(f.Db.Path);
-                        world.Add(new NpcAggression { NpcId = f.Npc.Id, TargetShipId = Fixture.ShipId });
-                        world.Add(
-                            new ShipHealthState
-                            {
-                                ShipId = Fixture.ShipId,
-                                ShieldCharge = 0,
-                                ArmorDamage = 125,
-                                StructureDamage = 174,
-                                UpdatedAt = f.Clock.Now,
-                            }
-                        );
-                        world.SaveChanges();
+                        var live = f.Db.Services.GetRequiredService<LiveWorld>();
+                        using var action = live.Economy.Begin(new(ships: [Fixture.ShipId], systems: [f.Npc.SystemId]));
+                        var aggression =
+                            action.Set<NpcAggression>().Find(f.Npc.Id)
+                            ?? action.Add(NpcAggression.Start(f.Npc.Id, Fixture.ShipId, 0, f.Clock.Now)).Entity;
+                        Assert.Equal(Fixture.ShipId, aggression.TargetShipId);
+                        aggression.ReadyAt = f.Clock.Now;
+                        var health =
+                            action.Set<ShipHealthState>().Find(Fixture.ShipId)
+                            ?? action.Add(new ShipHealthState { ShipId = Fixture.ShipId }).Entity;
+                        health.ShieldCharge = 0;
+                        health.ArmorDamage = 125;
+                        health.StructureDamage = 174;
+                        health.UpdatedAt = f.Clock.Now;
+                        action.Commit();
                     }
                     return input.TryDequeue(out var request) ? Task.FromResult<object?>(request) : throw new EndOfStreamException();
                 },
