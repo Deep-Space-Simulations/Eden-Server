@@ -11,6 +11,8 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Protocol.Agents;
+using Eden.Protocol.Serialization;
 using Eden.Server;
 using Eden.World.Agents;
 using Eden.World.Catalog;
@@ -192,6 +194,66 @@ public sealed partial class MissionContentTests
         using WorldDbContext check = new(f.Db.Path);
         Assert.Empty(check.Set<OwnedItem>().Where(i => i.TypeId == profile.CargoType));
         Assert.Empty(missions.Sites(offer.SystemId));
+    }
+
+    [Theory]
+    [InlineData(11665, 17576)]
+    [InlineData(17576, 11665)]
+    public void ThreatFromAfarRequiresBothTheFighterAndTheBattery(int firstTarget, int secondTarget)
+    {
+        const int amarrThreatFromAfar = 2232;
+        using var f = Create(amarrThreatFromAfar, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        Assert.Equal(amarrThreatFromAfar, offer.MissionId);
+        var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call("agentMgr", "GetMyJournalDetails", [])), 2);
+        var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+        var bookmarks = Assert
+            .IsType<List<object?>>(row[6])
+            .Select(item => BlueRead.Fields(Assert.IsType<BlueInstance>(item).State))
+            .ToArray();
+        Assert.Equal(new[] { "dungeon", "objective.destination" }, bookmarks.Select(b => BlueMarshal.Text(b["locationType"])));
+        var home = bookmarks[1];
+        Assert.Equal(1L, home["isAgentBase"]);
+        Assert.Equal((long)MissionFixture.StationId, home["itemID"]);
+        Assert.Null(MissionBookmarkRules.Resolve(offer, MissionBookmarkRole.Destination, offer.SystemId));
+        var site = Assert.Single(f.Missions.Sites(offer.SystemId));
+        Assert.Empty(site.Gates);
+        f.Missions.Arrive(offer.SystemId, site.Position);
+        var targets = GatedMissionWave(f, offer.Id, 0).ToDictionary(member => member.TypeId);
+        Assert.Equal(2, targets.Count);
+        SpacePosition Spawn(int type) =>
+            LiveWorld
+                .Find(f.Db.Path)!
+                .Economy.Inspect(world =>
+                {
+                    var npc = world.Set<WorldNpc>().Find(targets[type].Id)!;
+                    return new SpacePosition(npc.X, npc.Y, npc.Z);
+                });
+        var battery = Spawn(17576);
+        Assert.Equal(site.Position + new SpacePosition(-38639, 0, 1517), battery);
+        Assert.InRange(Spawn(11665).DistanceTo(battery), 1499, 1501);
+        Move(f, offer.SystemId, site.Position);
+        var tracker = f.Handler<MissionTrackerHandler>();
+        tracker.Advance(f.Context);
+        f.Context.Notifications.Clear();
+        f.Kill(targets[firstTarget].Id);
+        tracker.Advance(f.Context);
+        Assert.Empty(f.Context.Notifications.OfType<MissionsUpdated>());
+        Assert.False(Current(f).ObjectiveComplete);
+        f.Kill(targets[secondTarget].Id);
+        tracker.Advance(f.Context);
+        var update = Assert.Single(Assert.Single(f.Context.Notifications.OfType<MissionsUpdated>()).Updates);
+        Assert.Equal(home["agentID"], update.AgentId);
+        Assert.Equal(MissionObjectiveKind.Complete, update.Objective!.Kind);
+        var goals = MissionFixture.Reply(f.Call("missionTrackerMgr", "GetAllMissionObjectives", [offer.Agent.Id]));
+        var final = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(goals)), 2);
+        Assert.Equal("AllObjectivesComplete", BlueMarshal.Text(final[0]));
+        Assert.True(Current(f).ObjectiveComplete);
+        var destination = MissionBookmarkRules.Resolve(Current(f), MissionBookmarkRole.Destination, offer.SystemId);
+        Assert.Equal(home["itemID"], destination!.TargetId);
+        f.Dock(MissionFixture.StationId);
+        var turnIn = f.Missions.Act(MissionFixture.PilotId, MissionFixture.AgentId, MissionAction.Complete, offer.Id);
+        Assert.Equal(MissionState.Completed, turnIn.Offer!.State);
     }
 
     private static MissionFixture Create(

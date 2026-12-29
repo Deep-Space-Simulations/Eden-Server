@@ -53,6 +53,7 @@ public static class MissionTrackingRules
     public const int BloodHabitat = 1183;
     public const int HabitatRoom = 13856;
     public const int HabitatName = 149223;
+    public const int ThreatFromAfarAmarr = 2232;
     public const int AngelOfMercyAmarr = 15107;
 
     // Build 3662168, Amarr Soldier of Fortune part 3, client objective chain 33.
@@ -269,6 +270,10 @@ public static class MissionTrackingRules
             }
             return inDungeon ? new(activate, [activate, complete], true) : new(travel, [travel, activate, complete], false);
         }
+        if (offer.MissionId == ThreatFromAfarAmarr && offer.ObjectiveComplete)
+        {
+            return new(complete, [complete], inDungeon);
+        }
         var destroy = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
         var target = position is { } at
             ? entry.Targets.FirstOrDefault(target => target.Position.DistanceTo(at) <= MissionRules.ArrivalRange)
@@ -281,9 +286,7 @@ public static class MissionTrackingRules
                 TargetId: body.ItemId,
                 ObjectNameId: offer.MissionId == BloodHabitat ? HabitatName : null
             );
-        var combat = target is null
-            ? destroy
-            : DestroyTarget(target);
+        var combat = target is null ? destroy : DestroyTarget(target);
         var fetch = offer.Retrieval is { } retrieval
             ? new MissionTrackerObjective(
                 MissionObjectiveKind.Fetch,

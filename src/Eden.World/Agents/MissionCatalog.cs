@@ -645,6 +645,25 @@ internal static class MissionCatalog
                     o.Type?.GroupId == NpcEncounterDefinitions.SentryGroup ? o.Type.Id : null
                 ))
                 .ToImmutableArray();
+            if (definition.MissionId == MissionTrackingRules.ThreatFromAfarAmarr)
+            {
+                // Dungeon 768 attaches the fighter to the battery itself. Keep the fixed sentry
+                // and place its guard on the entry side of the catalog orbit before clearance.
+                const long batteryObjectId = 163856;
+                var battery = anchors.Single(a => a.ObjectId == batteryObjectId && a.SentryTypeId.HasValue);
+                var sourceBattery = room.Objects.Values.Single(o => o.ObjectID == batteryObjectId);
+                var guard = sourceBattery.Entities!.Values.Single();
+                double orbit = sourceBattery.GuardCommand!.OrbitRange!.Value;
+                anchors = anchors.Add(
+                    new MissionSpawnAnchor(
+                        guard.EntityID!.Value,
+                        battery.Position - battery.Position.Unit * orbit,
+                        battery.AcquisitionRange,
+                        battery.Initial,
+                        battery.Reinforcement
+                    )
+                );
+            }
             List<StaticSpaceObject> objects = [];
             foreach (var item in room.Objects.Values.Where(o => o.TypeID.HasValue && o.Position is not null))
             {

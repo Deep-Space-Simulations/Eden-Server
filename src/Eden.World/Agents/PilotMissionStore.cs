@@ -423,7 +423,8 @@ internal sealed partial class PilotMissionStore(
     private static IReadOnlyList<MissionTrackingGate> TrackingGates(MissionOffer offer, MissionProfile profile)
     {
         bool gatedVisit =
-            offer.VisitObjective && (profile.DungeonId == ExplorerTour.DungeonId || offer.MissionId == MissionTrackingRules.AngelOfMercyAmarr);
+            offer.VisitObjective
+            && (profile.DungeonId == ExplorerTour.DungeonId || offer.MissionId == MissionTrackingRules.AngelOfMercyAmarr);
         if (
             !MissionTrackingRules.TracksEntranceGate(offer.MissionId)
             && (!profile.Definition.Career || !gatedVisit && !MissionTrackingRules.IsCashFlowFinale(offer.MissionId))
@@ -1088,7 +1089,9 @@ internal sealed partial class PilotMissionStore(
                 && !profile.Definition.Waves.Any(wave => wave.Groups.Any(group => group.Required)),
             // Build 3662168 reuses the accepted journal bookmarks when AllObjectivesComplete arrives.
             ReturnPoint =
-                row.ObjectiveComplete || row.State == MissionState.Accepted && row.MissionId == MissionTrackingRules.BloodHabitat
+                row.ObjectiveComplete
+                || row.State == MissionState.Accepted
+                    && row.MissionId is MissionTrackingRules.BloodHabitat or MissionTrackingRules.ThreatFromAfarAmarr
                     ? ReturnPoint(catalog, agent)
                     : null,
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),

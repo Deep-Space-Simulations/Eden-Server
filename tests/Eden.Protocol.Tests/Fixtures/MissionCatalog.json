@@ -18263,6 +18263,242 @@
       ]
     },
     {
+      "id": 11665,
+      "name": "Minmatar Freedom Fighter",
+      "groupId": 683,
+      "groupName": "Mission Minmatar Republic Frigate",
+      "categoryId": 11,
+      "mass": 1910000.0,
+      "radius": 32.89,
+      "capacity": 120.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 200.0
+        },
+        {
+          "id": 37,
+          "value": 520.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 79,
+          "value": 3000.0
+        },
+        {
+          "id": 103,
+          "value": 0.0
+        },
+        {
+          "id": 105,
+          "value": 0.0
+        },
+        {
+          "id": 192,
+          "value": 2.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 0.0
+        },
+        {
+          "id": 209,
+          "value": 8.0
+        },
+        {
+          "id": 210,
+          "value": 0.0
+        },
+        {
+          "id": 211,
+          "value": 0.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 15000.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 225.0
+        },
+        {
+          "id": 265,
+          "value": 200.0
+        },
+        {
+          "id": 267,
+          "value": 0.3
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.75
+        },
+        {
+          "id": 271,
+          "value": 0.85
+        },
+        {
+          "id": 272,
+          "value": 0.5
+        },
+        {
+          "id": 273,
+          "value": 0.55
+        },
+        {
+          "id": 274,
+          "value": 0.7
+        },
+        {
+          "id": 416,
+          "value": 7500.0
+        },
+        {
+          "id": 456,
+          "value": 1.0
+        },
+        {
+          "id": 457,
+          "value": 2.0
+        },
+        {
+          "id": 465,
+          "value": 1.0
+        },
+        {
+          "id": 466,
+          "value": 0.5
+        },
+        {
+          "id": 475,
+          "value": 4500.0
+        },
+        {
+          "id": 476,
+          "value": 12500.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 5000.0
+        },
+        {
+          "id": 482,
+          "value": 110.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.075
+        },
+        {
+          "id": 504,
+          "value": 0.0
+        },
+        {
+          "id": 506,
+          "value": 10000.0
+        },
+        {
+          "id": 507,
+          "value": 210.0
+        },
+        {
+          "id": 508,
+          "value": 260.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 45.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.7
+        },
+        {
+          "id": 1766,
+          "value": 25.0
+        },
+        {
+          "id": 1855,
+          "value": 50.0
+        }
+      ]
+    },
+    {
       "id": 11673,
       "name": "Mercenary Fighter",
       "groupId": 818,
@@ -89161,6 +89397,238 @@
         {
           "id": 552,
           "value": 150.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
+        },
+        {
+          "id": 620,
+          "value": 100.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": 17576,
+      "name": "Minmatar Point Defense Battery",
+      "groupId": 383,
+      "groupName": "Destructible Sentry Gun",
+      "categoryId": 11,
+      "mass": 1000.0,
+      "radius": 371.0,
+      "capacity": 1000.0,
+      "attributes": [
+        {
+          "id": 6,
+          "value": 0.0
+        },
+        {
+          "id": 9,
+          "value": 800.0
+        },
+        {
+          "id": 20,
+          "value": -75.0
+        },
+        {
+          "id": 51,
+          "value": 20000000.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 3.5
+        },
+        {
+          "id": 114,
+          "value": 0.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 0.0
+        },
+        {
+          "id": 118,
+          "value": 0.0
+        },
+        {
+          "id": 154,
+          "value": 250000.0
+        },
+        {
+          "id": 158,
+          "value": 50000.0
+        },
+        {
+          "id": 160,
+          "value": 0.04
+        },
+        {
+          "id": 192,
+          "value": 8.0
+        },
+        {
+          "id": 193,
+          "value": 3.0
+        },
+        {
+          "id": 208,
+          "value": 100.0
+        },
+        {
+          "id": 209,
+          "value": 100.0
+        },
+        {
+          "id": 210,
+          "value": 100.0
+        },
+        {
+          "id": 211,
+          "value": 100.0
+        },
+        {
+          "id": 212,
+          "value": 3.0
+        },
+        {
+          "id": 245,
+          "value": 372.0
+        },
+        {
+          "id": 247,
+          "value": 250000.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 125.0
+        },
+        {
+          "id": 265,
+          "value": 400.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 10000.0
+        },
+        {
+          "id": 482,
+          "value": 1000.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.2
+        },
+        {
+          "id": 506,
+          "value": 12000.0
+        },
+        {
+          "id": 507,
+          "value": 2516.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 50.0
         },
         {
           "id": 562,
@@ -169508,6 +169976,34 @@
       ]
     },
     {
+      "id": 27043,
+      "name": "Minmatar Small Wreck",
+      "groupId": 186,
+      "groupName": "Wreck",
+      "categoryId": 2,
+      "mass": 10000.0,
+      "radius": 14.0,
+      "capacity": 27500.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 700.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 5000.0
+        },
+        {
+          "id": 901,
+          "value": 30.0
+        }
+      ]
+    },
+    {
       "id": 27047,
       "name": "Caldari Large Wreck",
       "groupId": 186,
@@ -224265,6 +224761,119 @@
         "useDefaultSpaceMusic": 0,
         "dungeonNameID": 114236,
         "dungeonID": 558
+      }
+    },
+    {
+      "dataset": "client/dungeons",
+      "key": 768,
+      "data": {
+        "entryObjectID": 163853,
+        "archetypeID": 20,
+        "entryTypeID": 10124,
+        "difficulty": 1,
+        "missionBriefingID": 114363,
+        "rooms": {
+          "6513": {
+            "messageIcon": "",
+            "roomName": "﻿The Freedom Fighter",
+            "objects": {
+              "163856": {
+                "typeID": 17576,
+                "objectID": 163856,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 80000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "34960": {
+                    "npcGroupingID": 28844,
+                    "entityID": 34960,
+                    "triggerSpawn": 0,
+                    "objectID": 163856
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -6.0,
+                  "n_fields": 3,
+                  "z": 1517.0
+                },
+                "roomID": 6513
+              },
+              "1171621": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 6513,
+                "objectID": 1171621,
+                "typeID": 76312
+              },
+              "163853": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 38633.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 6513,
+                "objectID": 163853,
+                "typeID": 10124
+              },
+              "163854": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 6513,
+                "typeID": 10119,
+                "objectID": 163854,
+                "objectNameID": 156653
+              },
+              "163855": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 2630.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 6513,
+                "objectID": 163855,
+                "typeID": 16865
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Room1",
+            "z": 0
+          }
+        },
+        "factionID": 500002,
+        "useDefaultSpaceMusic": 0,
+        "dungeonNameID": 110513,
+        "dungeonID": 768
       }
     },
     {
@@ -317454,6 +318063,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 54952,
+      "data": {
+        "language": "en-us",
+        "text": "Threat From Afar",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 54963,
       "data": {
         "language": "en-us",
@@ -325146,6 +325765,36 @@
             "variableName": "agentCorpID"
           }
         }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 130132,
+      "data": {
+        "language": "en-us",
+        "text": "A Minmatar terrorist, belonging to the despicable organization calling themselves the 'Freedom Fighters', managed to get by security and is approaching one of our slave compounds within this system.  His goal is undoubtedly to capture some of our slaves and release them onto the streets!  Fortunately we spotted him before he could finish his mission.  I want you to go out there and destroy him.  I'll upload the coordinates of his current location into your NeoCom if you accept this mission.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 130133,
+      "data": {
+        "language": "en-us",
+        "text": "A Minmatar terrorist, belonging to the despicable organization calling themselves the 'Freedom Fighters', managed to get by security and is approaching one of our slave compounds within this system.  His goal is undoubtedly to capture some of our slaves and release them onto the streets!  Fortunately we spotted him before he could finish his mission.  I want you to go out there and destroy him.  I'll upload the coordinates of his current location into your NeoCom if you accept this mission.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 130134,
+      "data": {
+        "language": "en-us",
+        "text": "Not bad.  You've just saved a few of our disease-ridden slaves from being released from captivity, we are proud of you!",
+        "metadata": null,
+        "tokens": null
       }
     },
     {
@@ -361594,6 +362243,27 @@
     },
     {
       "dataset": "client/missions",
+      "key": 2232,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.completed.agentsays": 130134,
+          "messages.mission.briefing": 130132,
+          "messages.mission.offered.agentsays": 130133
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 768,
+          "objectiveQuantity": 0
+        },
+        "factionID": 500003,
+        "nameID": 54952
+      }
+    },
+    {
+      "dataset": "client/missions",
       "key": 2248,
       "data": {
         "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
@@ -380145,6 +380815,16 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 11665,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 11673,
       "data": {
         "entityStandings": {
@@ -383066,6 +383746,16 @@
     {
       "dataset": "client/spacecomponentsbytype",
       "key": 17574,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 17576,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": 11.0,
@@ -402001,6 +402691,248 @@
           {
             "attributeID": 479,
             "value": 500000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 110.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.075
+          },
+          {
+            "attributeID": 504,
+            "value": 0.0
+          },
+          {
+            "attributeID": 506,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 507,
+            "value": 210.0
+          },
+          {
+            "attributeID": 508,
+            "value": 260.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 45.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.7
+          },
+          {
+            "attributeID": 1766,
+            "value": 25.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 50.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          },
+          {
+            "effectID": 569,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 11665,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 200.0
+          },
+          {
+            "attributeID": 37,
+            "value": 520.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 79,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 0.0
+          },
+          {
+            "attributeID": 105,
+            "value": 0.0
+          },
+          {
+            "attributeID": 192,
+            "value": 2.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 0.0
+          },
+          {
+            "attributeID": 209,
+            "value": 8.0
+          },
+          {
+            "attributeID": 210,
+            "value": 0.0
+          },
+          {
+            "attributeID": 211,
+            "value": 0.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 225.0
+          },
+          {
+            "attributeID": 265,
+            "value": 200.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.3
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.75
+          },
+          {
+            "attributeID": 271,
+            "value": 0.85
+          },
+          {
+            "attributeID": 272,
+            "value": 0.5
+          },
+          {
+            "attributeID": 273,
+            "value": 0.55
+          },
+          {
+            "attributeID": 274,
+            "value": 0.7
+          },
+          {
+            "attributeID": 416,
+            "value": 7500.0
+          },
+          {
+            "attributeID": 456,
+            "value": 1.0
+          },
+          {
+            "attributeID": 457,
+            "value": 2.0
+          },
+          {
+            "attributeID": 465,
+            "value": 1.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.5
+          },
+          {
+            "attributeID": 475,
+            "value": 4500.0
+          },
+          {
+            "attributeID": 476,
+            "value": 12500.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 5000.0
           },
           {
             "attributeID": 482,
@@ -473758,6 +474690,240 @@
           {
             "attributeID": 552,
             "value": 150.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
+          },
+          {
+            "attributeID": 620,
+            "value": 100.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.5
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 569,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17576,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 6,
+            "value": 0.0
+          },
+          {
+            "attributeID": 9,
+            "value": 800.0
+          },
+          {
+            "attributeID": 20,
+            "value": -75.0
+          },
+          {
+            "attributeID": 51,
+            "value": 20000000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 3.5
+          },
+          {
+            "attributeID": 114,
+            "value": 0.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 0.0
+          },
+          {
+            "attributeID": 118,
+            "value": 0.0
+          },
+          {
+            "attributeID": 154,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 158,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.04
+          },
+          {
+            "attributeID": 192,
+            "value": 8.0
+          },
+          {
+            "attributeID": 193,
+            "value": 3.0
+          },
+          {
+            "attributeID": 208,
+            "value": 100.0
+          },
+          {
+            "attributeID": 209,
+            "value": 100.0
+          },
+          {
+            "attributeID": 210,
+            "value": 100.0
+          },
+          {
+            "attributeID": 211,
+            "value": 100.0
+          },
+          {
+            "attributeID": 212,
+            "value": 3.0
+          },
+          {
+            "attributeID": 245,
+            "value": 372.0
+          },
+          {
+            "attributeID": 247,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 125.0
+          },
+          {
+            "attributeID": 265,
+            "value": 400.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.2
+          },
+          {
+            "attributeID": 506,
+            "value": 12000.0
+          },
+          {
+            "attributeID": 507,
+            "value": 2516.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 50.0
           },
           {
             "attributeID": 562,
@@ -555117,6 +556283,31 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 27043,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 700.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 901,
+            "value": 30.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 27047,
       "data": {
         "dogmaAttributes": [
@@ -570321,6 +571512,26 @@
     },
     {
       "dataset": "client/types",
+      "key": 11665,
+      "data": {
+        "descriptionID": 80192,
+        "typeID": 11665,
+        "graphicID": 1888,
+        "capacity": 120.0,
+        "raceID": 2,
+        "typeNameID": 68526,
+        "published": 0,
+        "radius": 32.89,
+        "volume": 19100.0,
+        "wreckTypeID": 27043,
+        "mass": 1910000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 683
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 11673,
       "data": {
         "descriptionID": 80197,
@@ -577907,6 +579118,24 @@
         "graphicID": 2435,
         "capacity": 1000.0,
         "typeNameID": 69202,
+        "published": 0,
+        "radius": 371.0,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 383
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17576,
+      "data": {
+        "descriptionID": 80728,
+        "typeID": 17576,
+        "graphicID": 2483,
+        "capacity": 1000.0,
+        "typeNameID": 69204,
         "published": 0,
         "radius": 371.0,
         "volume": 1000.0,
@@ -586239,6 +587468,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 27043,
+      "data": {
+        "descriptionID": 82350,
+        "typeID": 27043,
+        "graphicID": 3117,
+        "capacity": 27500.0,
+        "typeNameID": 71190,
+        "published": 0,
+        "radius": 14.0,
+        "volume": 27500.0,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 186
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 27047,
       "data": {
         "descriptionID": 82354,
@@ -591026,6 +592273,15 @@
       "data": {
         "name": {
           "en": "The Disgruntled Employee"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 2232,
+      "data": {
+        "name": {
+          "en": "Threat From Afar"
         }
       }
     },
