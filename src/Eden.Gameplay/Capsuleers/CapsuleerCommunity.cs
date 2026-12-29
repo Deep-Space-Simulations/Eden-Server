@@ -96,6 +96,7 @@ public sealed record CapsuleerFactoryCargo(long ItemId, int Quantity);
 public sealed record MinerObservation(DockedPilot Pilot, MinerProgress Work, InventoryItem? Laser, string? WaitingReason)
 {
     public ShipHealth? Health { get; init; }
+    public FittedSpaceModule[] Modules { get; init; } = [];
 }
 
 public interface ICapsuleerSimulation

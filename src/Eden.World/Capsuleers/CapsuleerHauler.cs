@@ -782,7 +782,11 @@ internal sealed partial class CapsuleerHauler(
         return true;
     }
 
-    private HaulerObservation Observation(bool includeHealth = true) => new(Pilot, Work, includeHealth ? health.Read(pilotId, Now) : null);
+    private HaulerObservation Observation(bool includeHealth) =>
+        new(Pilot, Work, includeHealth ? health.Read(pilotId, Now) : null)
+        {
+            Modules = includeHealth && Pilot.Position is not null ? defense.VisibleModules(pilotId, Pilot.ShipId) : [],
+        };
 
     private void Load()
     {

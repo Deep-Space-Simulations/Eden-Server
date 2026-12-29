@@ -6,10 +6,12 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Maps;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Protocol.Flight;
+using Eden.Protocol.Serialization;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Docking;
@@ -80,6 +82,36 @@ public sealed class PatrolHullTests
         _ = fixture.Scheduler.Jobs();
         Assert.Equal(expected, Hulls());
         Assert.Equal(gang.Members, fixture.Live.HaulerCheckpoints[gang.Id].Work.Gang!.Members);
+    }
+
+    [Fact]
+    public void IdleCaracalShowsAllFiveFittedLaunchersOnFirstContact()
+    {
+        const int rapidLightLauncher = 1875;
+        using var fixture = new RoamingGangTests.Fixture(regional: true, patrolSeed: RoamingGangTests.Fixture.CruiserSeed);
+        var gang = fixture.Form();
+        var member = Assert.Single(gang.Members, m => fixture.Live.Economy.Peek<Ship>(m.ShipId)!.TypeId == CapsuleerPatrolFit.Caracal);
+        var bot = fixture.Scheduler.Hauler(member.PilotId)!;
+        for (int turn = 0; turn < 100 && bot.Pilot.Position is null; turn++)
+        {
+            fixture.Tick();
+            bot = fixture.Scheduler.Hauler(member.PilotId)!;
+        }
+        var position = Assert.IsType<SpacePosition>(bot.Pilot.Position);
+        var space = fixture.Host.GetRequiredService<SharedSpace>();
+        var contact = Assert.Single(space.Peers(bot.Pilot.SystemId, 0, position), ship => ship.Pilot.ShipId == member.ShipId);
+        Assert.Empty(contact.Weapons ?? []);
+        var slim = Assert.IsType<BlueInstance>(new ShipSlimItem(contact).ToBlue());
+        var fields = Assert.IsType<Dictionary<string, object?>>(slim.State);
+        var modules = Assert.IsType<List<object?>>(fields["modules"]);
+        var fitted = fixture.Live.Economy.Read(world => world.FittedItems(member.PilotId, member.ShipId));
+        Assert.Equal(5, modules.Count);
+        for (int slot = 0; slot < modules.Count; slot++)
+        {
+            int flag = (int)InventoryFlag.HighSlot0 + slot;
+            var launcher = Assert.Single(fitted, item => item.FlagId == flag && item.TypeId == rapidLightLauncher);
+            Assert.Equal(new object?[] { launcher.Id, rapidLightLauncher, flag }, Assert.IsType<object?[]>(modules[slot]));
+        }
     }
 
     public static TheoryData<int, int, bool> PatrolEncounters(bool includeFrigates)

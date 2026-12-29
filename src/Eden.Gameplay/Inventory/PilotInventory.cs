@@ -2,6 +2,11 @@ using Eden.Gameplay.Dogma;
 
 namespace Eden.Gameplay.Inventory;
 
+public sealed record FittedSpaceModule(long ItemId, int TypeId, int FlagId)
+{
+    public static bool Visible(int flag) => InventoryDefinitions.IsHighSlot(flag) || InventoryDefinitions.IsSubsystemSlot(flag);
+}
+
 public sealed record InventoryItem(
     long Id,
     int TypeId,

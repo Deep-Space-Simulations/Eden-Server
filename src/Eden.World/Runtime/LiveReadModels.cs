@@ -474,6 +474,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _extraction.Clear();
         _fits.Clear();
         _defenseProfiles.Clear();
+        _visibleModules.Clear();
         _asteroids.Clear();
         _autoMiningModules.Clear();
         _autoMiningHolds.Clear();

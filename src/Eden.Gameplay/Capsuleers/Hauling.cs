@@ -3,6 +3,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Capsuleers;
@@ -138,7 +139,10 @@ public enum SovereigntyDuty
     Attack,
 }
 
-public sealed record HaulerObservation(DockedPilot Pilot, HaulerProgress Work, ShipHealth? Health);
+public sealed record HaulerObservation(DockedPilot Pilot, HaulerProgress Work, ShipHealth? Health)
+{
+    public FittedSpaceModule[] Modules { get; init; } = [];
+}
 
 public interface ICapsuleerHauling
 {
