@@ -16,6 +16,7 @@ using Eden.Data.World.Structures;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Industry;
@@ -40,6 +41,7 @@ using Eden.World.Combat;
 using Eden.World.Configuration;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.Economy;
 using Eden.World.Fittings;
 using Eden.World.Industry;
 using Eden.World.Inventory;
@@ -1961,6 +1963,22 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         PrepareCatalog(fixture);
         PrepareMinerTwoCatalog(fixture);
         PrepareMercoxitRoute(fixture);
+        // The expanded catalog must be priced in the active revision before startup can apply pending orders.
+        using (CatalogDbContext catalog = new(fixture.Database.CatalogPath))
+        {
+            var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
+            var draft = configuration.Read().Active.Draft;
+            var priced = draft.AdjustedPrices.Select(price => price.TypeId).ToHashSet();
+            var references = EconomicStore.IndustryReferencePrices(catalog);
+            var missing = catalog
+                .Definitions.Items.Values.Where(item =>
+                    item.CategoryId == (int)InventoryCategory.Material && !priced.Contains(item.Id) && references.ContainsKey(item.Id)
+                )
+                .Select(item => new AdjustedPriceOverride(item.Id, references[item.Id]));
+            var updated = draft with { AdjustedPrices = draft.AdjustedPrices.AddRange(missing) };
+            var approval = WorldSetupStore.Approve(fixture.Database, new(NewWorld: false), updated, "Mercoxit catalog");
+            WorldConfigurationStore.Activate(fixture.Database, fixture.Clock, approval);
+        }
         UseLocalOrders(fixture);
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
         using (var provisioner = new CapsuleerProvisioner(fixture.Database, fixture.Clock))
