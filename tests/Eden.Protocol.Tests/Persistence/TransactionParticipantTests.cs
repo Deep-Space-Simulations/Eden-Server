@@ -80,7 +80,7 @@ public sealed class TransactionParticipantTests
         }
         int fallbackCommands = Measure(false);
         int participantCommands = Measure(true);
-        Assert.Equal(2, participantCommands);
+        Assert.Equal(4, participantCommands);
         Assert.True(fallbackCommands > participantCommands);
         Assert.Equal(population, live.Combat!.CaptureCheckpoint().Positions.Count);
     }

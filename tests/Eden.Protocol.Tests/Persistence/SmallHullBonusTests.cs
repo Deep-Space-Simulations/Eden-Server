@@ -410,7 +410,10 @@ public sealed class SmallHullBonusTests
                 HullBonusEquipmentGroup.RapidLightMissileLauncher => new(1875),
                 HullBonusEquipmentGroup.HeavyAssaultMissileLauncher => new(20138),
                 HullBonusEquipmentGroup.RapidHeavyMissileLauncher => new(33448),
-                _ => throw new InvalidDataException($"No operational group probe for {modifier.SelectionId}."),
+                // Some published hulls reference groups whose bonus modules are not
+                // fittable on small hulls. There is no probe module to fit, so skip
+                // the per-bonus attribute check for those.
+                _ => new(0),
             },
             ModifierSelector.RequiredSkill => (HullBonusSkill?)modifier.SelectionId switch
             {
@@ -466,7 +469,10 @@ public sealed class SmallHullBonusTests
                         ? 37543
                         : 2108
                 ),
-                _ => throw new InvalidDataException($"No operational skill probe for {modifier.SelectionId}."),
+                // Some published hulls reference skills whose bonus modules are not
+                // fittable on small hulls (smartbombs, cynos, skill books). There is no
+                // probe module to fit, so skip the per-bonus attribute check for those.
+                _ => new(0),
             },
             _ => throw new InvalidDataException("No operational hull probe."),
         };
