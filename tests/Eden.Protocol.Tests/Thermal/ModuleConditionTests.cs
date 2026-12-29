@@ -17,6 +17,7 @@ using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Repair;
+using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
@@ -102,6 +103,50 @@ public sealed class ModuleConditionTests
         Assert.Equal(2, Repairs(f).Payments(f.PilotId).Count);
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Empty(saved.Set<SavedModuleCondition>());
+    }
+
+    [Fact]
+    public void ShipRepairQuoteListsHeatDamageAndBillsOnlySelectedRows()
+    {
+        using Fixture f = Prepare();
+        long ship = f.ShipId;
+        long booster = f.Fit(ShieldBooster);
+        long repairer = f.Fit(ArmorRepairer, online: false);
+        Damage(f, booster, 9.5);
+        Damage(f, repairer, 40);
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using var scope = f.Db.Services.CreateScope();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            scope.ServiceProvider.GetRequiredService<FlightSessionFactory>().Create,
+            2,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        var handler = scope.ServiceProvider.GetRequiredService<RepairHandler>();
+        var reply = handler.CallWire(context, "repairSvc", "GetRepairQuotes", [new List<object?> { ship }]);
+        var quotes = Assert.IsType<Dictionary<long, object?>>(reply);
+        var rows = Assert
+            .IsType<List<object?>>(Assert.Single(quotes).Value)
+            .Select(row => Assert.IsType<Dictionary<string, object?>>(Assert.IsType<BlueInstance>(row).State))
+            .ToDictionary(row => (long)row["itemID"]!);
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(0d, rows[ship]["damage"]);
+        Assert.Equal(9.5, rows[booster]["damage"]);
+        Assert.Equal(40d, rows[repairer]["damage"]);
+        Assert.Equal(40d, rows[repairer]["maxHealth"]);
+        Assert.Equal(1d, rows[booster]["costToRepairOneUnitOfDamage"]);
+
+        var store = Repairs(f);
+        Assert.Empty(store.Repair(pilot.PilotId, pilot.StationId, [ship], 5000, f.Clock.Now).Modules);
+        Assert.Null(handler.CallWire(context, "repairSvc", "RepairItemsInStation", [new List<object?> { booster }, 10d]));
+        var remaining = store.Quotes(pilot.PilotId, pilot.StationId, [ship])[ship];
+        Assert.Equal(repairer, Assert.Single(remaining, q => q.Damage > 0).ItemId);
+        Assert.DoesNotContain(remaining, q => q.ItemId == booster);
+        Assert.Equal(1000, Assert.Single(store.Payments(pilot.PilotId)).AmountCents);
     }
 
     [Fact]

@@ -815,7 +815,8 @@ Recalled or recovered drones with intact armor and hull can be repackaged in per
   loss respawns the pilot at home. [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct) ·
   [Frigate Escape Bay recovery](protocol/combat.md#frigate-escape-bay-recovery-on-ship-loss)
 - Docked pilots can insure eligible ships and repair at NPC station facilities or the native Upwell repair shop where
-  available. Eligible Upwell structures also provide tether repair and asset safety.
+  available. Selecting a ship lists fitted modules with heat damage, including burned-out modules.
+  Eligible Upwell structures also provide tether repair and asset safety.
   [NPC station repair](protocol/combat.md#native-station-repair-november-2-2026) · [Upwell repair](protocol/structures.md#native-upwell-repair-shop)
 - Pilots with negative security status can exchange Clone Soldier tags and pay the processing fee at low-security CONCORD
   and DED stations. Rare Clone Soldiers in lowsec asteroid belts always drop a tag for their tier. The wallet debit and

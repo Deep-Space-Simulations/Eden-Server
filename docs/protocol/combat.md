@@ -1794,6 +1794,12 @@ The pilot supplied/submitted the native payments while acceptance was in progres
 
 Restarted host and client on the same lab. Inventory retained the active Ibis; the wallet retained both bills and the same displayed balance. Reopened Repairshop and quoted the active Ibis: **0.0% damaged, Repair Cost 0 ISK**, no repairable rows and no Repair All button. The two receipts and zero saved armor/hull damage remained. No relevant repair, quote, wallet-formatting, account-change or health-attribute exception appeared in either client log. Native acceptance covered the active Ibis and maintainer-submitted partial/full payments. Multiple inactive hulls, service/location rejection and competing payments were covered automatically rather than repeated in the client. Module heat/damage, remote repair modules and player structures remain future work.
 
+**Fitted module quotes.** In build 3662168, `RepairShopWindow.DisplayRepairQuote` in the same archive reads each selected
+ship's list, skips undamaged rows and deduplicates by item ID. `RepairItems` sends the chosen rows' IDs for payment.
+Eden includes damaged modules in high, medium and low slots, even on an intact hull. Settlement uses only the submitted
+IDs so a hull payment leaves unselected modules alone. `ShipRepairQuoteListsHeatDamageAndBillsOnlySelectedRows`
+covers the quote, selective payment and refresh in the resident world.
+
 ## Rookie wrecks and native looting, November 2, 2026
 
 World version **23** adds `WorldWreck`: a separate identity, unique source NPC, owner/corporation, catalog wreck type, name, system/position and creation/expiry times. Fatal NPC damage, the saved defeat, bounty, wreck and loot all commit in the existing weapon transaction. The wreck ID occupies Eden's separate 8-trillion namespace and is derived from the never-reused source NPC ID. Migration does not backfill wrecks for earlier defeats. A new NPC replacement can leave its own wreck independently of the old NPC's two-hour wreck. The rows remain as an identity audit after expiry; expired, uncollected contents are removed lazily and cannot be accessed meanwhile.

@@ -83,14 +83,31 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
         return ship.DockedLocationId == pilot.ActiveShip.DockedLocationId;
     }
 
+    private static RepairQuote ModuleQuote(CatalogDbContext catalog, OwnedItem item, double damage)
+    {
+        var type = catalog.RequireItem(item.TypeId);
+        if (type.CategoryId != (int)InventoryCategory.Module)
+        {
+            throw new InvalidDataException("This item does not support repairs yet.");
+        }
+        double hp = catalog.FittingAttributes(type.Id).GetValueOrDefault(DogmaAttributeId.StructureHitPoints, 0);
+        if (damage != 0)
+        {
+            _ = ModuleConditionRules.Define(item.Id, hp, damage);
+        }
+        return new(item.Id, type.Id, type.GroupId, damage, hp);
+    }
+
     private static Dictionary<long, IReadOnlyList<RepairQuote>> Quotes(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
-        IReadOnlyList<long> ids
+        IReadOnlyList<long> ids,
+        bool includeFittedModules
     )
     {
-        if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
+        var selected = ids.ToHashSet();
+        if (ids.Count == 0 || selected.Count != ids.Count)
         {
             throw new InvalidDataException("Select distinct assembled ships or modules to repair.");
         }
@@ -123,7 +140,25 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
                 {
                     throw new InvalidDataException("Invalid saved ship damage.");
                 }
-                result.Add(id, [new(id, type.Id, type.GroupId, damage, defense.Armor + defense.Structure)]);
+                List<RepairQuote> rows = [new(id, type.Id, type.GroupId, damage, defense.Armor + defense.Structure)];
+                // Build 3662168 requests quotes by ship but pays by the selected rows' item IDs.
+                if (includeFittedModules)
+                {
+                    foreach (var module in world.FittedItems(pilot.Id, id))
+                    {
+                        if (
+                            module.Singleton
+                            && module.Quantity == 1
+                            && ShipHeatPersistence.Rack(module.FlagId) is not null
+                            && !selected.Contains(module.Id)
+                            && world.Set<SavedModuleCondition>().Find(module.Id) is { Damage: > 0 } condition
+                        )
+                        {
+                            rows.Add(ModuleQuote(catalog, module, condition.Damage));
+                        }
+                    }
+                }
+                result.Add(id, rows);
             }
             else
             {
@@ -142,18 +177,8 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
                 {
                     throw new InvalidDataException("The assembled item is unavailable in your current station.");
                 }
-                var type = catalog.RequireItem(item.TypeId);
-                if (type.CategoryId != (int)InventoryCategory.Module)
-                {
-                    throw new InvalidDataException("This item does not support repairs yet.");
-                }
                 double damage = world.Set<SavedModuleCondition>().Find(id)?.Damage ?? 0;
-                double hp = catalog.FittingAttributes(type.Id).GetValueOrDefault(DogmaAttributeId.StructureHitPoints, 0);
-                if (damage != 0)
-                {
-                    _ = ModuleConditionRules.Define(id, hp, damage);
-                }
-                result.Add(id, [new(id, type.Id, type.GroupId, damage, hp)]);
+                result.Add(id, [ModuleQuote(catalog, item, damage)]);
             }
         }
         return result;
@@ -168,7 +193,7 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
             {
                 var pilot = Pilot(world, pilotId);
                 _ = Station(world, catalog, pilot, stationId);
-                return Quotes(world, catalog, pilot, itemIds);
+                return Quotes(world, catalog, pilot, itemIds, includeFittedModules: true);
             }
         );
     }
@@ -215,7 +240,10 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
             throw new InvalidDataException("Dock in an Upwell structure to use free repairs.");
         }
         var station = Station(world, catalog, pilot, stationId);
-        var quotes = Quotes(world, catalog, pilot, itemIds).Values.SelectMany(q => q).Where(q => q.Damage > 0).ToArray();
+        var quotes = Quotes(world, catalog, pilot, itemIds, includeFittedModules: false)
+            .Values.SelectMany(q => q)
+            .Where(q => q.Damage > 0)
+            .ToArray();
         var budget = free ? new RepairBudget(0, 1) : RepairRules.Allocate(quotes, paymentCents);
         long charged = budget.ChargedCents;
         var wallet = world.Set<PilotWallet>().Find(pilotId);
