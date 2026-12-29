@@ -204,6 +204,18 @@ public sealed class SmallHullBonusTests
         {
             PassiveCatalogFixture.LoadInterdiction(f.CatalogPath);
         }
+        if (modifiers.Any(m => m.Selector == ModifierSelector.RequiredSkill && m.SelectionId == (int)HullBonusSkill.EnergyPulseWeapons))
+        {
+            PassiveCatalogFixture.LoadSmartbombs(f.CatalogPath);
+        }
+        if (
+            modifiers.Any(m =>
+                m.Selector == ModifierSelector.Group && m.SelectionId == (int)HullBonusEquipmentGroup.CapitalFlexShieldHardener
+            )
+        )
+        {
+            PassiveCatalogFixture.LoadCapitalTravel(f.CatalogPath);
+        }
         foreach (var probe in modifiers.Select(modifier => ProbeFor(modifier, stripMiner)).Distinct())
         {
             InventoryItem? module = null;
@@ -262,7 +274,9 @@ public sealed class SmallHullBonusTests
                 string key = PassiveCatalog.Key(type);
                 catalog.Database.ExecuteSql($"UPDATE SourceRecord SET Data={definition} WHERE Dataset='client/typedogma' AND Key={key}");
             }
-            foreach (var group in modifiers.Where(m => Matches(f, m, probe)).GroupBy(m => m.Attribute))
+            var matched = modifiers.Where(m => Matches(f, m, probe)).ToArray();
+            Assert.NotEmpty(matched);
+            foreach (var group in matched.GroupBy(m => m.Attribute))
             {
                 using CatalogDbContext defaults = new(f.CatalogPath);
                 double expected = baseline.GetValueOrDefault(
@@ -403,6 +417,7 @@ public sealed class SmallHullBonusTests
                 HullBonusEquipmentGroup.TargetPainter => new(12709),
                 HullBonusEquipmentGroup.ArmorPlate => new(11293),
                 HullBonusEquipmentGroup.ShieldExtender => new(377),
+                HullBonusEquipmentGroup.CapitalFlexShieldHardener => new(41528),
                 HullBonusEquipmentGroup.ReinforcedBulkhead => new(1333),
                 HullBonusEquipmentGroup.CruiseMissileLauncher => new(13320),
                 HullBonusEquipmentGroup.TorpedoLauncher => new(503),
@@ -418,6 +433,7 @@ public sealed class SmallHullBonusTests
             ModifierSelector.RequiredSkill => (HullBonusSkill?)modifier.SelectionId switch
             {
                 HullBonusSkill.Astrometrics => new(17938),
+                HullBonusSkill.EnergyPulseWeapons => new(1547),
                 HullBonusSkill.Cloaking => new(11370),
                 HullBonusSkill.Hacking => new(22175),
                 HullBonusSkill.Archaeology => new(22177),
