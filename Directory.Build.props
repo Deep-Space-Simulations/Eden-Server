@@ -9,8 +9,10 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Eden.Protocol.Tests' And '$(EdenTestSources)' != ''">
     <ArtifactsProjectName>$(MSBuildProjectName).Focused</ArtifactsProjectName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- dotnet run can evaluate item includes even when their group condition is false. -->
+    <_EdenFocusedSources>$([MSBuild]::Unescape($([System.IO.File]::ReadAllText('$(EdenTestSources)'))))</_EdenFocusedSources>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Eden.Protocol.Tests' And '$(EdenTestSources)' != ''">
-    <Compile Include="$([MSBuild]::Unescape($([System.IO.File]::ReadAllText('$(EdenTestSources)'))))" />
+    <Compile Include="$(_EdenFocusedSources)" />
   </ItemGroup>
 </Project>
