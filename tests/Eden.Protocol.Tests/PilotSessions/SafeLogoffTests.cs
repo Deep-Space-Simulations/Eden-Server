@@ -302,6 +302,25 @@ public sealed class SafeLogoffTests
     }
 
     [Fact]
+    public void ReconnectingBeforeDeparturePreservesTheLatestPositionInTheSameSystem()
+    {
+        using Fixture f = new();
+        SetAggression(f, 15, 0);
+        f.Disconnect();
+        f.Clock.Seconds += 5;
+        var moved = f.Pilot.Position! + new SpacePosition(10_000, 0, 0);
+        f.World.Store.SetPosition(f.Pilot.ShipId, moved, f.Pilot.SystemId);
+        var store = f.Services.GetRequiredService<IPilotCrimewatch>();
+        var resume = Assert.IsType<EmergencyWarpResume>(store.Connect(f.Pilot.PilotId));
+        Assert.Equal(moved, resume.Position);
+        Assert.Null(resume.ReturnPoint);
+        f.Clock.Seconds += 60;
+        f.Services.GetRequiredService<IEmergencyWarpTicks>().Advance();
+        Assert.Equal(moved, f.World.Store.FindPilot(Account)!.Position);
+        Assert.Null(store.Connect(f.Pilot.PilotId));
+    }
+
+    [Fact]
     public void TransportDisconnectAdvancesTheOutboundWarpWhileThePilotIsOffline()
     {
         using Fixture f = new();

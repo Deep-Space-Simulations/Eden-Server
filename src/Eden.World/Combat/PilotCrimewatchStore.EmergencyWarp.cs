@@ -80,18 +80,20 @@ internal sealed partial class PilotCrimewatchStore
             world.Remove(warp);
             return null;
         }
+        var saved = world.Positions.Find(warp.ShipId)!;
+        var current = new SpacePosition(saved.X, saved.Y, saved.Z);
         if (warp.Departing)
         {
             warp.StartedAt = DepartureTime(world, warp);
             if (Now <= warp.StartedAt)
             {
+                // Before departure the hull can still move on grid. Reconnecting cancels
+                // the pending escape without undoing a later position change.
                 world.Remove(warp);
-                return new(new(warp.OriginX, warp.OriginY, warp.OriginZ), null);
+                return new(current, null);
             }
         }
         var course = ReadCourse(warp);
-        var saved = world.Positions.Find(warp.ShipId)!;
-        var current = new SpacePosition(saved.X, saved.Y, saved.Z);
         if (warp.Departing)
         {
             current = course.Sample(Now).Position;

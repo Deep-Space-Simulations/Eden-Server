@@ -302,6 +302,8 @@ public sealed partial class CapitalTravelTests
         Assert.Equal(guest.ShipId, Assert.Single(bay.Items).Id);
         await host.TickAsync();
         Assert.Contains(host.Packets, packet => ContainsText(packet, "OnItemChange"));
+        var hostPosition = host.Pilot.Position;
+        var capsulePosition = miner.Pilot.Position;
         miner.Dispose();
         host.Dispose();
         await fixture.Live.FlushAsync();
@@ -311,6 +313,28 @@ public sealed partial class CapitalTravelTests
 
         using Client returnedHost = fixture.Select(1000001);
         using Client returnedGuest = fixture.Select(1000002);
+        var hostFlight = returnedHost.Context.Flight;
+        var capsuleFlight = returnedGuest.Context.Flight;
+        Assert.True(hostFlight.ReturningFromEmergencyWarp);
+        Assert.True(capsuleFlight.ReturningFromEmergencyWarp);
+        hostFlight.SourceStatePublished();
+        capsuleFlight.SourceStatePublished();
+        // A capital can use the full 180-second alignment window before its one-AU flight.
+        const int returnSteps = 180 + 60;
+        for (
+            int step = 0;
+            step < returnSteps && (hostFlight.ReturningFromEmergencyWarp || capsuleFlight.ReturningFromEmergencyWarp);
+            step++
+        )
+        {
+            fixture.Clock.Seconds++;
+            await returnedHost.TickAsync();
+            await returnedGuest.TickAsync();
+        }
+        Assert.False(hostFlight.ReturningFromEmergencyWarp);
+        Assert.False(capsuleFlight.ReturningFromEmergencyWarp);
+        Assert.Equal(hostPosition, returnedHost.Pilot.Position);
+        Assert.Equal(capsulePosition, returnedGuest.Pilot.Position);
         Assert.IsType<PilotCallResult.Failure>(returnedGuest.Call("ship", "BoardStoredShip", owner.ShipId, guest.ShipId));
         fixture.Join(returnedGuest);
         var resumed = returnedGuest.Call("ship", "BoardStoredShip", owner.ShipId, guest.ShipId);
