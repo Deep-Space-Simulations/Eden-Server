@@ -464,14 +464,22 @@ internal sealed partial class CapsuleerDefense(
             bool moduleLocked = Locked(moduleTarget);
             if (
                 previous?.ReadyAt > now
-                && (!IsOffensive(module.Effect) || offensive && moduleLocked && previous.TargetId == moduleTarget!.ShipId)
+                && (
+                    IsWeapon(module.Effect)
+                    || !IsOffensive(module.Effect)
+                    || offensive && moduleLocked && previous.TargetId == moduleTarget!.ShipId
+                )
             )
             {
                 // A paid local cycle retains its duration even when that pulse fills the resource.
                 continue;
             }
             bool enabled = Enabled(module, profile, currentHealth, live, now, offensive, moduleLocked, blocked, retreat && blocked, combat);
-            if (module.Effect == DogmaEffect.Microwarpdrive && mwdBlocked)
+            // Starting a fresh speed cycle just as tackle drops raises the warp entry threshold.
+            if (
+                module.Effect == DogmaEffect.Microwarpdrive && mwdBlocked
+                || retreat && !blocked && module.Effect is DogmaEffect.Afterburner or DogmaEffect.Microwarpdrive
+            )
             {
                 enabled = false;
             }
@@ -635,8 +643,15 @@ internal sealed partial class CapsuleerDefense(
                 {
                     StopModule(pilot.PilotId, pilot.ShipId, previous, now);
                 }
-                // Ordinary action owners reject illegal, empty, disabled and unpaid cycles without side effects.
-                long? retry = TryReload(pilot, module, now);
+                // A rejected action can still have a paid magazine and a pending cooldown.
+                // Never top it up or swap it for a different stack as an error recovery step.
+                var magazine = IsWeapon(module.Effect)
+                    ? ammunition.Read(pilot.PilotId, pilot.ShipId).FirstOrDefault(m => m.ModuleId == module.Item.Id)
+                    : null;
+                bool loaded =
+                    magazine is not null
+                    && magazine.Quantity >= Math.Max(1, module.Attributes.GetValueOrDefault(DogmaAttributeId.ChargeRate));
+                long? retry = loaded ? null : TryReload(pilot, module, now);
                 if (trace && retry is not null)
                 {
                     BotCombatTrace.Write(
@@ -645,16 +660,12 @@ internal sealed partial class CapsuleerDefense(
                             + Vitals(live, currentHealth, now)
                     );
                 }
-                active[module.Item.Id] = new(
-                    module.Item.Id,
-                    module.Item.TypeId,
-                    DogmaEffect.Online,
-                    0,
-                    now,
-                    retry ?? checked(now + TimeSpan.FromSeconds(RetrySeconds).Ticks)
-                )
+                long nextAttempt = loaded
+                    ? Math.Max(magazine!.ReadyAt, checked(now + TimeSpan.TicksPerSecond))
+                    : retry ?? checked(now + TimeSpan.FromSeconds(RetrySeconds).Ticks);
+                active[module.Item.Id] = new(module.Item.Id, module.Item.TypeId, DogmaEffect.Online, 0, now, nextAttempt)
                 {
-                    Unavailable = retry is null && IsWeapon(module.Effect),
+                    Unavailable = !loaded && retry is null && IsWeapon(module.Effect),
                 };
             }
             live = runtime?.DefenseShip(pilot.PilotId, now);

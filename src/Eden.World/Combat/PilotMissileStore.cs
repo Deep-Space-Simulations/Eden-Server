@@ -119,6 +119,13 @@ internal sealed partial class PilotMissileStore(
         var calculation = cached
             ? null
             : FittingCalculation.Read(world, catalog, pilot, overloadedModules: overloaded ? members.ToHashSet() : null);
+        // The raw graph omits Mechanics and the other ship skill bonuses. Use the same
+        // fitted hit points as incoming damage, including for a heated or cached bank.
+        var attributes = PilotFittingStore.ShipAttributes(world, catalog, pilot, calculation: calculation, incursionTime: now);
+        if (PilotHealthStore.Read(world, pilot.ActiveShipId, ShipHealth.DefenseFrom(attributes), now).Remaining.Destroyed)
+        {
+            throw new InvalidDataException("A destroyed ship cannot launch missiles.");
+        }
         MissileFitting inputs = new(calculation, cached ? snapshot : null);
         List<MissileLaunch> launches = [];
         ShipHeatSnapshot? heat = null;
@@ -221,11 +228,6 @@ internal sealed partial class PilotMissileStore(
         if (cooldown is not null && cooldown.ReadyAt > now)
         {
             throw new InvalidDataException("The launcher is still cycling or reloading.");
-        }
-        var defense = inputs.Snapshot?.Missiles!.Defense ?? ShipHealth.DefenseFrom(calculation!.Graph.Attributes(pilot.ActiveShipId));
-        if (PilotHealthStore.Read(world, pilot.ActiveShipId, defense, now).Remaining.Destroyed)
-        {
-            throw new InvalidDataException("A destroyed ship cannot launch missiles.");
         }
         int systemId = position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;
         SpacePosition origin = new(position.X, position.Y, position.Z);
