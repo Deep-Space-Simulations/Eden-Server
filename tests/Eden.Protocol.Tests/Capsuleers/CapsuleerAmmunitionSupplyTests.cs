@@ -2688,11 +2688,28 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             structureId = restored.Economy.Read(world =>
             {
                 var structure = Assert.Single(world.Set<SavedStructure>());
-                Assert.Equal(StructureState.Anchoring, structure.State);
+                Assert.Equal(StructureState.AnchorVulnerable, structure.State);
+                Assert.Equal(structure.StateStartedAt + StructureRules.InitialAnchorRepairDuration, structure.StateEndsAt);
                 Assert.Equal(moon, structure.MoonId);
                 Assert.Equal(corporation, structure.CorporationId);
                 Assert.Null(world.Set<OwnedItem>().Find(cargoId));
                 return structure.Id;
+            });
+            long anchorAt = restored.Economy.Read(world => world.Set<SavedStructure>().Single().StateEndsAt!.Value);
+            fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(anchorAt - fixture.Clock.Now));
+            Advance(
+                reopened,
+                () => restored.Economy.Read(world => world.Set<SavedStructure>().Single().State == StructureState.Anchoring),
+                500
+            );
+            restored.Economy.Inspect(world =>
+            {
+                var anchoring = Assert.Single(world.Set<SavedStructure>());
+                Assert.Equal(structureId, anchoring.Id);
+                Assert.Equal(StructureState.Anchoring, anchoring.State);
+                Assert.Equal(anchorAt, anchoring.StateStartedAt);
+                Assert.True(anchoring.StateEndsAt > anchorAt);
+                return true;
             });
             Advance(reopened, () => restored.Economy.Read(world => world.Set<SavedMoonExtraction>().Any()), 12000, advanceAnchoring: true);
             restored.Economy.Inspect(world =>
