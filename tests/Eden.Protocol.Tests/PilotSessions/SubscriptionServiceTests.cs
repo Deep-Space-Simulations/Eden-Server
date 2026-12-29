@@ -42,7 +42,8 @@ public sealed class SubscriptionServiceTests
         {
             foreach (string method in StoreMethods)
             {
-                Assert.Equal(3, Assert.IsType<List<object?>>(Decode(Call(method, new object?[] { 4L }))).Count);
+                int expectedOfferCount = method == "get_categories" ? 3 : 4;
+                Assert.Equal(expectedOfferCount, Assert.IsType<List<object?>>(Decode(Call(method, new object?[] { 4L }))).Count);
                 foreach (long storeId in new long[] { 5, 9 })
                 {
                     Assert.Empty(Assert.IsType<List<object?>>(Decode(Call(method, new object?[] { storeId }))));
@@ -74,8 +75,8 @@ public sealed class SubscriptionServiceTests
             var omega = BlueRead.Fields(offers[0]);
             var training = BlueRead.Fields(offers[1]);
             var resculpt = BlueRead.Fields(offers[2]);
-            Assert.Equal(new long[] { 9200001, 9200002, 9200003 }, offers.Select(offer => BlueRead.Fields(offer)["id"]).Cast<long>());
-            Assert.Equal(new long[] { 500, 485, 100 }, offers.Select(offer => (long)OfferPrice(BlueRead.Fields(offer))["price"]!));
+            Assert.Equal(new long[] { 9200001, 9200002, 9200003, 9200004 }, offers.Select(offer => BlueRead.Fields(offer)["id"]).Cast<long>());
+            Assert.Equal(new long[] { 500, 485, 100, 1 }, offers.Select(offer => (long)OfferPrice(BlueRead.Fields(offer))["price"]!));
             Assert.Equal("PLX", BlueRead.Text(OfferPrice(omega)["currency"]));
             Assert.Equal(!permanentOmega, Assert.IsType<bool>(omega["canPurchase"]));
             Assert.Equal(0L, OfferProduct(omega)["typeId"]);
@@ -377,7 +378,11 @@ public sealed class SubscriptionServiceTests
         {
             AssertCheckoutReply(CheckoutMethods[index], replies[index + 5]);
         }
-        Assert.All(replies.Skip(8), reply => Assert.Equal(3, Assert.IsType<List<object?>>(reply).Count));
+        // get_offers and get_products now list 4 offers (HyperCorePack added).
+        Assert.Equal(4, Assert.IsType<List<object?>>(replies[8]).Count);
+        Assert.Equal(4, Assert.IsType<List<object?>>(replies[9]).Count);
+        // Categories are unchanged.
+        Assert.Equal(3, Assert.IsType<List<object?>>(replies[10]).Count);
     }
 
     private static void AssertCheckoutReply(string method, object? reply)
