@@ -512,7 +512,9 @@ internal static class ConfigurationDisplay
                         JsonValueKind.True => "On",
                         JsonValueKind.False => "Off",
                         JsonValueKind.String => field.Value.GetString() ?? "",
-                        _ when s_multipliers.Contains(path) => field.Value.GetDecimal() + "×",
+                        _ when s_multipliers.Contains(path) => field
+                            .Value.GetDecimal()
+                            .ToString(System.Globalization.CultureInfo.InvariantCulture) + "×",
                         _ => field.Value.GetRawText(),
                     };
             }

@@ -358,9 +358,12 @@ public sealed class WorldSettingsPageTests
         Assert.Equal(SettingsActivity.Gathering, workspace.Activity);
     }
 
-    [Fact]
-    public void FormRoundTripsAllRatesAndReportsErrorsForHiddenActivityFields()
+    [Theory]
+    [InlineData("ru-RU")]
+    [InlineData("en-US")]
+    public void FormRoundTripsAllRatesAndReportsErrorsForHiddenActivityFields(string culture)
     {
+        using var scope = new Fixtures.TestCulture(culture);
         WorldSettings settings = new()
         {
             Resources = new(OreYieldMultiplier: 2, IceYieldMultiplier: 3, GasYieldMultiplier: 4),

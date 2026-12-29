@@ -107,9 +107,12 @@ public sealed class SessionLatency : IDisposable
         {
             return;
         }
-        string phases = string.Join(", ", s_phases.Select(phase => $"{phase}={_elapsed[(int)phase] * 1000.0 / Stopwatch.Frequency:F2} ms"));
+        string phases = string.Join(
+            ", ",
+            s_phases.Select(phase => FormattableString.Invariant($"{phase}={_elapsed[(int)phase] * 1000.0 / Stopwatch.Frequency:F2} ms"))
+        );
         string reply = _replyMilliseconds is { } elapsed
-            ? $", reply={elapsed:F2} ms, arrivalToReply={elapsed + _queueMilliseconds:F2} ms"
+            ? FormattableString.Invariant($", reply={elapsed:F2} ms, arrivalToReply={elapsed + _queueMilliseconds:F2} ms")
             : string.Empty;
         double gcPause = (GC.GetTotalPauseDuration() - _gcPauseAtStart).TotalMilliseconds;
         string blocker = _blockingOwner is null ? string.Empty : $", observedOwner={_blockingOwner}";

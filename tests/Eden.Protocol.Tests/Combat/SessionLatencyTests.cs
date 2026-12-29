@@ -30,9 +30,12 @@ public sealed class SessionLatencyTests
         Assert.True(Read("Ownership") <= Read("total"));
     }
 
-    [Fact]
-    public void QueuedRequestWarnsWithReplyAndNamedPhasesWhileFastRequestsStayQuiet()
+    [Theory]
+    [InlineData("ru-RU")]
+    [InlineData("en-US")]
+    public void QueuedRequestWarnsWithReplyAndNamedPhasesWhileFastRequestsStayQuiet(string culture)
     {
+        using var scope = new Fixtures.TestCulture(culture);
         List<string> warnings = [];
         using (
             var latency = new SessionLatency(
@@ -49,6 +52,10 @@ public sealed class SessionLatencyTests
             }
         }
         string message = Assert.Single(warnings);
+        foreach (string key in new[] { "total", "queue", "reply", "arrivalToReply", "Handler", "WorldWait" })
+        {
+            Assert.Matches($@"{key}=[0-9]+\.[0-9]{{2}} ms", message);
+        }
         Assert.Contains("queue=", message);
         Assert.Contains("reply=", message);
         Assert.Contains("WorldWait=", message);
