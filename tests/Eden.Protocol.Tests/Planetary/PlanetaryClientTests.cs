@@ -20,7 +20,7 @@ public sealed class PlanetaryClientTests
             const string Adapter = "Eden.Protocol.Planetary.colony_template_client.py";
             var expression = ClientExpression.CreateWithPrelude("eden-template-test", LoginClient.PlanetaryPrelude(new()), Adapter);
             await File.WriteAllBytesAsync(adapterPath, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "planetary-client-tests", "colony_template_client_test.py"));
             start.ArgumentList.Add(adapterPath);
             start.ArgumentList.Add(Path.Combine(directory, "colony.json"));
@@ -52,7 +52,7 @@ public sealed class PlanetaryClientTests
                 "Eden.Protocol.Planetary.customs_transfer_client.py"
             );
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "planetary-client-tests", "customs_transfer_client_test.py"));
             start.ArgumentList.Add(path);
             using var process = Process.Start(start)!;
@@ -81,7 +81,7 @@ public sealed class PlanetaryClientTests
         Directory.CreateDirectory(directory);
         try
         {
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "planetary-client-tests", "planetary_client_test.py"));
             PlanetaryPolicy[] policies =
             [

@@ -18,7 +18,7 @@ public sealed class MedalRowsetClientTests
         {
             byte[] expression = ClientExpression.Create("eden-medal-rowset-test", "Eden.Protocol.Characters.medal_rowset_client.py");
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "portrait-client-tests", "medal_rowset_client_test.py"));
             start.ArgumentList.Add(path);
             using var process = Process.Start(start)!;

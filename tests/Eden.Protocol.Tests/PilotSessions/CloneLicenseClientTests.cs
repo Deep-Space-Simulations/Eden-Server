@@ -14,7 +14,7 @@ public sealed class CloneLicenseClientTests
         {
             byte[] expression = ClientExpression.Create("eden-clone-license-test", "Eden.Protocol.Skills.clone_license_client.py");
             await File.WriteAllBytesAsync(path, BlueRead.Bytes(BlueMarshal.Decode(expression)));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "clone-license-client-tests", "clone_license_client_test.py"));
             start.ArgumentList.Add(path);
             using var process = Process.Start(start)!;

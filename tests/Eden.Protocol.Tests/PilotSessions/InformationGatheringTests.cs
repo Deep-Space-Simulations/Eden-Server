@@ -94,7 +94,7 @@ public sealed class InformationGatheringTests
         Assert.Contains("eden_information_enrolled = False", fullDefault);
         Assert.Contains("eden_information_enrolled = True", fullEnrolled);
         Assert.Contains("gathering.LogInfoEvent(eden_information_event", fullEnrolled);
-        ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = await PythonInterpreter.StartInfoAsync();
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "PilotSessions", "information_gathering_client_test.py"));
         start.ArgumentList.Add(Convert.ToHexString(Adapter(true)));
         start.ArgumentList.Add(Convert.ToHexString(Adapter(false)));

@@ -71,7 +71,7 @@ public sealed class CorporationTitleWireTests
                 return new NativeTitleRow(header, line);
             });
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(rows));
-            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = await PythonInterpreter.StartInfoAsync();
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "corporation-client-tests", "corporation_title_rows_test.py"));
             start.ArgumentList.Add(path);
             start.ArgumentList.Add(Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!);
