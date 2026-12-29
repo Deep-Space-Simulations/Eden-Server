@@ -203,6 +203,12 @@ public static class PvpTactics
         }
         bool inBand = surfaceDistance >= band.Minimum && surfaceDistance <= band.Maximum;
         var turrets = weapons.Where(source => source.Missile is null && source.DroneControlRange <= 0).ToArray();
+        // Keep-at-range brakes to a stop against a stationary target. Missile ships can keep
+        // transverse speed without losing tracking, once interception and evasion are complete.
+        if (inBand && role == PvpRole.Kiter && turrets.Length == 0 && weapons.Any(source => source.Missile is not null))
+        {
+            return new(PvpMovementKind.Orbit);
+        }
         double angular = CombatDamage.AngularVelocity(separation, targetVelocity - velocity);
         double stationary = turrets.Sum(source => Dps(source) * Application(source, surfaceDistance, 0, signature, targetVelocity.Length));
         double moving = turrets.Sum(source =>

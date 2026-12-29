@@ -32,6 +32,95 @@ public sealed class CapsuleerDefenseTests
     private const long AttackerShip = 1000000000002;
     private const int SystemId = 30000144;
 
+    [Fact]
+    public void ObserverSeesMissileKiterAccelerateOrbitAndBreakAwayFromTheSameTarget()
+    {
+        using NpcCombatTests.Fixture f = new(liveWorld: true, useTestClock: true);
+        var space = f.Db.Services.GetRequiredService<SharedSpace>();
+        var scene = f.Db.Services.GetRequiredService<ICapsuleerScene>();
+        var player = f.Pilot;
+        var origin = player.Position!;
+        f.Db.Store.SetPosition(AttackerShip, origin + new SpacePosition(22_000, 0, 0), player.SystemId);
+        var bot = f.Db.Store.FindPilot(1000002)!;
+        var radius = player.Flight.ShipRadius + bot.Flight.ShipRadius;
+        var course = new NavigationState();
+        course.SetAtRest();
+        void Publish() =>
+            scene.Publish(
+                new HaulerObservation(
+                    bot,
+                    new(HaulerActivity.Flying, scene.Stamp, 0, bot.ShipId, bot.StationId, player.ShipId, course.Capture()),
+                    null
+                )
+            );
+        Publish();
+        using PilotCallContext context = new(
+            1000001,
+            player.Account,
+            [player],
+            pilot => new(f.Db.Store, pilot, f.Clock, space, [], health: f.Health),
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(player);
+        var flight = context.Flight;
+        flight.Snapshot();
+        Assert.Contains(flight.VisiblePeers, ship => ship.Pilot.ShipId == bot.ShipId);
+        DestinyCommand[] Refresh()
+        {
+            flight.Updates.Clear();
+            f.Clock.Seconds++;
+            Publish();
+            flight.RefreshPeers();
+            return flight.Updates.Select(update => update.Command).ToArray();
+        }
+
+        StaticSpaceObject target = new(player.ShipId, player.ShipTypeId, 0, 0, 0, origin, player.Flight.ShipRadius) { Solid = false };
+        DamageVector damage = new(100, 0, 0, 0);
+        RattingWeapon missile = new(new(1, 2, 3, damage, 1_000, 20_000, 0, 0, 0, 0), 20, new(damage, 40, 100, 1));
+        var band = PvpTactics.Band(16_000, 50_000, 24_000, PvpRole.Kiter);
+        void Maneuver(double range)
+        {
+            var position = origin + new SpacePosition(range + radius, 0, 0);
+            var movement = PvpTactics.Movement(
+                [missile],
+                origin - position,
+                SpacePosition.Zero,
+                SpacePosition.Zero,
+                100,
+                bot.Flight.MaxSpeed,
+                band,
+                PvpRole.Kiter,
+                radius
+            );
+            bool orbit = movement.Kind == PvpMovementKind.Orbit;
+            course.Follow(bot.ShipId, scene.Stamp, position, bot.Flight.ShipRadius, target, band.Desired, orbit, true);
+            if (movement.Direction is { } direction)
+            {
+                course.AlignTo(position, position + direction);
+            }
+            var tick = course.Advance(bot.ShipId, scene.Stamp, bot.Flight, position, _ => target, []);
+            bot = bot with { Position = tick.Position };
+        }
+        Maneuver(22_000);
+        var approach = Refresh();
+        Assert.Contains(new DestinyCommand.Follow(NavigationMode.Follow, bot.ShipId, player.ShipId, band.Desired), approach);
+        Assert.Contains(new DestinyCommand.SetSpeedFraction(bot.ShipId, 1), approach);
+        course.SetAtRest();
+        Maneuver(16_000);
+        Assert.True(course.Velocity.Length > 0);
+        var orbit = Refresh();
+        Assert.Contains(new DestinyCommand.Follow(NavigationMode.Orbit, bot.ShipId, player.ShipId, band.Desired), orbit);
+        Assert.Contains(new DestinyCommand.SetSpeedFraction(bot.ShipId, 1), orbit);
+        Assert.DoesNotContain(Refresh(), command => command is DestinyCommand.Follow or DestinyCommand.SetSpeedFraction);
+        Maneuver(8_000);
+        var escape = Refresh();
+        Assert.Contains(new DestinyCommand.GotoDirection(bot.ShipId, 1, 0, 0), escape);
+        Assert.Contains(new DestinyCommand.SetSpeedFraction(bot.ShipId, 1), escape);
+        course.SetSpeed(.5);
+        Assert.Contains(new DestinyCommand.SetSpeedFraction(bot.ShipId, .5), Refresh());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

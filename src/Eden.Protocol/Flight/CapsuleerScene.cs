@@ -253,6 +253,7 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                     Mining: _mining is null ? [] : [_mining],
                     Health: observation.Health,
                     FollowMode: nav.FollowMode,
+                    DestinationPoint: nav.DestinationPoint,
                     Stamp: stamp,
                     GateArrival: observation.GateArrival,
                     Camp: observation.Camp,
@@ -329,13 +330,18 @@ internal sealed class CapsuleerScene(SharedSpace space, TimeProvider clock, Shar
                     Order(new DestinyCommand.SetSpeedFraction(id, 1));
                     Order(new DestinyCommand.WarpTo(id, end.X, end.Y, end.Z, 0, contact.WarpFactor));
                 }
-                else if (nav.FollowTarget is { } target && contact.FollowTargetId != _previous?.FollowTargetId)
+                else if (contact.AlignTo is null && warp is null && _previous is { Warp: null, AlignTo: null } previous)
                 {
-                    Order(new DestinyCommand.Follow(nav.FollowMode, id, target.Id, nav.FollowRange));
-                }
-                else if (nav.Direction is null && warp is null && _previous?.Heading is not null)
-                {
-                    Order(new DestinyCommand.Stop(id));
+                    // Observers replay incremental orders between snapshots. A follow order alone
+                    // leaves a previously stopped ship at zero throttle on the client.
+                    if (contact.ChangedCourse(previous))
+                    {
+                        contact.SendCourse(Order);
+                    }
+                    else if (contact.Heading is not null && contact.SpeedFraction != previous.SpeedFraction)
+                    {
+                        Order(new DestinyCommand.SetSpeedFraction(id, contact.SpeedFraction));
+                    }
                 }
                 space.Publish(contact);
                 _previous = contact;

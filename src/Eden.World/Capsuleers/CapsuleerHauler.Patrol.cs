@@ -1,6 +1,7 @@
 using Eden.Data.World.Capsuleers;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Flight;
+using Eden.Infrastructure.Diagnostics;
 
 namespace Eden.World.Capsuleers;
 
@@ -275,6 +276,14 @@ internal sealed partial class CapsuleerHauler
             );
         }
         var target = decision.TargetId == 0 ? null : defense.PatrolTarget(Pilot, decision.TargetId, _target.Position, Now);
+        if (BotCombatTrace.Enabled(pilotId) && (candidates.Length > 0 || activity.TargetId != 0 || decision.TargetId != 0))
+        {
+            BotCombatTrace.Write(
+                pilotId,
+                $"ship={Pilot.ShipId} candidates={candidates.Length} previous={activity.TargetId} selected={decision.TargetId} "
+                    + $"reason={decision.Reason} resolved={target is not null}"
+            );
+        }
         patrol = patrol with
         {
             CommittedAt = decision.TargetId != activity.TargetId ? Work.ActiveTicks : patrol.CommittedAt,

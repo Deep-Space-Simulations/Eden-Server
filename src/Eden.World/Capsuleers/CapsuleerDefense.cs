@@ -17,6 +17,7 @@ using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Targeting;
 using Eden.Gameplay.Thermal;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
@@ -444,6 +445,10 @@ internal sealed partial class CapsuleerDefense(
             && state.Locks.Any(scan => scan.TargetId == contact.ShipId && scan.ReadyAt <= now)
             && locks.Contains(pilot.ShipId, contact.ShipId);
         bool locked = Locked(target);
+        bool trace = BotCombatTrace.Enabled(pilot.PilotId);
+        double initialSpeed = trace ? navigation.Velocity.Length : 0;
+        var initialPosition = pilot.Position;
+        bool? propel = null;
         var active = state.Cycles.ToDictionary(cycle => cycle.ModuleId);
         var budgets = state.Budgets.ToDictionary(budget => budget.ModuleId);
         foreach (var module in profile.Modules.OrderBy(module => Priority(module.Effect)))
@@ -514,6 +519,7 @@ internal sealed partial class CapsuleerDefense(
                     retreat,
                     combat
                 );
+                propel = enabled;
             }
             if (!enabled)
             {
@@ -593,8 +599,15 @@ internal sealed partial class CapsuleerDefense(
                     }
                 }
             }
-            catch (InvalidDataException)
+            catch (InvalidDataException error)
             {
+                if (trace)
+                {
+                    BotCombatTrace.Write(
+                        pilot.PilotId,
+                        $"tick={stamp} rejected={module.Effect} type={module.Item.TypeId} reason={error.Message}"
+                    );
+                }
                 SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
                 if (previous is not null)
                 {
@@ -642,6 +655,9 @@ internal sealed partial class CapsuleerDefense(
             && !blocked
             && drones.HasControlled(pilot.PilotId, pilot.ShipId);
         bool hold = !retreat || recalling;
+        PvpMovementKind? maneuver = null;
+        double? desiredRange = null;
+        bool advance = hold && state.MotionStamp != stamp;
         if (hold)
         {
             navigation.CancelAlignment();
@@ -683,6 +699,8 @@ internal sealed partial class CapsuleerDefense(
                         pilot.Flight.ShipRadius + target.Radius,
                         WeaponObserved(live, target.ShipId).Kind
                     );
+                    maneuver = movement.Kind;
+                    desiredRange = band.Desired;
                     navigation.Follow(
                         pilot.ShipId,
                         stamp,
@@ -712,7 +730,7 @@ internal sealed partial class CapsuleerDefense(
                     navigation.Follow(pilot.ShipId, stamp, pilot.Position, pilot.Flight.ShipRadius, body, range, orbit, true);
                 }
             }
-            if (state.MotionStamp != stamp)
+            if (advance)
             {
                 var tick = navigation.Advance(
                     pilot.ShipId,
@@ -737,6 +755,31 @@ internal sealed partial class CapsuleerDefense(
                 Mass = attributes.GetValueOrDefault(DogmaAttributeId.Mass, pilot.Flight.Mass),
             },
         };
+        if (trace)
+        {
+            double distance = Math.Max(0, initialPosition.DistanceTo(target.Position) - pilot.Flight.ShipRadius - target.Radius);
+            var propulsionCycle = state.Cycles.FirstOrDefault(cycle => cycle.Propulsion is not null && cycle.ReadyAt > now);
+            var move =
+                maneuver?.ToString()
+                ?? (
+                    recalling ? "Recall"
+                    : retreat ? "Retreat"
+                    : "NPC"
+                );
+            BotCombatTrace.Write(
+                pilot.PilotId,
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"tick={stamp} ship={pilot.ShipId} target={target.ShipId} locked={locked} distanceM={distance:F0} "
+                        + $"desiredM={desiredRange:F0} move={move} advanced={advance} speedBefore={initialSpeed:F1} "
+                        + $"speedMps={navigation.Velocity.Length:F1} maxMps={pilot.Flight.MaxSpeed:F1} throttle={navigation.SpeedFraction:F2} "
+                        + $"movedM={initialPosition.DistanceTo(pilot.Position!):F1} propRequested={propel?.ToString() ?? "unchanged"} "
+                        + $"propActive={propulsionCycle?.Effect.ToString() ?? "none"} cap={live?.Capacitor:F1} "
+                        + $"weapons={state.Cycles.Count(cycle => IsWeapon(cycle.Effect) && cycle.ReadyAt > now)} "
+                        + $"blocked={blocked} retreat={retreat} exhausted={exhausted}"
+                )
+            );
+        }
         return new(
             pilot,
             state,
