@@ -243,7 +243,7 @@ internal static partial class ShipHeatPersistence
         var state = saved is null ? HeatCycleRules.Create(profiles, startedAt) : Decode(saved.StateJson);
         state = HeatCycleRules.Configure(state, profiles, startedAt).State;
         state = ConfigureModules(world, catalog, calculation, state);
-        state = HeatCycleRules.Start(state, source).State;
+        state = HeatCycleRules.Start(state, source, settleElapsed: true).State;
         saved ??= world.Add(new SavedShipHeat { ShipId = calculation.ShipId }).Entity;
         saved.StateJson = Encode(state);
         return state;

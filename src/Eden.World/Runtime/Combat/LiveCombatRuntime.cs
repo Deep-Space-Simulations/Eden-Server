@@ -204,7 +204,7 @@ internal sealed partial class LiveCombatRuntime(
             foreach (long member in profiles.Weapons.Keys)
             {
                 var cycle = new PaidHeatCycle(member, ModuleRack.High, now, plan.Ship.Turrets[member].ReadyAt, profiles.Absorption[member]);
-                heat = HeatCycleRules.Start(heat, cycle).State;
+                heat = HeatCycleRules.Start(heat, cycle, settleElapsed: true).State;
             }
         }
         long cycleEnd = checked(now + (long)Math.Ceiling(plan.Volley.Shot.Weapon.CycleMilliseconds * TimeSpan.TicksPerMillisecond));

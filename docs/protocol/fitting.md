@@ -2440,6 +2440,12 @@ None for this internal fitting boundary. Native overload acceptance belongs to t
 
 ## Resident rack heat and paid cycles, November 7, 2026
 
+The command timestamp can precede the resident heat snapshot when entering a world action advances other effects.
+After a module pays for a still-active cycle, registration adds its elapsed contribution to the settled rack once.
+The original start and deadline remain the cancellation and damage key. Already settled cooling and damage are preserved.
+The server still rejects expired cycles, overlapping payments for one module and contributions to a missing rack.
+The missile bank repeat in `MissileHeatTests` covers this ordering with a 50 ms difference between the two timestamps.
+
 Milestone 6 now has a world-owned temperature lifecycle for paid overload contributions. High, medium and low racks use the pinned scalar heat curve with their own capacities, dissipation and the sum of current effective absorption rates. Rigs do not contribute a rack. Contributions stop at their saved completion deadlines even when advancement is late, then the rack cools for the rest of the elapsed interval. Overlapping contributions use their actual intervals. Exact cycle keys prevent duplicate registration and stale cancellation; fractional filetime deadlines and clock regressions preserve ordering. Cooling below the native cutoff resets in the same tick when the final source stops. Profile/capacity changes preserve existing heat and apply the new rate at the mutation boundary.
 
 This checkpoint does **not** enable native overload commands. Temperature completions carry their exact rack heat and can be advanced one deadline at a time, allowing the future damage owner to settle a burnout and remove its source before continuing a late frame. Stochastic damage/spread, the remaining paid module producers, native module/rack pending states and notifications, scoped burnout cancellation, resource resizing and paste repair remain open. No temperature-only path is exposed to players, and every production overheating check remains false.

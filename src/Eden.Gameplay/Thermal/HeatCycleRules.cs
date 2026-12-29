@@ -54,7 +54,9 @@ public static class HeatCycleRules
         };
     }
 
-    public static HeatTransition Start(ShipHeatSnapshot state, PaidHeatCycle cycle)
+    public static HeatTransition Start(ShipHeatSnapshot state, PaidHeatCycle cycle) => Start(state, cycle, settleElapsed: false);
+
+    public static HeatTransition Start(ShipHeatSnapshot state, PaidHeatCycle cycle, bool settleElapsed)
     {
         Validate(state);
         ValidateCycle(cycle);
@@ -62,7 +64,8 @@ public static class HeatCycleRules
         {
             return new(state, []);
         }
-        if (cycle.StartedAt < state.UpdatedAt || state.Racks.All(r => r.Profile.Rack != cycle.Rack))
+        bool late = cycle.StartedAt < state.UpdatedAt;
+        if (late && (!settleElapsed || cycle.CompletesAt <= state.UpdatedAt) || state.Racks.All(r => r.Profile.Rack != cycle.Rack))
         {
             throw new InvalidDataException("A paid heat contribution cannot start in the past or in an absent rack.");
         }
@@ -71,9 +74,23 @@ public static class HeatCycleRules
         {
             throw new InvalidDataException("A module already has a paid heat contribution.");
         }
+        var racks = advanced.State.Racks;
+        if (late && cycle.Absorption >= HeatRules.MinimumIncomingHeat)
+        {
+            // The owner can settle other effects between the action timestamp and payment.
+            // Add only this source's elapsed heat. Published cooling and damage stay settled,
+            // and the original key still identifies its stop, damage roll and cooldown.
+            double elapsed = (state.UpdatedAt - cycle.StartedAt) / (double)TimeSpan.TicksPerMillisecond;
+            var updated = racks.ToArray();
+            int index = Array.FindIndex(updated, rack => rack.Profile.Rack == cycle.Rack);
+            var rack = updated[index];
+            updated[index] = rack with { Heat = HeatRules.Calculate(rack.Profile, rack.Heat, cycle.Absorption, elapsed) };
+            racks = Array.AsReadOnly(updated);
+        }
         var next = advanced.State with
         {
-            UpdatedAt = cycle.StartedAt,
+            UpdatedAt = Math.Max(state.UpdatedAt, cycle.StartedAt),
+            Racks = racks,
             Cycles = Array.AsReadOnly(advanced.State.Cycles.Append(cycle).ToArray()),
         };
         Validate(next);

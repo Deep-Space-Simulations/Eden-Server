@@ -166,6 +166,42 @@ public sealed class MissileHeatTests
         Assert.Empty(heat.Read(f.PilotId, ship, f.Clock.Now).Cycles);
     }
 
+    [Fact]
+    public void RepeatingOverloadedBankKeepsItsPaidDeadlinesWhenHeatHasAdvancedDuringTheCommand()
+    {
+        using var f = Prepare();
+        var bank = LoadBank(f);
+        var npc = MissileCombatTests.Space(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var heat = f.Db.Services.GetRequiredService<IPilotShipHeat>();
+        var missiles = f.Db.Services.GetRequiredService<PilotMissileStore>();
+        var locks = new HashSet<long> { npc.Id };
+        Pay(f, bank[0], npc.Id);
+        var first = heat.Read(f.PilotId, f.ShipId, f.Clock.Now);
+        f.Clock.Milliseconds += (long)OverloadedCycle;
+        long start = f.Clock.Now;
+        Assert.All(first.Cycles, cycle => Assert.Equal(start, cycle.CompletesAt));
+        // The handler captures the activation timestamp before entering the resident owner.
+        // A separate read can advance the heat snapshot before the action pays its cooldown.
+        f.Clock.Milliseconds += 50;
+        var settled = heat.Read(f.PilotId, f.ShipId, f.Clock.Now);
+        Assert.Empty(settled.Cycles);
+        Assert.True(settled.UpdatedAt > start);
+        var volley = missiles.LaunchOverloadedBank(f.PilotId, bank[0], npc.Id, locks, Motion, start);
+        Assert.Equal(bank.Length, volley.Count);
+        Assert.All(volley, launch => Assert.Equal(1, launch.Magazine.Quantity));
+        long end = start + (long)Math.Ceiling(OverloadedCycle * TimeSpan.TicksPerMillisecond);
+        var repeated = heat.Read(f.PilotId, f.ShipId, f.Clock.Now);
+        Assert.Equal(settled.UpdatedAt, repeated.UpdatedAt);
+        Assert.Equal(bank.Select(id => new HeatCycleKey(id, start, end)), repeated.Cycles.Select(c => c.Key));
+        Assert.True(repeated.Heat(ModuleRack.High) > settled.Heat(ModuleRack.High));
+        Assert.Throws<InvalidDataException>(() => missiles.LaunchOverloadedBank(f.PilotId, bank[0], npc.Id, locks, Motion, start));
+        Assert.True(HeatCycleRules.SameState(repeated, heat.Read(f.PilotId, f.ShipId, f.Clock.Now)));
+        f.Clock.Milliseconds += (long)OverloadedCycle - 50;
+        Assert.Equal(end, f.Clock.Now);
+        Assert.Empty(heat.Read(f.PilotId, f.ShipId, end).Cycles);
+    }
+
     [Theory]
     [InlineData("skill")]
     [InlineData("empty")]
