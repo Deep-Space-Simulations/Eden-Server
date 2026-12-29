@@ -57,9 +57,17 @@ public static class WorldWipe
                 );
             }
         }
-        Directory.CreateDirectory(backupDirectory);
+        try
+        {
+            Directory.CreateDirectory(backupDirectory);
+        }
+        catch (IOException ex)
+        {
+            throw new IOException("Failed to create the backup directory.", ex);
+        }
         string modsPath = ModDbContext.FilePath(worldPath);
-        using var mods = File.Exists(modsPath) ? ReadCheckpoint(modsPath) : null;
+        bool modsExisted = File.Exists(modsPath);
+        using var mods = modsExisted ? ReadCheckpoint(modsPath) : CreateEmptyModsCheckpoint();
         string worldBackup = Path.Combine(backupDirectory, "world.sqlite");
         string modsBackup = Path.Combine(backupDirectory, "world.sqlite.mods.sqlite");
         // Both complete, flushed, verified backups must exist before modifying either image.
@@ -93,7 +101,7 @@ public static class WorldWipe
         bool modsReplaced = false;
         try
         {
-            if (mods is not null)
+            if (mods is not null && modsExisted)
             {
                 persist(mods, modsPath);
                 modsReplaced = true;
@@ -135,6 +143,17 @@ public static class WorldWipe
             image.Dispose();
             throw;
         }
+    }
+
+    private static SqliteConnection CreateEmptyModsCheckpoint()
+    {
+        SqliteConnection image = new("Data Source=:memory:;Pooling=False;Foreign Keys=False");
+        image.Open();
+        using var command = image.CreateCommand();
+        command.CommandText = "CREATE TABLE IF NOT EXISTS ModState(ModId TEXT NOT NULL, Key TEXT NOT NULL, Json TEXT NOT NULL, PRIMARY KEY(ModId, Key))";
+        command.ExecuteNonQuery();
+        Verify(image);
+        return image;
     }
 
     private static void Backup(SqliteConnection image, string path, Action<SqliteConnection, string> persist)
