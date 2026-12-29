@@ -56,9 +56,17 @@ public sealed class SkillBonusBuilderTests
         );
     }
 
-    [Fact]
-    public void BuilderOffersDifferentStatsAndAddsRequestedBonusWithoutExposingRules()
+    [Theory]
+    [InlineData("en-US", "+37.5%", "+7.5%", "-12.5%")]
+    [InlineData("ru-RU", "+37,5%", "+7,5%", "-12,5%")]
+    public void BuilderOffersDifferentStatsAndAddsRequestedBonusWithoutExposingRules(
+        string culture,
+        string scaled,
+        string flat,
+        string penalty
+    )
     {
+        using var scope = new Fixtures.TestCulture(culture);
         var choices = Choices();
         var templates = SkillBonusBuilder.Templates(choices);
         Assert.Equal(4, templates.Count);
@@ -71,16 +79,16 @@ public sealed class SkillBonusBuilderTests
         Assert.Equal(new[] { 11, 10 }, form.Effects.Select(effect => effect.EffectId));
         Assert.Equal(7.5, Assert.Single(form.Attributes).Value);
         var bonus = Assert.Single(SkillBonusBuilder.Read(form, choices, templates));
-        Assert.Equal("+37.5%", bonus.Preview(5));
+        Assert.Equal(scaled, bonus.Preview(5));
         SkillBonusBuilder.SetScaling(bonus, false);
-        Assert.Equal("+7.5%", bonus.Preview(5));
+        Assert.Equal(flat, bonus.Preview(5));
         Assert.Equal(11, Assert.Single(form.Effects).EffectId);
         SkillBonusBuilder.SetScaling(bonus, true);
-        Assert.Equal("+37.5%", bonus.Preview(5));
+        Assert.Equal(scaled, bonus.Preview(5));
         bonus.Decrease = true;
         bonus.Amount = 2.5;
         Assert.Equal(-2.5, Assert.Single(form.Attributes).Value);
-        Assert.Equal("-12.5%", bonus.Preview(5));
+        Assert.Equal(penalty, bonus.Preview(5));
         SkillBonusBuilder.Remove(bonus);
         Assert.Empty(form.Effects);
         Assert.Equal(-2.5, Assert.Single(form.Attributes).Value);
@@ -243,7 +251,7 @@ public sealed class SkillBonusBuilderTests
             panel.Refresh();
             Assert.Equal(1, changes);
             Assert.Equal(decrease ? -7.5 : 7.5, Assert.Single(form.Attributes).Value);
-            Assert.Contains(decrease ? "-37.5%" : "+37.5%", WebUtility.HtmlDecode(component.ToHtmlString()));
+            Assert.Contains(decrease ? $"-{37.5}%" : $"+{37.5}%", WebUtility.HtmlDecode(component.ToHtmlString()));
             if (decrease && Environment.GetEnvironmentVariable("EDEN_SKILL_LAYOUT_DIRECTORY") is { Length: > 0 } output)
             {
                 Directory.CreateDirectory(output);
