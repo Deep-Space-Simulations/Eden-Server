@@ -77,6 +77,7 @@ internal sealed partial class CapsuleerDefense(
         try
         {
             var launch = interdiction.Launch(pilot.PilotId, pilot.ShipId, launcher, now);
+            TraceAction(pilot.PilotId, pilot.ShipId, now, "activate", launcher, launch.TypeId, launch.Effect, launch.TargetId ?? 0);
             // The ordinary launcher owner enforces the charge, capacitor and reactivation costs.
             return Math.Max(TimeSpan.FromSeconds(30).Ticks, launch.ReadyAt - now);
         }
@@ -225,13 +226,14 @@ internal sealed partial class CapsuleerDefense(
         var state = saved?.ShipId == pilot.ShipId ? saved : new CapsuleerDefenseState { ShipId = pilot.ShipId };
         if (saved is not null && saved.ShipId != pilot.ShipId)
         {
-            StopLogistics(pilot.PilotId, saved);
+            StopLogistics(pilot.PilotId, saved, now);
             locks.RemoveShip(saved.ShipId);
             overloading.Clear(pilot.PilotId, saved.ShipId);
         }
         if (pilot.Position is null || navigation.Warp is not null || pilot.ShipGroupId == FleetDefinitions.CapsuleGroup || !canFight)
         {
-            Stop(pilot.PilotId, state);
+            Stop(pilot.PilotId, state, now);
+            pilot = ClearPropulsion(pilot, state);
             if ((pilot.Position is null || navigation.Warp is not null) && drones.HasControlled(pilot.PilotId, pilot.ShipId))
             {
                 drones.Release(pilot.PilotId, pilot.ShipId);
@@ -240,11 +242,11 @@ internal sealed partial class CapsuleerDefense(
         }
         if (world is not null && pvpRole == PvpRole.Logistics && gang is { Phase: RoamingGangPhase.Hunting } && !forceRetreat)
         {
-            return AdvanceLogistics(world, pilot, state, gang, now);
+            return AdvanceLogistics(world, ClearPropulsion(pilot, state), state, gang, now);
         }
         if (state.RepairLock is not null || state.RemoteRepairs.Length > 0)
         {
-            StopLogistics(pilot.PilotId, state);
+            StopLogistics(pilot.PilotId, state, now);
             state = state with { RepairLock = null, RemoteRepairs = [] };
         }
         CapsuleerModuleCycle[]? cycles = null;
@@ -257,7 +259,7 @@ internal sealed partial class CapsuleerDefense(
                 && cycle.StartedAt + core.DurationMilliseconds * TimeSpan.TicksPerMillisecond <= now
             )
             {
-                StopModule(pilot.PilotId, pilot.ShipId, cycle);
+                StopModule(pilot.PilotId, pilot.ShipId, cycle, now);
                 cycles ??= state.Cycles.ToArray();
                 cycles[index] = cycle with { Effect = DogmaEffect.Online };
             }
@@ -277,7 +279,8 @@ internal sealed partial class CapsuleerDefense(
         var target = proactive ?? (candidates.Length == 0 ? null : CapsuleerDefenseRules.Select(candidates));
         if (target is null)
         {
-            Stop(pilot.PilotId, state);
+            Stop(pilot.PilotId, state, now);
+            pilot = ClearPropulsion(pilot, state);
             var recallState = Recall(pilot, state, now);
             if (drones.HasControlled(pilot.PilotId, pilot.ShipId))
             {
@@ -288,7 +291,7 @@ internal sealed partial class CapsuleerDefense(
                     navigation.Stop();
                     if (recallState.MotionStamp != stamp)
                     {
-                        var tick = navigation.Advance(pilot.ShipId, stamp, pilot.Flight, pilot.Position, _ => null, obstacles);
+                        var tick = navigation.Advance(pilot.ShipId, stamp, pilot.Flight, pilot.Position!, _ => null, obstacles);
                         pilot = pilot with { Position = tick.Position };
                         runtime?.PublishPilotPosition(pilot.ShipId, pilot.SystemId, tick.Position);
                     }
@@ -308,6 +311,7 @@ internal sealed partial class CapsuleerDefense(
                         ? cycle with
                         {
                             Effect = DogmaEffect.Online,
+                            Propulsion = null,
                         }
                         : cycle
                 )
@@ -316,6 +320,7 @@ internal sealed partial class CapsuleerDefense(
         var live = runtime?.DefenseShip(pilot.PilotId, now);
         var attributes = profile.ShipAttributes;
         bool blocked = attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0;
+        bool mwdBlocked = incoming.Any(effect => effect.ExpiresAt > now && effect.Module.MwdBlock > 0);
         var pirateEngagementTackler =
             pirateEngagement && proactive is { Npc: true } && blocked && candidates.Length > 0
                 ? CapsuleerDefenseRules.Select(candidates.Where(attacker => !attacker.Npc && attacker.Tackling).ToArray())
@@ -357,15 +362,7 @@ internal sealed partial class CapsuleerDefense(
             && !hasSupport
             && live is not null
             && PvpTactics.Exhausted(
-                CapsuleerDefenseRules.Fraction(
-                    ChargedResource.Recharged(
-                        live.Capacitor,
-                        live.CapacitorCapacity,
-                        live.CapacitorRechargeMilliseconds,
-                        Math.Max(0, (now - live.CapacitorAt) / (double)TimeSpan.TicksPerMillisecond)
-                    ),
-                    live.CapacitorCapacity
-                ),
+                CapsuleerDefenseRules.Fraction(AvailableCapacitor(live, now), live.CapacitorCapacity),
                 profile.RattingWeapons,
                 combat
             );
@@ -446,6 +443,8 @@ internal sealed partial class CapsuleerDefense(
             && locks.Contains(pilot.ShipId, contact.ShipId);
         bool locked = Locked(target);
         bool trace = BotCombatTrace.Enabled(pilot.PilotId);
+        double? initialCap = trace && live is not null ? AvailableCapacitor(live, now) : null;
+        double? propulsionCapFraction = null;
         double initialSpeed = trace ? navigation.Velocity.Length : 0;
         var initialPosition = pilot.Position;
         bool? propel = null;
@@ -469,6 +468,10 @@ internal sealed partial class CapsuleerDefense(
                 continue;
             }
             bool enabled = Enabled(module, profile, currentHealth, live, now, offensive, moduleLocked, blocked, retreat && blocked, combat);
+            if (module.Effect == DogmaEffect.Microwarpdrive && mwdBlocked)
+            {
+                enabled = false;
+            }
             var budget = budgets.GetValueOrDefault(module.Item.Id) ?? new CapsuleerModuleBudget(module.Item.Id);
             bool heated =
                 enabled
@@ -506,16 +509,11 @@ internal sealed partial class CapsuleerDefense(
                     pvpRole ?? profile.PvpRole,
                     alliedTackle
                 );
-                double available = ChargedResource.Recharged(
-                    live.Capacitor,
-                    live.CapacitorCapacity,
-                    live.CapacitorRechargeMilliseconds,
-                    Math.Max(0, (now - live.CapacitorAt) / (double)TimeSpan.TicksPerMillisecond)
-                );
+                propulsionCapFraction = CapsuleerDefenseRules.Fraction(AvailableCapacitor(live, now), live.CapacitorCapacity);
                 enabled &= PvpTactics.Propel(
                     Math.Max(0, pilot.Position.DistanceTo(target.Position) - pilot.Flight.ShipRadius - target.Radius),
                     desired,
-                    CapsuleerDefenseRules.Fraction(available, live.CapacitorCapacity),
+                    propulsionCapFraction.Value,
                     retreat,
                     combat
                 );
@@ -526,7 +524,7 @@ internal sealed partial class CapsuleerDefense(
                 SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
                 if (previous is not null)
                 {
-                    StopModule(pilot.PilotId, pilot.ShipId, previous);
+                    StopModule(pilot.PilotId, pilot.ShipId, previous, now);
                     active.Remove(module.Item.Id);
                 }
                 continue;
@@ -535,6 +533,8 @@ internal sealed partial class CapsuleerDefense(
             {
                 continue;
             }
+            var before = live;
+            CapsuleerModuleCycle[] paid = [];
             try
             {
                 bool missile = module.Effect == DogmaEffect.UseMissiles;
@@ -580,13 +580,22 @@ internal sealed partial class CapsuleerDefense(
                             };
                             var changed = budgets.GetValueOrDefault(item.Id) ?? new CapsuleerModuleBudget(item.Id);
                             budgets[item.Id] = changed with { AmmoCheckAt = budget.AmmoCheckAt };
+                            if (trace)
+                            {
+                                BotCombatTrace.Write(
+                                    pilot.PilotId,
+                                    $"tick={stamp} ship={pilot.ShipId} time={now} event=reload module={item.Id} type={item.TypeId} readyAt={reloaded.ReadyAt} "
+                                        + Vitals(live, currentHealth, now)
+                                );
+                            }
                         }
                         continue;
                     }
                 }
                 SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, heated, now);
                 var renewed = runtime?.RenewDefense(pilot.PilotId, module, previous, now);
-                foreach (var cycle in renewed is null ? Start(pilot, navigation, module, moduleTarget ?? target, now, stamp) : [renewed])
+                paid = renewed is null ? Start(pilot, navigation, module, moduleTarget ?? target, now, stamp) : [renewed];
+                foreach (var cycle in paid)
                 {
                     active[cycle.ModuleId] = cycle with
                     {
@@ -605,16 +614,25 @@ internal sealed partial class CapsuleerDefense(
                 {
                     BotCombatTrace.Write(
                         pilot.PilotId,
-                        $"tick={stamp} rejected={module.Effect} type={module.Item.TypeId} reason={error.Message}"
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event=reject module={module.Item.Id} type={module.Item.TypeId} "
+                            + $"effect={module.Effect} target={moduleTarget?.ShipId} {Vitals(live, currentHealth, now)} reason={error.Message}"
                     );
                 }
                 SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
                 if (previous is not null)
                 {
-                    StopModule(pilot.PilotId, pilot.ShipId, previous);
+                    StopModule(pilot.PilotId, pilot.ShipId, previous, now);
                 }
                 // Ordinary action owners reject illegal, empty, disabled and unpaid cycles without side effects.
                 long? retry = TryReload(pilot, module, now);
+                if (trace && retry is not null)
+                {
+                    BotCombatTrace.Write(
+                        pilot.PilotId,
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event=reload module={module.Item.Id} type={module.Item.TypeId} readyAt={retry} "
+                            + Vitals(live, currentHealth, now)
+                    );
+                }
                 active[module.Item.Id] = new(
                     module.Item.Id,
                     module.Item.TypeId,
@@ -629,6 +647,19 @@ internal sealed partial class CapsuleerDefense(
             }
             live = runtime?.DefenseShip(pilot.PilotId, now);
             currentHealth = health.Read(pilot.PilotId, now);
+            if (trace && paid.Length > 0)
+            {
+                var vitals = Vitals(live, currentHealth, now, before is null ? null : AvailableCapacitor(before, now));
+                foreach (var cycle in paid)
+                {
+                    string action = previous?.Effect == cycle.Effect ? "repeat" : "activate";
+                    BotCombatTrace.Write(
+                        pilot.PilotId,
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event={action} module={cycle.ModuleId} type={cycle.TypeId} "
+                            + $"effect={cycle.Effect} target={cycle.TargetId} charge={cycle.ChargeTypeId} heated={heated} readyAt={cycle.ReadyAt} {vitals}"
+                    );
+                }
+            }
         }
         state = state with { Cycles = active.Values.ToArray(), Budgets = budgets.Values.OrderBy(budget => budget.ModuleId).ToArray() };
         if (state.Cycles.Any(cycle => cycle.Effect is DogmaEffect.UseMissiles or DogmaEffect.AutoTargetingMissile))
@@ -655,6 +686,13 @@ internal sealed partial class CapsuleerDefense(
             && !blocked
             && drones.HasControlled(pilot.PilotId, pilot.ShipId);
         bool hold = !retreat || recalling;
+        // The fit supplies the unboosted hull, including webs. Apply the paid drive exactly once
+        // before steering and integration, even if this pilot already carries last tick's boost.
+        attributes = Profile(pilot.PilotId).ShipAttributes;
+        var basis = FittedFlight(pilot.Flight, attributes);
+        var drive = state.Cycles.FirstOrDefault(cycle => cycle.Propulsion is not null && cycle.ReadyAt > now)?.Propulsion;
+        bool applyDrive = drive is not null && !(mwdBlocked && drive.Effect == DogmaEffect.Microwarpdrive);
+        pilot = pilot with { Flight = applyDrive ? drive!.Apply(basis) : basis };
         PvpMovementKind? maneuver = null;
         double? desiredRange = null;
         bool advance = hold && state.MotionStamp != stamp;
@@ -745,20 +783,9 @@ internal sealed partial class CapsuleerDefense(
                 state = state with { MotionStamp = stamp };
             }
         }
-        // Active propulsion uses the normal fitted speed and mass, including scram suppression.
-        attributes = Profile(pilot.PilotId).ShipAttributes;
-        pilot = pilot with
-        {
-            Flight = pilot.Flight with
-            {
-                MaxSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity, pilot.Flight.MaxSpeed),
-                Mass = attributes.GetValueOrDefault(DogmaAttributeId.Mass, pilot.Flight.Mass),
-            },
-        };
         if (trace)
         {
             double distance = Math.Max(0, initialPosition.DistanceTo(target.Position) - pilot.Flight.ShipRadius - target.Radius);
-            var propulsionCycle = state.Cycles.FirstOrDefault(cycle => cycle.Propulsion is not null && cycle.ReadyAt > now);
             var move =
                 maneuver?.ToString()
                 ?? (
@@ -766,19 +793,39 @@ internal sealed partial class CapsuleerDefense(
                     : retreat ? "Retreat"
                     : "NPC"
                 );
-            BotCombatTrace.Write(
-                pilot.PilotId,
-                string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"tick={stamp} ship={pilot.ShipId} target={target.ShipId} locked={locked} distanceM={distance:F0} "
-                        + $"desiredM={desiredRange:F0} move={move} advanced={advance} speedBefore={initialSpeed:F1} "
-                        + $"speedMps={navigation.Velocity.Length:F1} maxMps={pilot.Flight.MaxSpeed:F1} throttle={navigation.SpeedFraction:F2} "
-                        + $"movedM={initialPosition.DistanceTo(pilot.Position!):F1} propRequested={propel?.ToString() ?? "unchanged"} "
-                        + $"propActive={propulsionCycle?.Effect.ToString() ?? "none"} cap={live?.Capacitor:F1} "
-                        + $"weapons={state.Cycles.Count(cycle => IsWeapon(cycle.Effect) && cycle.ReadyAt > now)} "
-                        + $"blocked={blocked} retreat={retreat} exhausted={exhausted}"
-                )
+            var sample = new CombatSample(
+                pilot.ShipId,
+                target.ShipId,
+                locked,
+                move,
+                drive?.Effect,
+                mwdBlocked,
+                blocked,
+                retreat,
+                exhausted,
+                navigation.Velocity.Length,
+                pilot.Flight.MaxSpeed,
+                distance,
+                currentHealth.Remaining.Fractions(currentHealth.Defense)
             );
+            if (ReportChange(pilot.PilotId, sample))
+            {
+                BotCombatTrace.Write(
+                    pilot.PilotId,
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"tick={stamp} ship={pilot.ShipId} time={now} event=motion target={target.ShipId} locked={locked} distanceM={distance:F0} "
+                            + $"desiredM={desiredRange:F0} move={move} advanced={advance} speedBefore={initialSpeed:F1} "
+                            + $"speedMps={navigation.Velocity.Length:F1} maxMps={pilot.Flight.MaxSpeed:F1} throttle={navigation.SpeedFraction:F2} "
+                            + $"movedM={initialPosition.DistanceTo(pilot.Position!):F1} propRequested={propel?.ToString() ?? "unchanged"} "
+                            + $"propActive={drive?.Effect.ToString() ?? "none"} propApplied={applyDrive} mwdBlocked={mwdBlocked} "
+                            + $"baseMps={basis.MaxSpeed:F1} {Vitals(live, currentHealth, now, initialCap)} "
+                            + $"propCapPct={100 * propulsionCapFraction:F1} propReservePct={combat.PropulsionCapacitorReservePercent} "
+                            + $"weapons={state.Cycles.Count(cycle => IsWeapon(cycle.Effect) && cycle.ReadyAt > now)} "
+                            + $"blocked={blocked} retreat={retreat} exhausted={exhausted}"
+                    )
+                );
+            }
         }
         return new(
             pilot,
@@ -789,6 +836,21 @@ internal sealed partial class CapsuleerDefense(
             WarpBlocked: attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0
         );
     }
+
+    private DockedPilot ClearPropulsion(DockedPilot pilot, CapsuleerDefenseState state) =>
+        state.Cycles.Any(cycle => cycle.Propulsion is not null)
+            ? pilot with
+            {
+                Flight = FittedFlight(pilot.Flight, Profile(pilot.PilotId).ShipAttributes),
+            }
+            : pilot;
+
+    private static FlightProperties FittedFlight(FlightProperties flight, IReadOnlyDictionary<DogmaAttributeId, double> attributes) =>
+        flight with
+        {
+            MaxSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity, flight.MaxSpeed),
+            Mass = attributes.GetValueOrDefault(DogmaAttributeId.Mass, flight.Mass),
+        };
 
     internal FittedSpaceModule[] VisibleModules(long pilot, long ship)
     {
@@ -934,6 +996,14 @@ internal sealed partial class CapsuleerDefense(
             _ => 7,
         };
 
+    private static double AvailableCapacitor(LiveCombatShip ship, long now) =>
+        ChargedResource.Recharged(
+            ship.Capacitor,
+            ship.CapacitorCapacity,
+            ship.CapacitorRechargeMilliseconds,
+            Math.Max(0, (now - ship.CapacitorAt) / (double)TimeSpan.TicksPerMillisecond)
+        );
+
     private static bool Enabled(
         CapsuleerDefenseEquipment module,
         CapsuleerDefenseProfile profile,
@@ -947,14 +1017,7 @@ internal sealed partial class CapsuleerDefense(
         CapsuleerCombatRoutinePolicy combat
     )
     {
-        double capacitor = live is null
-            ? double.MaxValue
-            : ChargedResource.Recharged(
-                live.Capacitor,
-                live.CapacitorCapacity,
-                live.CapacitorRechargeMilliseconds,
-                Math.Max(0, (now - live.CapacitorAt) / (double)TimeSpan.TicksPerMillisecond)
-            );
+        double capacitor = live is null ? double.MaxValue : AvailableCapacitor(live, now);
         bool armorTank = profile.Modules.Any(value =>
             value.Effect is DogmaEffect.ArmorRepair or DogmaEffect.AncillaryArmorRepair or DogmaEffect.ActiveArmorResistance
         );
@@ -1212,9 +1275,13 @@ internal sealed partial class CapsuleerDefense(
         return state with { RecallUntil = checked(now + CapsuleerDefenseRules.RecallTimeout.Ticks) };
     }
 
-    private void Stop(long pilot, CapsuleerDefenseState state)
+    private void Stop(long pilot, CapsuleerDefenseState state, long now)
     {
-        StopLogistics(pilot, state);
+        StopLogistics(pilot, state, now);
+        if (BotCombatTrace.Enabled(pilot) && _lastReported.TryRemove(pilot, out var previous))
+        {
+            BotCombatTrace.Write(pilot, $"ship={previous.Ship} time={now} event=disengage target={previous.Target}");
+        }
         overloading.Clear(pilot, state.ShipId);
         // Defense owns outgoing locks. Clearing incoming locks here makes peaceful pilots
         // lose every player's lock on each maintenance update, including during alignment.
@@ -1224,11 +1291,11 @@ internal sealed partial class CapsuleerDefense(
         }
         foreach (var cycle in state.Cycles)
         {
-            StopModule(pilot, state.ShipId, cycle);
+            StopModule(pilot, state.ShipId, cycle, now);
         }
     }
 
-    private void StopModule(long pilot, long ship, CapsuleerModuleCycle cycle)
+    private void StopModule(long pilot, long ship, CapsuleerModuleCycle cycle, long now)
     {
         SelectHeat(pilot, ship, cycle.ModuleId, cycle.TypeId, false, cycle.ReadyAt);
         switch (cycle.Effect)
@@ -1267,6 +1334,10 @@ internal sealed partial class CapsuleerDefense(
             case DogmaEffect.SignatureSuppression:
                 suppression.Stop(pilot, ship, cycle.ModuleId);
                 break;
+        }
+        if (cycle.Effect != DogmaEffect.Online)
+        {
+            TraceAction(pilot, ship, now, "stop", cycle.ModuleId, cycle.TypeId, cycle.Effect, cycle.TargetId);
         }
     }
 }
