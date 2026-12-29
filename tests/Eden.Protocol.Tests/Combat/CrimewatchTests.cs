@@ -171,13 +171,13 @@ public sealed partial class CrimewatchTests
 
     private static IPilotCrimewatch Store(Fixture f) => f.Db.Services.GetRequiredService<IPilotCrimewatch>();
 
-    private static TackleActivation Attack(Fixture f, long module, bool wing = false) =>
+    private static TackleActivation Attack(Fixture f, long module, bool wing = false, DogmaEffect effect = DogmaEffect.StasisWebifier) =>
         f
             .Db.Services.GetRequiredService<IPilotTackle>()
             .Activate(
                 wing ? WingPilot : f.PilotId,
                 module,
-                DogmaEffect.StasisWebifier,
+                effect,
                 new(wing ? f.ShipId : WingShip, TackleTargetKind.Ship),
                 new HashSet<long> { wing ? f.ShipId : WingShip },
                 f.Clock.Now
@@ -696,31 +696,35 @@ public sealed partial class CrimewatchTests
         }
     }
 
-    [Fact]
-    public void OfflineVictimRemainsVisibleAndTackleableAndNewAggressionExtendsSavedPresence()
+    [Theory]
+    [InlineData(526, DogmaEffect.StasisWebifier)]
+    [InlineData(447, DogmaEffect.WarpScrambler)]
+    public void OfflineVictimRemainsVisibleAndTackleableAndNewAggressionExtendsSavedPresence(int typeId, DogmaEffect effect)
     {
-        using Fixture f = TackleTests.Prepare(526);
-        long module = f.Fit(526);
+        using Fixture f = TackleTests.Prepare(typeId);
+        long module = f.Fit(typeId);
         Security(f, .1);
         f.Db.Services.GetRequiredService<IPilotSafety>().Set(f.PilotId, ShipSafetyLevel.Partial);
         Space(f);
         using var source = Client(f, 1000001);
         var victim = Client(f, 1000002);
-        Attack(f, module);
+        Attack(f, module, effect: effect);
         victim.Dispose();
         var tackle = f.Db.Services.GetRequiredService<IPilotTackle>();
         Assert.Single(tackle.Incoming(WingShip));
         var space = f.Db.Services.GetRequiredService<SharedSpace>();
         Assert.Single(space.Peers(source.Pilot), s => s.Pilot.ShipId == WingShip);
-        long deadline = Assert.Single(Store(f).LoggedOff(SystemId)).ExpiresAt;
+        var offline = Assert.Single(Store(f).LoggedOff(SystemId));
+        Assert.Null(offline.EmergencyWarp);
+        long deadline = offline.ExpiresAt;
         f.Clock.Milliseconds += 6000;
-        Attack(f, module);
+        Attack(f, module, effect: effect);
         long extended = Assert.Single(Store(f).LoggedOff(SystemId)).ExpiresAt;
         Assert.True(extended > deadline);
         f.Clock.AdvanceWallTime(TimeSpan.FromTicks(extended - f.Clock.Now));
         Assert.Empty(Store(f).LoggedOff(SystemId));
         Assert.DoesNotContain(space.Peers(source.Pilot), s => s.Pilot.ShipId == WingShip);
-        Assert.Throws<InvalidDataException>(() => Attack(f, module));
+        Assert.Throws<InvalidDataException>(() => Attack(f, module, effect: effect));
         tackle.Sweep(f.Clock.Now);
         Assert.Empty(tackle.Incoming(WingShip));
         using var reconnected = Client(f, 1000002);

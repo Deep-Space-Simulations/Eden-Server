@@ -441,6 +441,9 @@ internal static class Program
             var probeExpiryMaintenance = services.GetRequiredService<ProbeExpiryMaintenance>();
             lifetime.OnStop(nameof(ProbeExpiryMaintenance), probeExpiryMaintenance.Dispose);
             probeExpiryMaintenance.Start();
+            var emergencyWarpMaintenance = services.GetRequiredService<EmergencyWarpMaintenance>();
+            lifetime.OnStop(nameof(EmergencyWarpMaintenance), emergencyWarpMaintenance.Dispose);
+            emergencyWarpMaintenance.Start();
             var researchInvitationMaintenance = services.GetRequiredService<ResearchInvitationMaintenance>();
             lifetime.OnStop(nameof(ResearchInvitationMaintenance), researchInvitationMaintenance.Dispose);
             researchInvitationMaintenance.Start();

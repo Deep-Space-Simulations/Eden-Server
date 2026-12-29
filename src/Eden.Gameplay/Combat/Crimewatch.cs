@@ -1,4 +1,5 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Combat;
 
@@ -46,7 +47,7 @@ public sealed record CrimewatchSnapshot(
     IReadOnlyList<FlaggedPilot> Flags
 );
 
-public sealed record LoggedOffPilot(DockedPilot Pilot, long ExpiresAt);
+public sealed record LoggedOffPilot(DockedPilot Pilot, long ExpiresAt, EmergencyWarpCourse? EmergencyWarp = null);
 
 public sealed record AggressionInputs(
     double Security,
@@ -67,8 +68,9 @@ public interface IPilotCrimewatch
 {
     CrimewatchSnapshot Read(long pilotId, int systemId);
     void CheckTravel(long pilotId, CrimewatchTravel action, int? destinationSystemId = null);
-    void Connect(long pilotId);
-    void Disconnect(long pilotId, long shipId);
+    EmergencyWarpResume? Connect(long pilotId);
+    void Disconnect(long pilotId, long shipId, EmergencyWarpCourse? emergencyWarp = null);
+    void CompleteEmergencyReturn(long pilotId, long shipId);
     bool TryCompleteSafeLogoff(long pilotId, long shipId, int systemId);
     IReadOnlyList<LoggedOffPilot> LoggedOff(int systemId);
 }

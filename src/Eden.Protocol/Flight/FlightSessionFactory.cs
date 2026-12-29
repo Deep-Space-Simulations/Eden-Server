@@ -63,7 +63,11 @@ internal sealed class FlightSessionFactory(
         try
         {
             presentation?.Refresh();
-            crimewatch?.Connect(pilot.PilotId);
+            var resume = crimewatch?.Connect(pilot.PilotId);
+            if (resume is not null)
+            {
+                pilot = pilot with { Position = resume.Position };
+            }
             return new FlightSession(
                 positions,
                 pilot,
@@ -106,7 +110,8 @@ internal sealed class FlightSessionFactory(
                 tournaments: tournaments?.Enabled == true ? tournaments : null,
                 starbaseShields: starbaseShields?.Enabled == true ? starbaseShields : null,
                 analysisBeacons: analysisBeacons?.Enabled == true ? analysisBeacons : null,
-                skyhookRaids: skyhookRaids
+                skyhookRaids: skyhookRaids,
+                emergencyReturn: resume?.ReturnPoint
             );
         }
         catch

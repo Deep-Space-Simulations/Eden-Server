@@ -77,6 +77,7 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Characters.SavedPilotImplant>().Where(child => child.CloneId == removed.Id));
                 break;
             case Eden.Data.World.Characters.Pilot removed:
+                RemoveRange(Filter<Eden.Data.World.Combat.SavedEmergencyWarp>(warp => warp.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.NodeGraphs.SavedQaMapCheckpoint>().Where(child => child.PilotId == removed.Id));
                 if (Set<Eden.Data.World.Docking.SavedPilotSpaceBoarding>().Find(removed.Id) is { } boarding)
                 {

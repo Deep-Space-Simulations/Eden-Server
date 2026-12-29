@@ -125,6 +125,23 @@ public sealed class SavedLogoff
     public long ExpiresAt { get; set; }
 }
 
+public sealed class SavedEmergencyWarp
+{
+    public long PilotId { get; set; }
+    public long ShipId { get; set; }
+    public int SystemId { get; set; }
+    public long StartedAt { get; set; }
+    public bool Departing { get; set; }
+    public double OriginX { get; set; }
+    public double OriginY { get; set; }
+    public double OriginZ { get; set; }
+    public double DestinationX { get; set; }
+    public double DestinationY { get; set; }
+    public double DestinationZ { get; set; }
+    public double WarpSpeed { get; set; }
+    public double ExitSpeed { get; set; }
+}
+
 [PrimaryKey(nameof(SourceShipId), nameof(TargetShipId))]
 public sealed class SavedPilotHostility
 {

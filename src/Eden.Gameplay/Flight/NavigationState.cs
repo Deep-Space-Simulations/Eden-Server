@@ -22,6 +22,7 @@ public sealed class NavigationState
     public int AlignStamp { get; private set; }
     public WarpCourse? Warp { get; private set; }
     public double SpeedFraction { get; private set; }
+    private bool _stopAtWarpDestination;
 
     public NavigationFrame Capture() =>
         new(
@@ -108,7 +109,8 @@ public sealed class NavigationState
         long orderId,
         double range,
         int stamp,
-        SpacePosition? landing = null
+        SpacePosition? landing = null,
+        bool stopAtDestination = false
     )
     {
         if (
@@ -133,6 +135,7 @@ public sealed class NavigationState
             return false;
         }
         WarpDestination = end;
+        _stopAtWarpDestination = stopAtDestination;
         WarpOrder = (orderId, range);
         AlignStamp = stamp;
         Direction = (end - origin).Unit;
@@ -281,6 +284,12 @@ public sealed class NavigationState
             if (!sample.Exited)
             {
                 return new(position, changes, Velocity);
+            }
+            if (_stopAtWarpDestination)
+            {
+                position = warp.Destination;
+                Velocity = SpacePosition.Zero;
+                _stopAtWarpDestination = false;
             }
             Warp = null;
             SpeedFraction = 0;

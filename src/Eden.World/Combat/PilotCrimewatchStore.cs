@@ -4,6 +4,7 @@ using Eden.Data.World.Exploration;
 using Eden.Data.World.Flight;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -17,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Combat;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider clock) : IPilotCrimewatch
+internal sealed partial class PilotCrimewatchStore(WorldDatabase database, TimeProvider clock) : IPilotCrimewatch, IEmergencyWarpTicks
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -170,17 +171,19 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, action, Now, destinationSystemId);
     }
 
-    public void Connect(long pilotId)
+    public EmergencyWarpResume? Connect(long pilotId)
     {
-        using WorldActionScope action = new(database, TransactionParticipants.None);
+        using WorldActionScope action = new(database, new(pilots: [pilotId]));
+        var resume = ResumeEmergencyWarp(action.World, pilotId);
         if (action.World.Set<SavedLogoff>().Find(pilotId) is { } logoff)
         {
             action.World.Remove(logoff);
         }
         action.Commit();
+        return resume;
     }
 
-    public void Disconnect(long pilotId, long shipId)
+    public void Disconnect(long pilotId, long shipId, EmergencyWarpCourse? emergencyWarp = null)
     {
         using WorldActionScope action = new(database, new(pilots: [pilotId]));
         var world = action.World;
@@ -190,11 +193,19 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
         {
             return;
         }
-        var timers = world.Set<SavedCrimewatch>().Find(pilotId)?.Timers() ?? CrimewatchTimers.Empty;
+        var state = world.Set<SavedCrimewatch>().Find(pilotId);
+        var timers = state?.Timers() ?? CrimewatchTimers.Empty;
         var row = world.Set<SavedLogoff>().Find(pilotId) ?? world.Add(new SavedLogoff { PilotId = pilotId }).Entity;
         row.ShipId = shipId;
         row.SystemId = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
         row.ExpiresAt = Math.Max(row.ExpiresAt, CrimewatchRules.LogoffDeadline(timers, Now));
+        if (emergencyWarp is not null)
+        {
+            var combat = LiveWorld.Find(database.Path)?.CombatForSystem(row.SystemId);
+            long start = LiveDeadline(combat, pilotId, Math.Max(emergencyWarp.StartedAt, CombatDeadline(state)));
+            row.ExpiresAt = Math.Max(row.ExpiresAt, start);
+            SaveEmergencyWarp(world, row, emergencyWarp with { StartedAt = start });
+        }
         if (
             world is EconomyTransaction
             && world.Set<Eden.Data.World.Flight.SavedCynosuralField>().Find(pilotId) is { } cyno
@@ -271,10 +282,30 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
             ? resident.LoggedOff(systemId, () => LoadLoggedOff(systemId))
             : LoadLoggedOff(systemId);
         var combat = LiveWorld.Find(database.Path)?.CombatForSystem(systemId);
-        return saved
-            .Select(s => s with { ExpiresAt = combat?.DroneLogoffDeadline(s.Pilot.PilotId, s.ExpiresAt) ?? s.ExpiresAt })
-            .Where(s => s.ExpiresAt > Now)
-            .ToArray();
+        long now = Now;
+        List<LoggedOffPilot> visible = [];
+        foreach (var entry in saved)
+        {
+            var pilot = entry.Pilot;
+            var course = entry.EmergencyWarp;
+            long deadline = course is null ? combat?.DroneLogoffDeadline(pilot.PilotId, 0) ?? 0 : LiveDeadline(combat, pilot.PilotId, 0);
+            long expires = Math.Max(entry.ExpiresAt, deadline);
+            if (expires <= now)
+            {
+                continue;
+            }
+            if (course is not null)
+            {
+                long start = Math.Max(course.StartedAt, deadline);
+                course = start > now ? null : course with { StartedAt = start };
+                if (course is not null)
+                {
+                    pilot = pilot with { Position = course.Sample(now).Position };
+                }
+            }
+            visible.Add(new(pilot, expires, course));
+        }
+        return visible;
     }
 
     private IReadOnlyList<LoggedOffPilot> LoadLoggedOff(int system)
@@ -296,7 +327,14 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
                 && !world.Set<ShipLoss>().Any(s => s.ShipId == row.ShipId)
             )
             {
-                result.Add(new(pilot, row.ExpiresAt));
+                result.Add(
+                    OfflinePilot(
+                        pilot,
+                        row,
+                        world.Set<SavedEmergencyWarp>().Find(row.PilotId),
+                        world.Set<SavedCrimewatch>().Find(row.PilotId)
+                    )
+                );
             }
         }
         return result;
@@ -318,7 +356,14 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
             {
                 // Apply the current combat deadline after loading; resident drone
                 // aggression can extend an otherwise expired saved logoff timer.
-                result.Add(new(pilot, row.ExpiresAt));
+                result.Add(
+                    OfflinePilot(
+                        pilot,
+                        row,
+                        world.Set<SavedEmergencyWarp>().Find(row.PilotId),
+                        world.Set<SavedCrimewatch>().Find(row.PilotId)
+                    )
+                );
             }
         }
         return result;

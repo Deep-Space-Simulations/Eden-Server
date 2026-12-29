@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 322;
+    internal const int CurrentVersion = 323;
 
     public static void Open(
         WorldDbContext world,
@@ -458,6 +458,10 @@ internal static class WorldMigration
                 Bounties TEXT NOT NULL, PRIMARY KEY (PilotId,DueAt));
             """
         );
+        if (version < 323)
+        {
+            CrimewatchSchema.UpgradeEmergencyWarp(world);
+        }
         if (version < DevelopmentMarketOrderMigration.Version)
         {
             DevelopmentMarketOrderMigration.RemoveUnusedAsks(world);

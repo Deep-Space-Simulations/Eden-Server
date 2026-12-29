@@ -1079,6 +1079,7 @@ internal sealed partial class ResidentEconomy
         RegisterDailyLoginProgress();
         RegisterLoginMilestones();
         RegisterWarpathProgress();
+        RegisterEmergencyWarp();
         RegisterHostedOperations();
         RegisterDiscoveryProgress();
         RegisterPlayerBounties();

@@ -65,7 +65,8 @@ internal sealed partial class FlightSession(
     IHostedTournaments? tournaments = null,
     Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null,
     IAnalysisBeacons? analysisBeacons = null,
-    ISkyhookRaidNavigation? skyhookRaids = null
+    ISkyhookRaidNavigation? skyhookRaids = null,
+    SpacePosition? emergencyReturn = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -263,6 +264,7 @@ internal sealed partial class FlightSession(
         && Pilot.Position is not null
         && _travel.Gate is null
         && !Translocating
+        && !ReturningFromEmergencyWarp
         && _navigation.Warp is null;
     internal bool CanAcquireTargets => CanTarget && SpatialStatus.TargetingReadyAt <= clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -296,7 +298,8 @@ internal sealed partial class FlightSession(
 
     // Pinned shieldBoosting effect 4 is warp-safe. Gate/session transitions and
     // the terminal hull transition still prevent local module activations.
-    public bool CanUseSelfModules => InBallpark && !_destroying && Pilot.Position is not null && _travel.Gate is null && !Translocating;
+    public bool CanUseSelfModules =>
+        InBallpark && !_destroying && Pilot.Position is not null && _travel.Gate is null && !Translocating && !ReturningFromEmergencyWarp;
     public SpacePosition Velocity => _navigation.Velocity;
     public float BaseSpeed => ModuleEffects.BaseFlight.MaxSpeed;
 
@@ -713,7 +716,7 @@ internal sealed partial class FlightSession(
         }
         ApplyFlightProperties();
         bool blocked = ModuleEffects.WarpBlocked || _accelerationGateWarp && ModuleEffects.IncomingTackle.Any(t => t.Module.Strength > 0);
-        if (blocked && _navigation.WarpDestination is not null)
+        if (blocked && _navigation.WarpDestination is not null && !_emergencyReturnInFlight)
         {
             _navigation.CancelAlignment();
             _navigation.Stop();
@@ -738,6 +741,7 @@ internal sealed partial class FlightSession(
         );
         if (
             _navigation.Warp is null
+            && !_emergencyReturnInFlight
             && _navigation.WarpDestination is { } destination
             && interdiction.Resolve(Pilot.ShipId, Pilot.SystemId, Pilot.Position, destination, now).Blocked
         )
@@ -784,6 +788,10 @@ internal sealed partial class FlightSession(
                         space.RecordWarpExit(Pilot.ShipId, _simulatedStamp);
                     }
                     WarpEffect(Pilot.ShipId, false);
+                    if (_emergencyReturnInFlight)
+                    {
+                        CompleteEmergencyReturn();
+                    }
                     break;
                 case NavigationChange.Heading heading:
                     Send(
@@ -1093,6 +1101,10 @@ internal sealed partial class FlightSession(
 
     private void LeaveSpace(bool keepBallpark = false, bool keepShieldPassword = false)
     {
+        if (ReturningFromEmergencyWarp && !_disconnecting)
+        {
+            CompleteEmergencyReturn();
+        }
         if (!keepShieldPassword)
         {
             starbaseShields?.ClearShipPassword(Pilot.PilotId, Pilot.ShipId);
@@ -1159,6 +1171,10 @@ internal sealed partial class FlightSession(
 
     internal void RetireStoredShip()
     {
+        if (ReturningFromEmergencyWarp)
+        {
+            CompleteEmergencyReturn();
+        }
         ClearSelfDestruct();
         space.Leave(Pilot.ShipId);
         Pilot = Pilot with { Position = null };
@@ -1178,7 +1194,7 @@ internal sealed partial class FlightSession(
         {
             if (crimewatch is not null)
             {
-                crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
+                crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId, PlanEmergencyDeparture());
                 _disconnecting = true;
             }
         }
@@ -1311,6 +1327,10 @@ internal sealed partial class FlightSession(
         using (space.UseSystem(Pilot.SystemId))
         {
             bool wasWarping = _navigation.Warp is not null || _navigation.WarpDestination is not null;
+            if (ReturningFromEmergencyWarp)
+            {
+                CompleteEmergencyReturn();
+            }
             CancelSelfDestruct();
             _navigation = new();
             _simulatedStamp = Stamp;
@@ -1334,7 +1354,14 @@ internal sealed partial class FlightSession(
         _travel.QueueTranslocation(DeveloperTransfer(travel, target, destinationObjects));
     }
 
-    public void SourceStatePublished() => _travel.SourceStatePublished(Stamp);
+    public void SourceStatePublished()
+    {
+        _travel.SourceStatePublished(Stamp);
+        if (_emergencyReturnPoint is not null)
+        {
+            _emergencyReturnReadyStamp ??= Stamp;
+        }
+    }
 
     internal void GateDeparturePublished() => _travel.GateDeparturePublished(clock.GetTimestamp());
 
@@ -1713,7 +1740,7 @@ internal sealed partial class FlightSession(
     // SubwayService completes the gate transition. JumpIn supplies the ship flash.
     private void ArrivalEffect(long shipId) => Effects.ArrivalEffect(shipId);
 
-    private SpacePosition DeadspaceDestination(SpacePosition requested)
+    private SpacePosition DeadspaceDestination(SpacePosition requested, bool preserveEntrancePoint = false)
     {
         if (
             resourceWars?.Site(Pilot.SystemId) is { } expedition
@@ -1723,7 +1750,7 @@ internal sealed partial class FlightSession(
             return expedition.Position;
         }
         var origin = Pilot.Position!;
-        var destination = missions?.WarpDestination(Pilot.SystemId, origin, requested) ?? requested;
+        var destination = missions?.WarpDestination(Pilot.SystemId, origin, requested, preserveEntrancePoint) ?? requested;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (destination == requested)
         {
@@ -2018,6 +2045,10 @@ internal sealed partial class FlightSession(
         if (Translocating && command is not FlightCommand.RefreshState)
         {
             return new PilotCallResult.Failure("Wait for translocation to finish before navigating.");
+        }
+        if (ReturningFromEmergencyWarp && command is not FlightCommand.RefreshState)
+        {
+            return new PilotCallResult.Failure("Wait for the emergency warp to finish before navigating.");
         }
         if (command is FlightCommand.Undock undock && Pilot.Position is null && undock.ShipId == Pilot.ShipId)
         {

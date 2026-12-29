@@ -6,7 +6,13 @@ namespace Eden.Protocol.Flight;
 internal sealed partial class FlightSession
 {
     internal bool CanSafelyLogOffInSpace =>
-        InBallpark && Pilot.Position is not null && !_destroying && !_disconnecting && _travel.Gate is null && !Translocating;
+        InBallpark
+        && Pilot.Position is not null
+        && !_destroying
+        && !_disconnecting
+        && _travel.Gate is null
+        && !Translocating
+        && !ReturningFromEmergencyWarp;
 
     internal bool HasSafeLogoffMovementOrder =>
         _navigation.FollowTarget is not null || _navigation.Direction is not null && _navigation.SpeedFraction > 0;

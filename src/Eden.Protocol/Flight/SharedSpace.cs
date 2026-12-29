@@ -919,7 +919,7 @@ internal sealed partial class SharedSpace(
         var ship = _ships.GetValueOrDefault(id);
         if (ship is null && crimewatch?.LoggedOff(system).FirstOrDefault(p => p.Pilot.ShipId == id) is { } offline)
         {
-            ship = new(PilotContact.From(offline.Pilot), SpacePosition.Zero, null, 0, null);
+            ship = OfflineContact(offline);
         }
         if (
             ship?.Pilot.Position is not { } position
@@ -1018,7 +1018,8 @@ internal sealed partial class SharedSpace(
                     crimewatch
                         ?.LoggedOff(pilot.SystemId)
                         .Where(entry =>
-                            entry.Pilot.Position is { } position
+                            OfflineContact(entry).Warp is null
+                            && entry.Pilot.Position is { } position
                             && Near(position, entry.Pilot.Flight.ShipRadius)
                             && !_ships.ContainsKey(entry.Pilot.ShipId)
                             && !IsGateCloaked(entry.Pilot.ShipId)
@@ -1038,9 +1039,7 @@ internal sealed partial class SharedSpace(
     {
         using (EnterMotion(systemId: system))
         {
-            var offline =
-                crimewatch?.LoggedOff(system).Select(p => new ShipContact(PilotContact.From(p.Pilot), SpacePosition.Zero, null, 0, null))
-                ?? [];
+            var offline = crimewatch?.LoggedOff(system).Select(OfflineContact) ?? [];
             return _ships
                 .Values.Concat(offline)
                 .GroupBy(s => s.Pilot.ShipId)
@@ -1055,6 +1054,30 @@ internal sealed partial class SharedSpace(
                 .Select(ExpireTimedDefenses)
                 .ToArray();
         }
+    }
+
+    private ShipContact OfflineContact(LoggedOffPilot offline)
+    {
+        var pilot = PilotContact.From(offline.Pilot);
+        var time = clock ?? Volatile.Read(ref _stampClock);
+        if (offline.EmergencyWarp is not { } course || time is null)
+        {
+            return new(pilot, SpacePosition.Zero, null, 0, null);
+        }
+        long now = time.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var sample = course.Sample(now);
+        int stamp = Stamp(time);
+        int start = stamp - (int)course.Elapsed(now);
+        if (sample.Exited)
+        {
+            return new(pilot with { Position = sample.Position }, sample.Velocity, null, 0, null, Stamp: stamp);
+        }
+        // A newly started Destiny clock has no stamps for the pre-restart leg. Publish the remaining course.
+        var warp =
+            start < 1
+                ? new WarpCourse(sample.Position, course.Destination, stamp, course.WarpSpeed, sample.Velocity.Length)
+                : course.Course(start);
+        return new(pilot with { Position = sample.Position }, sample.Velocity, null, 1, null, warp, Stamp: stamp);
     }
 
     private bool PeerInRange(ShipContact ship, SpacePosition viewer)
