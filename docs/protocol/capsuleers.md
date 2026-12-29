@@ -3360,6 +3360,17 @@ actually applied a positive, unexpired tackle effect to the same target. A role 
 does not count as coverage. The same desired range feeds motion and propulsion; the typed range band retains a
 15% tolerance. Losing allied coverage returns the ship to its own tackle range on the next defense evaluation.
 
+Missile kiters without turrets orbit inside the range band to keep moving against stationary targets.
+Predicted incursions below the minimum range still take priority. Observers receive a course and throttle
+when the ship starts moving or changes maneuver, including a switch to orbit around the same target.
+
+To trace a fight locally, set `EDEN_BOT_COMBAT_LOG` to a writable file in an existing directory and
+`EDEN_BOT_COMBAT_PILOTS` to comma-separated pilot IDs before starting the server. Both settings are required.
+The server appends patrol decisions, module rejections, movement and outbound motion commands for those pilots.
+Match `tick` and `ship` to compare simulated speed in meters per second with commands queued for each observer.
+Repeated evaluations with `advanced=False` do not represent another physics step. The trace uses a bounded
+queue and can drop lines under load. Unset either variable on the next start to disable it.
+
 Target scoring estimates at most twenty seconds of pursuit using observed target velocity and half the pilot's
 current fitted maximum speed as a conservative acceleration allowance. Faster hulls no longer score remote
 targets as though they were already at ideal range. This is an estimate, not a prediction of hidden destinations.

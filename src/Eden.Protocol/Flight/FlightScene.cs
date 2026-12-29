@@ -11,6 +11,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Sovereignty;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Combat;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
@@ -970,7 +971,7 @@ internal sealed class FlightScene(
     {
         void Send(DestinyCommand command)
         {
-            send(new(ship.Stamp, command));
+            SendMotion(context, ship, new(ship.Stamp, command));
             if (ship.Pilot.ShipId == context.Pilot.ShipId)
             {
                 space.RecordOrder(context.Pilot.ShipId, new(ship.Stamp, command));
@@ -984,25 +985,36 @@ internal sealed class FlightScene(
             Send(new DestinyCommand.WarpTo(id, end.X, end.Y, end.Z, 0d, ship.WarpFactor));
             return;
         }
-        if (ship.Heading is null)
+        ship.SendCourse(Send);
+    }
+
+    private void SendMotion(FlightSceneContext context, ShipContact ship, StampedDestinyUpdate update)
+    {
+        send(update);
+        if (
+            BotCombatTrace.Enabled(ship.Pilot.PilotId)
+            && update.Command
+                is DestinyCommand.Follow
+                    or DestinyCommand.GotoDirection
+                    or DestinyCommand.GotoPoint
+                    or DestinyCommand.SetSpeedFraction
+                    or DestinyCommand.Stop
+        )
         {
-            Send(new DestinyCommand.Stop(id));
-        }
-        else
-        {
-            if (ship.FollowRange is double range)
+            var detail = update.Command switch
             {
-                Send(new DestinyCommand.Follow(ship.FollowMode, id, ship.FollowTargetId, range));
-            }
-            else if (ship.DestinationPoint is { } point)
-            {
-                Send(new DestinyCommand.GotoPoint(id, point.X, point.Y, point.Z));
-            }
-            else
-            {
-                Send(new DestinyCommand.GotoDirection(id, ship.Heading.X, ship.Heading.Y, ship.Heading.Z));
-            }
-            Send(new DestinyCommand.SetSpeedFraction(id, ship.SpeedFraction));
+                DestinyCommand.SetSpeedFraction speed => FormattableString.Invariant($" fraction={speed.Fraction:F2}"),
+                DestinyCommand.Follow follow => FormattableString.Invariant($" target={follow.TargetId} rangeM={follow.Range:F0}"),
+                _ => "",
+            };
+            BotCombatTrace.Write(
+                ship.Pilot.PilotId,
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"tick={update.Stamp} ship={ship.Pilot.ShipId} observer={context.Pilot.PilotId} sent={update.Command.Name}{detail} "
+                        + $"throttle={ship.SpeedFraction:F2} speedMps={ship.Velocity.Length:F1}"
+                )
+            );
         }
     }
 
@@ -1330,7 +1342,7 @@ internal sealed class FlightScene(
                     };
                     if (replay)
                     {
-                        send(order.Update);
+                        SendMotion(context, ship, order.Update);
                     }
                 }
             }

@@ -198,6 +198,37 @@ internal sealed record ShipContact(
     // A remote client may only enter warp once the simulation has started the course.
     internal ShipContact ForObserver() =>
         Warp is null && AlignTo is { } destination ? this with { AlignTo = null, Heading = (destination - Pilot.Position!).Unit } : this;
+
+    internal bool ChangedCourse(ShipContact previous) =>
+        (Heading is null) != (previous.Heading is null)
+        || FollowTargetId != previous.FollowTargetId
+        || FollowRange != previous.FollowRange
+        || FollowRange is not null && FollowMode != previous.FollowMode
+        || DestinationPoint != previous.DestinationPoint
+        || FollowRange is null && DestinationPoint is null && Heading != previous.Heading;
+
+    internal void SendCourse(Action<DestinyCommand> send)
+    {
+        long id = Pilot.ShipId;
+        if (Heading is null)
+        {
+            send(new DestinyCommand.Stop(id));
+            return;
+        }
+        if (FollowRange is double range)
+        {
+            send(new DestinyCommand.Follow(FollowMode, id, FollowTargetId, range));
+        }
+        else if (DestinationPoint is { } point)
+        {
+            send(new DestinyCommand.GotoPoint(id, point.X, point.Y, point.Z));
+        }
+        else
+        {
+            send(new DestinyCommand.GotoDirection(id, Heading.X, Heading.Y, Heading.Z));
+        }
+        send(new DestinyCommand.SetSpeedFraction(id, SpeedFraction));
+    }
 }
 
 internal sealed record MotionOrder(long Sequence, long PreviousSequence, StampedDestinyUpdate Update, bool WarpExit);

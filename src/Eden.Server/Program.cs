@@ -70,6 +70,12 @@ internal static class Program
     private static async Task RunAsync(string[] args)
     {
         await using var logging = BufferedServerLog.Start();
+        await using var combatFile = BotCombatTrace.Open();
+        await using var combatLog = combatFile is null ? null : new BufferedServerLog(BotCombatTrace.Log, combatFile, Stream.Null);
+        if (combatLog is not null)
+        {
+            BotCombatTrace.Log.Trace($"Bot combat trace started {DateTimeOffset.UtcNow:O}");
+        }
         if (await Eden.Server.Capsuleers.TrafficImportCommand.TryRun(args))
         {
             return;
