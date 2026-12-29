@@ -97,6 +97,7 @@ public interface IPilotInteractionHistory
 
 public static class StandingRules
 {
+    public static readonly TimeSpan KillWindow = TimeSpan.FromMinutes(10);
     public const double Minimum = -10;
     public const double Maximum = 10;
 

@@ -15,7 +15,8 @@ internal sealed record EconomyNpcBounty(
     long TaxCents,
     long Time,
     int TypeId,
-    SavedNpcBountyBreakdown? Breakdown
+    SavedNpcBountyBreakdown? Breakdown,
+    long? TickDueAt
 );
 
 internal sealed partial class ResidentEconomy
@@ -44,18 +45,18 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldNpcBounty(
-                        Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId,Breakdown
+                        Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId,Breakdown,TickDueAt
                     )
                     SELECT
                         json_extract(value,'$.Id'),json_extract(value,'$.AmountCents'),json_extract(value,'$.BalanceCents'),
                         json_extract(value,'$.NpcId'),json_extract(value,'$.PilotId'),json_extract(value,'$.SystemId'),
                         json_extract(value,'$.TaxCents'),json_extract(value,'$.Time'),json_extract(value,'$.TypeId'),
-                        json_extract(value,'$.Breakdown')
+                        json_extract(value,'$.Breakdown'),json_extract(value,'$.TickDueAt')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(Id) DO UPDATE SET
                         AmountCents=excluded.AmountCents,BalanceCents=excluded.BalanceCents,NpcId=excluded.NpcId,
                         PilotId=excluded.PilotId,SystemId=excluded.SystemId,TaxCents=excluded.TaxCents,Time=excluded.Time,
-                        TypeId=excluded.TypeId,Breakdown=excluded.Breakdown
+                        TypeId=excluded.TypeId,Breakdown=excluded.Breakdown,TickDueAt=excluded.TickDueAt
                     """
                 );
             }

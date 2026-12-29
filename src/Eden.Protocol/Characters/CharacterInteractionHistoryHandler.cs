@@ -12,10 +12,6 @@ internal sealed class CharacterInteractionHistoryHandler(IPilotInteractionHistor
     public void NotifyDestruction(PilotCallContext context)
     {
         context.Notifications.Add(new CombatHistoryChanged());
-        foreach (var standing in history.Standings(context.Pilot.PilotId))
-        {
-            context.Notifications.Add(new NpcStandingSet(standing.SourceId, context.Pilot.PilotId, standing.Value));
-        }
     }
 
     public PilotCallResult Call(
