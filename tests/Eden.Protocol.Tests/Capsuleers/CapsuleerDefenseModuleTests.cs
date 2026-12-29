@@ -225,6 +225,104 @@ public sealed class CapsuleerDefenseModuleTests
         }
     }
 
+    [Theory]
+    [InlineData(1877, 27371, 27371, 1, false, 1)]
+    [InlineData(1877, 27371, 27371, 5, false, 20)]
+    [InlineData(1877, 27371, 27361, 2, true, 1)]
+    [InlineData(561, (int)HybridChargeType.IronSmall, (int)HybridChargeType.AntimatterSmall, 1, false, 1)]
+    public void LastVolleyKeepsTackleUntilCompatibleCargoIsExhausted(int type, int initial, int spare, int count, bool bank, int rounds)
+    {
+        var effect = type == 1877 ? DogmaEffect.UseMissiles : DogmaEffect.ProjectileFired;
+        using Fixture f = Prepare(type, effect, tackle: true);
+        if (count > 1)
+        {
+            using var edit = new CatalogDbContext(f.CatalogPath, writable: true);
+            edit.Database.ExecuteSql(
+                $"INSERT OR REPLACE INTO TypeAttribute VALUES (601,{(int)DogmaAttributeId.LauncherSlotsLeft},{count})"
+            );
+        }
+        f.Train((int)MissileSkill.LightMissiles, 5);
+        long point = f.Fit(3242);
+        var guns = Enumerable.Range(0, count).Select(_ => f.Fit(type)).ToArray();
+        var ammo = f.Db.Services.GetRequiredService<IPilotAmmunition>();
+        foreach (long gun in guns)
+        {
+            ammo.Load(f.PilotId, f.ShipId, [gun], [f.Grant(initial)], f.StationId, f.Clock.Now);
+            f.Grant(spare, rounds, cargo: true);
+        }
+        long incompatible = f.Grant(3554, 10, cargo: true);
+        f.Clock.Milliseconds += 60_000;
+        if (bank)
+        {
+            f.Db.Services.GetRequiredService<IPilotWeaponBanks>().Change(f.PilotId, f.ShipId, WeaponBankOperation.Link, guns[0], guns[1]);
+        }
+        Space(f, effect);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var defense = f.Db.Services.GetRequiredService<CapsuleerDefense>();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var target = Assert.IsType<CapsuleerAttacker>(defense.PatrolTarget(pilot, EnemyShip, pilot.Position!, f.Clock.Now));
+        var locks = f.Db.Services.GetRequiredService<IPilotTargetLocks>();
+        locks.Add(f.ShipId, EnemyShip);
+        NavigationState navigation = new();
+        CapsuleerDefenseState state = new()
+        {
+            ShipId = f.ShipId,
+            Locks = [new(EnemyShip, f.Clock.Now)],
+            Budgets = guns.Select(id => new CapsuleerModuleBudget(id) { AmmoCheckAt = f.Clock.Now + TimeSpan.FromMinutes(2).Ticks })
+                .ToArray(),
+        };
+        var fired = defense.Advance(pilot, navigation, state, f.Clock.Now, 1, [], proactive: target);
+        var shots = fired.State!.Cycles.Where(cycle => guns.Contains(cycle.ModuleId)).ToArray();
+        Assert.Equal(guns.Length, shots.Length);
+        Assert.All(shots, shot => Assert.Equal(effect, shot.Effect));
+        var waiting = defense.Advance(fired.Pilot, navigation, fired.State, f.Clock.Now, 1, [], proactive: target);
+        Assert.False(waiting.Escape);
+        var profile = defense.Profile(f.PilotId);
+        Assert.True(profile.HasDamage);
+        Assert.Equal(count, profile.RattingWeapons.Count(w => w.AvailableShots > 0 && guns.Contains(w.Weapon.ItemId)));
+        Assert.Empty(ammo.Read(f.PilotId, f.ShipId));
+        f.Clock.Milliseconds += (shots.Max(shot => shot.ReadyAt) - f.Clock.Now) / TimeSpan.TicksPerMillisecond + 1;
+        var loading = defense.Advance(waiting.Pilot, navigation, waiting.State, f.Clock.Now, 10, [], proactive: target);
+        Assert.False(loading.Escape);
+        var magazines = ammo.Read(f.PilotId, f.ShipId).OrderBy(m => m.ModuleId).ToArray();
+        Assert.Equal(guns.Length, magazines.Length);
+        long ready = magazines[0].ReadyAt;
+        Assert.True(ready > f.Clock.Now);
+        Assert.All(magazines, mag => Assert.Equal((spare, rounds, ready), (mag.TypeId, mag.Quantity, mag.ReadyAt)));
+        Assert.DoesNotContain(
+            f.Inventory.List(f.PilotId, f.ShipId),
+            item => item.FlagId == (int)InventoryFlag.Cargo && item.TypeId == spare
+        );
+        f.Clock.Milliseconds += (ready - f.Clock.Now) / TimeSpan.TicksPerMillisecond - 1;
+        var pending = defense.Advance(loading.Pilot, navigation, loading.State, f.Clock.Now, 11, [], proactive: target);
+        Assert.False(pending.Escape);
+        Assert.True(locks.Contains(f.ShipId, EnemyShip));
+        Assert.Contains(pending.State!.Cycles, c => c.ModuleId == point && c.Effect == DogmaEffect.WarpDisruptor);
+        Assert.All(
+            guns,
+            gun => Assert.Contains(pending.State.Cycles, c => c.ModuleId == gun && c.Effect == DogmaEffect.Online && c.ReadyAt == ready)
+        );
+        Assert.Equal(magazines, ammo.Read(f.PilotId, f.ShipId).OrderBy(m => m.ModuleId));
+        f.Clock.Milliseconds++;
+        var resumed = defense.Advance(pending.Pilot, navigation, pending.State, f.Clock.Now, 12, [], proactive: target);
+        Assert.All(
+            guns,
+            gun => Assert.Contains(resumed.State!.Cycles, c => c.ModuleId == gun && c.Effect == effect && c.ChargeTypeId == spare)
+        );
+        Assert.Equal(10, Assert.Single(f.Inventory.List(f.PilotId, f.ShipId), i => i.Id == incompatible).Quantity);
+        if (rounds > 1)
+        {
+            Assert.Equal(count * (rounds - 1), ammo.Read(f.PilotId, f.ShipId).Sum(m => m.Quantity));
+            return;
+        }
+        Assert.Empty(ammo.Read(f.PilotId, f.ShipId));
+        f.Clock.Milliseconds += 60_000;
+        var empty = defense.Advance(resumed.Pilot, navigation, resumed.State, f.Clock.Now, 72, [], proactive: target);
+        empty = defense.Advance(empty.Pilot, navigation, empty.State, f.Clock.Now, 72, [], proactive: target);
+        Assert.True(empty.Escape);
+        Assert.Equal(10, Assert.Single(f.Inventory.List(f.PilotId, f.ShipId), i => i.Id == incompatible).Quantity);
+    }
+
     [Fact]
     public void DefenseHeatsTackleThroughThePaidOwnerAndHonorsItsSavedBudget()
     {
@@ -469,7 +567,7 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.Equal(before.Remaining, f.Db.Services.GetRequiredService<IPilotHealth>().Read(f.PilotId, f.Clock.Now).Remaining);
     }
 
-    internal static Fixture Prepare(int type, DogmaEffect effect)
+    internal static Fixture Prepare(int type, DogmaEffect effect, bool tackle = false)
     {
         Fixture f = new();
         int hull = 601;
@@ -490,7 +588,7 @@ public sealed class CapsuleerDefenseModuleTests
             world.Ships.Find(f.ShipId)!.TypeId = hull;
             world.SaveChanges();
         }
-        if (effect is DogmaEffect.StasisWebifier or DogmaEffect.WarpDisruptor or DogmaEffect.WarpScrambler)
+        if (tackle || effect is DogmaEffect.StasisWebifier or DogmaEffect.WarpDisruptor or DogmaEffect.WarpScrambler)
         {
             PassiveCatalogFixture.LoadTackleTiers(f.CatalogPath);
         }

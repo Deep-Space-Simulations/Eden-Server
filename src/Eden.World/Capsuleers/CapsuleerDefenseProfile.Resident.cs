@@ -7,7 +7,9 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
+using Eden.World.Ammunition;
 using Eden.World.Catalog;
+using Eden.World.Combat;
 using Eden.World.Combat.Weapons;
 using Eden.World.Drones;
 using Eden.World.Fittings;
@@ -21,6 +23,74 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial record CapsuleerDefenseProfile
 {
+    // Keep an empty weapon in combat planning through the last shot's cooldown.
+    // The projected charge never enters the inventory or the fitted ship cache.
+    private static (OwnedItem Charge, FittingCalculation Fit)? ReserveCharge(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long ship,
+        CapsuleerDefenseEquipment module,
+        OwnedItem[] cargo
+    )
+    {
+        int rounds = Math.Max(1, (int)module.Attributes.GetValueOrDefault(DogmaAttributeId.ChargeRate));
+        int members = PilotWeaponBankStore.Members(world, ship, module.Item.Id).Length;
+        var candidates = cargo
+            .Where(item => item.FlagId == (int)InventoryFlag.Cargo && item.Quantity > 0)
+            .OrderBy(item => item.Id)
+            .GroupBy(item => item.TypeId);
+        foreach (var stacks in candidates)
+        {
+            int type = stacks.Key;
+            if (
+                catalog.FittingType(type) is not { CategoryId: (int)InventoryCategory.Charge } charge
+                || !PilotAmmunitionStore.CompatibleCharge(catalog, module.Item.TypeId, type)
+                || module.Effect == DogmaEffect.UseMissiles && FittingCatalog.DefaultEffect(catalog, type) != DogmaEffect.MissileLaunching
+            )
+            {
+                continue;
+            }
+            bool crystal = Eden.Gameplay.Ammunition.AmmunitionDefinitions.IsCrystalGroup(charge.GroupId);
+            double volume = PilotInventoryStore.Volume(catalog, type);
+            if (
+                volume <= 0
+                || (catalog.RequireItem(module.Item.TypeId).Capacity ?? 0) + InventoryDefinitions.ResourceTolerance < volume * rounds
+                || stacks.Any(item => item.Singleton && !crystal)
+                || stacks.Sum(item => (long)item.Quantity) < (long)members * rounds
+            )
+            {
+                continue;
+            }
+            try
+            {
+                PilotSkillReader.CheckRequirements(world, catalog, pilotId, type);
+                var proposed = new OwnedItem
+                {
+                    Id = stacks.First().Id,
+                    TypeId = type,
+                    OwnerId = pilotId,
+                    LocationId = module.Item.Id,
+                    FlagId = (int)InventoryFlag.Cargo,
+                    Quantity = rounds,
+                };
+                var fit = FittingCalculation.Read(
+                    world,
+                    catalog,
+                    world.Pilots.Find(pilotId)!,
+                    world.Ships.Find(ship)!,
+                    proposedCharge: proposed
+                );
+                return (proposed, fit);
+            }
+            catch (InvalidDataException)
+            {
+                // Skip unusable charges without hiding the next compatible type.
+            }
+        }
+        return null;
+    }
+
     private static RattingWeapon[] ReadRatting(
         WorldAction world,
         CatalogDbContext catalog,
@@ -32,8 +102,9 @@ internal sealed partial record CapsuleerDefenseProfile
     {
         List<RattingWeapon> result = [];
         var cargo = world.Filter<OwnedItem>(i => i.LocationId == ship).Where(i => i.OwnerId == pilotId).ToArray();
-        foreach (var module in modules)
+        for (int index = 0; index < modules.Length; index++)
         {
+            var module = modules[index];
             if (module.Item.GroupId == Eden.Gameplay.Propulsion.InterdictionRules.LauncherGroup)
             {
                 continue;
@@ -44,10 +115,21 @@ internal sealed partial record CapsuleerDefenseProfile
                 continue;
             }
             var charge = world.Filter<OwnedItem>(i => i.LocationId == module.Item.Id).SingleOrDefault();
-            var attributes = module.Attributes;
-            var damage = charge is null ? attributes : fit.Graph.Attributes(charge.Id);
+            var weaponFit = fit;
+            int loaded = charge?.Quantity ?? 0;
+            if (charge is null && module.Item.TypeId != (int)CombatWeaponType.CivilianGatlingRailgun)
+            {
+                if (ReserveCharge(world, catalog, pilotId, ship, module, cargo) is not { } reserve)
+                {
+                    continue;
+                }
+                (charge, weaponFit) = reserve;
+                modules[index] = module with { ReloadTypeId = charge.TypeId };
+            }
+            var attributes = ReferenceEquals(weaponFit, fit) ? module.Attributes : weaponFit.Graph.Attributes(module.Item.Id);
+            var damage = charge is null ? attributes : weaponFit.Graph.Attributes(charge.Id);
             double cycle = attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime);
-            if (cycle <= 0 || charge is null && module.Item.TypeId != (int)CombatWeaponType.CivilianGatlingRailgun)
+            if (cycle <= 0)
             {
                 continue;
             }
@@ -88,7 +170,7 @@ internal sealed partial record CapsuleerDefenseProfile
                             Math.Min(
                                 int.MaxValue,
                                 (
-                                    charge.Quantity
+                                    loaded
                                     + cargo
                                         .Where(i => i.FlagId == (int)InventoryFlag.Cargo && i.TypeId == charge.TypeId)
                                         .Sum(i => i.Quantity)
@@ -127,7 +209,7 @@ internal sealed partial record CapsuleerDefenseProfile
                     ),
                     shots,
                     warhead,
-                    charge is null || crystal ? 0 : checked((int)charge.Quantity / rounds)
+                    crystal ? 0 : loaded / rounds
                 )
                 {
                     MagazineShots = magazineShots,
