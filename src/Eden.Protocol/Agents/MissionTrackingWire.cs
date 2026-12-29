@@ -32,12 +32,8 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
             MissionObjectiveKind.DestroyAll => ["DestroyAll"],
             MissionObjectiveKind.Destroy => ["Destroy", Objective.TypeId, Objective.TargetId, Objective.ObjectNameId],
             MissionObjectiveKind.Fetch => ["MissionFetch", Objective.TypeId, Objective.Quantity],
-            MissionObjectiveKind.Mine =>
-            [
-                TextArguments ? "MissionFetchMineTrigger" : "MissionFetchMine",
-                Objective.TypeId,
-                Objective.Quantity,
-            ],
+            // InfoPanelAgentMissionData compares the stringified list row with the current objective, including the key.
+            MissionObjectiveKind.Mine => ["MissionFetchMineTrigger", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.ReturnCargo =>
             [
                 "FetchObjectAcquiredDungeonDone",

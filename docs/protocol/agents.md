@@ -3691,6 +3691,24 @@ errors in 4.94 seconds. Both Python policy suites and formatting verification pa
 **Optional maintainer checks.** In the existing mission, set Keep at Range to **2 km** and check the fitted railgun's optimal
 with the loaded charge.
 
+## Unknown Events
+
+Build 3662168 defines level-two mission 4812 in dungeon 2463 with a delivery of 5,000 Lyavite (type 28620).
+Eden uses the observed offer of 414,000 ISK and 681 LP, with a separate 413,000 ISK bonus for delivery within
+246 minutes. World reward multipliers still apply.
+
+The client's `InfoPanelAgentMissionData` matches the entire objective list row against the current objective
+after converting the fields to strings. For mining, both replies now use `MissionFetchMineTrigger` followed by
+the type and quantity. Using different keys hid the active objective even though both keys select the same prompt.
+
+Eden schedules one optional patrol of two Blood Diviners and one Blood Raider on first arrival. The 741-second
+delay models a single observed encounter. The catalog supplies no patrol anchor, so Eden uses an approximate
+45 km offset from the pocket entrance. Re-entering the pocket leaves the original timer intact.
+
+**Automated validation.** `MiningMissionTests.UnknownEventsQuotesLyaviteDeliveryAndMatchesTheActiveMiningObjective`
+passed in 10.81 seconds. It checks the quoted rewards, bonus deadline, mining replies, timer boundary,
+optional roster and repeat entry. The player confirmed the result in game.
+
 ## Mining missions - November 12, 2026
 
 Mining division 23 agents offer 23 reviewed, standalone missions across levels 1–4. The [content inventory](../missions.md#mining-content)

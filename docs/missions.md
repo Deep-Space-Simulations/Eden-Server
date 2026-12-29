@@ -89,6 +89,10 @@ objective deposit, and return the required stack quantity to the agent's station
 ship's eligible holds and the personal station hangar. Bring the appropriate ore laser, ice harvester, or gas tool.
 Each deposit retains its saved quantity across visits and restarts. Eden suppresses residue and critical bonus units on
 these deposits so the exact stock can satisfy the objective. See the [implementation record](protocol/agents.md#mining-missions---november-12-2026).
+
+In [Unknown Events](protocol/agents.md#unknown-events), mine and deliver 5,000 units of Lyavite. Two Blood Diviners
+and one Blood Raider arrive 12 minutes and 21 seconds after you first enter the pocket. Fighting them is optional.
+
 *Like Drones to a Cloud* requires harvesting all 425 units of Chartreuse Cytoserocin and clearing four required drone
 waves before turn-in. A fifth wave can arrive if the mission is still active.
 [Like Drones to a Cloud encounter record](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)

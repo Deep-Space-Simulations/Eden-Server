@@ -1,5 +1,6 @@
 using System.Globalization;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Skills;
@@ -33,6 +34,86 @@ public sealed partial class MiningMissionTests
     private const int OwnerAccount = 1000001;
     private const int ObserverAccount = 1000002;
     private static readonly MiningCollection s_cycle = new(1, true, new(.5, 0, .5, 0, .5));
+
+    [Fact]
+    public void UnknownEventsQuotesLyaviteDeliveryAndMatchesTheActiveMiningObjective()
+    {
+        const int unknownEvents = 4812;
+        const int lyavite = 28620;
+        using MissionFixture f = new(
+            2,
+            MissionRules.MiningDivision,
+            live: true,
+            configure: catalog =>
+            {
+                string key = unknownEvents.ToString(CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql($"DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key<>{key}");
+            }
+        );
+        using (var action = LiveWorld.Find(f.Db.Path)!.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
+        {
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = MissionFixture.PilotId,
+                    SourceId = MissionFixture.AgentId,
+                    Value = 1.4,
+                }
+            );
+            action.Commit();
+        }
+        var offer = f.Request();
+        Assert.Equal(unknownEvents, offer.MissionId);
+        Assert.Equal(41_400_000L, offer.Rewards.IskCents);
+        Assert.Equal(681L, offer.Rewards.LoyaltyPoints);
+        Assert.Equal(41_300_000L, offer.Bonus!.IskCents);
+        Assert.Equal(TimeSpan.FromMinutes(246).Ticks, offer.Bonus.WindowTicks);
+        var mission = f.Accept(offer);
+        Assert.Equal(f.Clock.Now + offer.Bonus.WindowTicks, mission.Bonus!.Deadline);
+        Assert.False(mission.MiningCombatRequired);
+        var site = Assert.Single(f.Missions.Sites(mission.SystemId));
+        var rock = Assert.Single(site.Objects, o => MissionMiningRules.IsDeposit(o.Id));
+        Assert.Equal(lyavite, rock.TypeId);
+        var live = f.Services.GetRequiredService<LiveWorld>();
+        var scheduler = f.Services.GetRequiredService<IMissionReinforcements>();
+        Assert.Empty(DroneSchedule(live, mission.Id));
+        f.Clock.Milliseconds += 60_000;
+        Move(f, OwnerAccount, mission, rock.Position);
+        long due = f.Clock.Now + TimeSpan.FromSeconds(741).Ticks;
+        f.Missions.Arrive(mission.SystemId, site.Position);
+        f.Clock.Milliseconds += 15_000;
+        f.Missions.Arrive(mission.SystemId, site.Position);
+        Assert.Equal((0, due), Assert.Single(DroneSchedule(live, mission.Id)));
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(due - 1);
+        scheduler.Advance();
+        Assert.Empty(DroneWave(live, mission.Id, 0));
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(due);
+        scheduler.Advance();
+        var pirates = DroneWave(live, mission.Id, 0);
+        Assert.Equal(3, pirates.Length);
+        Assert.All(pirates, member => Assert.True(member.Alive && !member.Required));
+        var types = live.Economy.Inspect(world =>
+            pirates
+                .Select(member => world.Set<WorldNpc>().Find(member.Id)!)
+                .Where(npc => npc.FactionId == (int)AgentStandingFaction.BloodRaiders && npc.AcquisitionRange > 0)
+                .Select(npc => npc.TypeId)
+                .Order()
+                .ToArray()
+        );
+        Assert.Equal([11040, 11041, 11041], types);
+        f.Missions.Arrive(mission.SystemId, site.Position);
+        scheduler.Advance();
+        Assert.Empty(DroneSchedule(live, mission.Id));
+        Assert.Equal(pirates, DroneWave(live, mission.Id, 0));
+
+        object? Read(string method) => MissionFixture.Reply(f.Call("missionTrackerMgr", method, [mission.Agent.Id]));
+        var current = Assert.IsType<List<object?>>(Read("GetMissionInfoItems")).Select(BlueMarshal.Text).ToArray();
+        Assert.Equal(new[] { "MissionFetchMineTrigger", "28620", "5000" }, current);
+        var objectives = Assert.IsType<List<object?>>(Read("GetAllMissionObjectives"));
+        var mine = BlueRead.Tuple(objectives[1], 3);
+        Assert.Equal(current, new[] { BlueMarshal.Text(mine[0]), $"{mine[1]}", $"{mine[2]}" });
+        Assert.False(mission.ObjectiveComplete);
+    }
 
     [Theory]
     [InlineData(4800, 2, 28617, 18000, 10)]
