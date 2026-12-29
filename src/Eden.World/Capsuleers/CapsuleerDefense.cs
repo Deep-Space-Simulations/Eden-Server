@@ -479,7 +479,12 @@ internal sealed partial class CapsuleerDefense(
                 )
             )
             {
-                // A paid local cycle retains its duration even when that pulse fills the resource.
+                // A free retreat ends the firing effect, but renewed tackle must not replay a paid shot.
+                if (!offensive && IsWeapon(previous.Effect))
+                {
+                    StopModule(pilot.PilotId, pilot.ShipId, previous, now);
+                    active[module.Item.Id] = previous with { Effect = DogmaEffect.Online, TargetId = 0 };
+                }
                 continue;
             }
             bool enabled = Enabled(module, profile, currentHealth, live, now, offensive, moduleLocked, blocked, retreat && blocked, combat);
@@ -1333,7 +1338,7 @@ internal sealed partial class CapsuleerDefense(
 
     private void StopModule(long pilot, long ship, CapsuleerModuleCycle cycle, long now)
     {
-        SelectHeat(pilot, ship, cycle.ModuleId, cycle.TypeId, false, cycle.ReadyAt);
+        SelectHeat(pilot, ship, cycle.ModuleId, cycle.TypeId, false, Math.Min(cycle.ReadyAt, now));
         switch (cycle.Effect)
         {
             case DogmaEffect.ActiveShieldResistance:

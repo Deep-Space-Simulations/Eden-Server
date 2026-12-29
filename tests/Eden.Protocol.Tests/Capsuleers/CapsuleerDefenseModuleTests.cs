@@ -351,8 +351,9 @@ public sealed class CapsuleerDefenseModuleTests
         var defense = f.Db.Services.GetRequiredService<CapsuleerDefense>();
         var pilot = f.Db.Store.FindPilot(1000001)!;
         var target = Assert.IsType<CapsuleerAttacker>(defense.PatrolTarget(pilot, EnemyShip, pilot.Position!, f.Clock.Now));
-        using (var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId])))
+        void Scramble()
         {
+            using var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId]));
             tx.Add(
                 new WorldTackle
                 {
@@ -372,6 +373,7 @@ public sealed class CapsuleerDefenseModuleTests
             );
             tx.Commit();
         }
+        Scramble();
         f.Db.Services.GetRequiredService<IPilotTargetLocks>().Add(f.ShipId, EnemyShip);
         NavigationState navigation = new();
         CapsuleerDefenseState state = new()
@@ -416,6 +418,28 @@ public sealed class CapsuleerDefenseModuleTests
             Assert.Equal(2, Assert.Single(second.State.Budgets, b => b.ModuleId == gun).HeatedCycles);
         }
         Assert.Equal(18, Assert.Single(ammo.Read(f.PilotId, f.ShipId)).Quantity);
+        var paid = Assert.Single(second.State.Cycles, cycle => cycle.ModuleId == gun);
+        using (var tx = live.Economy.Begin(new(pilots: [Enemy], ships: [EnemyShip, pilot.ShipId])))
+        {
+            tx.Remove(tx.Set<WorldTackle>().Find(tackle)!);
+            tx.Commit();
+        }
+        var free = defense.Advance(second.Pilot, navigation, second.State, f.Clock.Now, 5, [], proactive: target);
+        Assert.True(free.Escape);
+        Assert.False(free.WarpBlocked);
+        var cooldown = Assert.Single(free.State!.Cycles, cycle => cycle.ModuleId == gun);
+        Assert.Equal(DogmaEffect.Online, cooldown.Effect);
+        Assert.Equal(0, cooldown.TargetId);
+        Assert.Equal(paid.ReadyAt, cooldown.ReadyAt);
+        Scramble();
+        var trapped = defense.Advance(free.Pilot, navigation, free.State, f.Clock.Now, 5, [], proactive: target);
+        Assert.True(trapped.WarpBlocked);
+        Assert.Equal(cooldown, Assert.Single(trapped.State!.Cycles, cycle => cycle.ModuleId == gun));
+        Assert.Equal(18, Assert.Single(ammo.Read(f.PilotId, f.ShipId)).Quantity);
+        f.Clock.Milliseconds += (paid.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond + 1;
+        var resumed = defense.Advance(trapped.Pilot, navigation, trapped.State, f.Clock.Now, 10, [], proactive: target);
+        Assert.Contains(resumed.State!.Cycles, cycle => cycle.ModuleId == gun && cycle.Effect == DogmaEffect.UseMissiles);
+        Assert.Equal(17, Assert.Single(ammo.Read(f.PilotId, f.ShipId)).Quantity);
     }
 
     [Fact]
