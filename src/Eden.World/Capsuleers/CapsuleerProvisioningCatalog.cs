@@ -23,7 +23,7 @@ internal static class CapsuleerProvisioningCatalog
 {
     internal static readonly CatalogDefinition<double> Security = new(
         "capsuleer-local-security",
-        (catalog, system) => catalog.SystemContentSecurity(system) ?? 1
+        (catalog, system) => catalog.LocalSystemContentSecurity(system) ?? 1
     );
     private static readonly CatalogDefinition<CapsuleerOrigin[]> s_origins = new("capsuleer-origins", (catalog, _) => LoadOrigins(catalog));
     private static readonly CatalogDefinition<CapsuleerSite> s_miningSites = new("capsuleer-mining-site", MiningSite);
@@ -98,7 +98,7 @@ internal static class CapsuleerProvisioningCatalog
 
     private static CapsuleerSite MiningSite(CatalogDbContext catalog, int system)
     {
-        double? security = catalog.SystemContentSecurity(system);
+        double? security = catalog.LocalSystemContentSecurity(system);
         var station = catalog
             .Definitions.StationsInSystem(system)
             .Where(s => StationCapabilities.Has(catalog, s.OperationId, StationService.Market))
@@ -118,7 +118,7 @@ internal static class CapsuleerProvisioningCatalog
                     g.DestinationSystemId != system
                     && catalog.Definitions.Gates.TryGetValue(g.DestinationId, out var back)
                     && back.DestinationId == g.Id
-                    && catalog.SystemContentSecurity(g.DestinationSystemId) >= CapsuleerProvisioningRules.MinimumSecurity
+                    && catalog.LocalSystemContentSecurity(g.DestinationSystemId) >= CapsuleerProvisioningRules.MinimumSecurity
                     && catalog
                         .Definitions.StationsInSystem(g.DestinationSystemId)
                         .Any(s => StationCapabilities.Has(catalog, s.OperationId, StationService.Market))

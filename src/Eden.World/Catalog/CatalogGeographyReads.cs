@@ -20,6 +20,9 @@ public sealed partial class CatalogDbContext
 {
     internal const int PlanetCelestialGroup = 7;
 
+    internal double? LocalSystemContentSecurity(int systemId) =>
+        writable ? SystemContentSecurity(systemId) : Definitions.LocalSystemContentSecurity(systemId);
+
     internal double? SystemContentSecurity(int systemId) =>
         writable ? Read(CatalogData.Client.Solarsystemcontent, (long)systemId)?.Security : Definitions.SystemContentSecurity(systemId);
 

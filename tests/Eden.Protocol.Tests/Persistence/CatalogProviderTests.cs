@@ -8,6 +8,7 @@ using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Catalog;
 using Eden.World.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.Protocol.Tests.Persistence;
@@ -31,6 +32,57 @@ public sealed class CatalogProviderTests
         Assert.Null(catalog.Find(CatalogData.Client.Types, long.MaxValue));
         Assert.Equal(0, metrics.Commands);
         Assert.Equal(0, metrics.Connections);
+    }
+
+    [Fact]
+    public void LocalSecurityIsStrictForTheRequestedSystemAndCachedOnlyForItsCatalogGeneration()
+    {
+        using TestWorld world = new();
+        string path = new WorldDatabase(world.Path).CatalogPath;
+        const int local = 30000142;
+        const int broken = 30000144;
+        const int missing = 31000001;
+        using (CatalogDbContext writable = new(path, writable: true))
+        {
+            TestCatalog.SetSystemSecurity(writable, local, 0);
+            writable.Database.ExecuteSqlRaw(
+                """
+                INSERT OR REPLACE INTO SourceRecord(Dataset,Key,Data) VALUES
+                    ('client/solarsystemcontent','30000144','invalid-json'),
+                    ('client/solarsystemcontent','31000001','{{}}')
+                """
+            );
+        }
+        var catalog = CatalogProvider.Open(path);
+        Assert.Equal(0d, catalog.LocalSystemContentSecurity(local));
+        Assert.Null(catalog.LocalSystemContentSecurity(missing));
+        Assert.Null(catalog.LocalSystemContentSecurity(int.MaxValue));
+        var error = Assert.Throws<SqliteException>(() => catalog.LocalSystemContentSecurity(broken));
+        Assert.Contains("malformed JSON", error.Message);
+        using (var metrics = SessionPerformance.Begin("warm local security", _ => { }, force: true)!)
+        {
+            Assert.Equal(0d, catalog.LocalSystemContentSecurity(local));
+            Assert.Null(catalog.LocalSystemContentSecurity(missing));
+            Assert.Null(catalog.LocalSystemContentSecurity(int.MaxValue));
+            Assert.Equal(0, metrics.Commands);
+            Assert.Equal(0, metrics.Connections);
+        }
+        using (CatalogDbContext writable = new(path, writable: true))
+        {
+            writable.Database.ExecuteSqlRaw("DELETE FROM SourceRecord WHERE Dataset='client/solarsystemcontent' AND Key='30000144'");
+            TestCatalog.SetSystemSecurity(writable, local, 0.75);
+            TestCatalog.SetSystemSecurity(writable, broken, -0.5);
+        }
+        var updated = CatalogProvider.Open(path);
+        Assert.NotEqual(catalog.Identity.Generation, updated.Identity.Generation);
+        Assert.Equal(0.75, updated.LocalSystemContentSecurity(local));
+        Assert.Equal(0.75, updated.SystemSecurity[local]);
+        Assert.Equal(0d, updated.SystemSecurity[missing]);
+        using var routes = SessionPerformance.Begin("warm route security", _ => { }, force: true)!;
+        Assert.Equal(-0.5, updated.LocalSystemContentSecurity(broken));
+        Assert.Null(updated.LocalSystemContentSecurity(missing));
+        Assert.Equal(0, routes.Commands);
+        Assert.Equal(0, routes.Connections);
     }
 
     [Fact]

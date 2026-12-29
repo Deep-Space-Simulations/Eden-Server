@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
@@ -21,6 +22,18 @@ public sealed partial class CatalogProvider
     private readonly Lazy<FrozenDictionary<int, CatalogCelestialDefinition>> _gateBodies;
     private readonly Lazy<SystemPoliticsIndex> _systemPolitics;
     private readonly Lazy<SystemSecurityIndex> _systemSecurity;
+    private static readonly CatalogDefinition<double?> s_localSecurity = new(
+        "system-content-security",
+        (catalog, systemId) =>
+            catalog
+                .Database.SqlQuery<double?>(
+                    $"""
+                    SELECT json_extract(Data, '$.security') AS Value FROM SourceRecord
+                    WHERE Dataset={CatalogData.Client.Solarsystemcontent.Name} AND Key={systemId.ToString(CultureInfo.InvariantCulture)}
+                    """
+                )
+                .SingleOrDefault()
+    );
     private readonly Lazy<FrozenDictionary<int, ImmutableArray<CatalogCelestialDefinition>>> _systemBelts;
     private readonly Lazy<FrozenDictionary<int, string>> _stationNames;
     private readonly Lazy<FrozenDictionary<int, ImmutableArray<CatalogStationDefinition>>> _systemStations;
@@ -34,6 +47,10 @@ public sealed partial class CatalogProvider
     internal IReadOnlyDictionary<int, double> SystemSecurity => _systemSecurity.Value.Values;
     internal IReadOnlyDictionary<int, CatalogSystemPolitics> SystemPolitics => _systemPolitics.Value.Values;
     internal ImmutableArray<SystemSecurityChange> SystemSecurityChanges => _systemPolitics.Value.Changes;
+
+    // Provisioning can read one system before route preparation builds the shared index.
+    internal double? LocalSystemContentSecurity(int systemId) =>
+        _systemSecurity.IsValueCreated ? SystemContentSecurity(systemId) : Definition(s_localSecurity, systemId);
 
     internal double? SystemContentSecurity(int systemId)
     {
