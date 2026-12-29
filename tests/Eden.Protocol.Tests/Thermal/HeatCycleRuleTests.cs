@@ -119,6 +119,31 @@ public sealed class HeatCycleRuleTests
     }
 
     [Fact]
+    public void ElapsedHeatJoinsTheActiveRackOnceWithoutMovingPaidBoundaries()
+    {
+        var empty = HeatCycleRules.Create([Profile(), Profile(ModuleRack.High)], 0);
+        var first = HeatCycleRules.Start(empty, Cycle(1, 0, 20)).State;
+        var cycle = Cycle(2, 1, 15, .02);
+        var expected = HeatCycleRules.Advance(HeatCycleRules.Start(first, cycle).State, 2 * Second).State;
+        var observed = HeatCycleRules.Advance(first, 2 * Second).State;
+        var joined = HeatCycleRules.Start(observed, cycle, settleElapsed: true).State;
+        Assert.Equal(expected.UpdatedAt, joined.UpdatedAt);
+        Assert.Equal(expected.Heat(ModuleRack.Low), joined.Heat(ModuleRack.Low), 10);
+        Assert.Equal(0, joined.Heat(ModuleRack.High));
+        Assert.Same(joined, HeatCycleRules.Start(joined, cycle, settleElapsed: true).State);
+        Assert.Throws<InvalidDataException>(() => HeatCycleRules.Start(joined, Cycle(2, 1, 16), settleElapsed: true));
+        Assert.Throws<InvalidDataException>(() => HeatCycleRules.Start(joined, Cycle(3, 0, 2), settleElapsed: true));
+        Assert.Throws<InvalidDataException>(() =>
+            HeatCycleRules.Start(joined, Cycle(3, 1, 3, rack: ModuleRack.Medium), settleElapsed: true)
+        );
+        var cancelled = HeatCycleRules.Cancel(joined, cycle.Key, 3 * Second);
+        Assert.Equal(1, Assert.Single(cancelled.State.Cycles).ModuleId);
+        var completion = HeatCycleRules.Advance(joined, 15 * Second);
+        Assert.Equal(cycle.Key, Assert.Single(completion.Completed).Cycle.Key);
+        Assert.Equal(HeatCycleRules.Advance(expected, 15 * Second).State.Heat(ModuleRack.Low), completion.State.Heat(ModuleRack.Low), 10);
+    }
+
+    [Fact]
     public void InvalidTimelinesAndOverflowRejectWithoutMutatingEarlierSnapshots()
     {
         var empty = HeatCycleRules.Create([Profile()], 0);
