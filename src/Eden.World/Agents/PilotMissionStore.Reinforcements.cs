@@ -50,7 +50,7 @@ internal sealed partial class PilotMissionStore
             }
             else if (mission.MissionId == MissionTrackingRules.FriendInNeedAmarr && mission.ObjectiveComplete)
             {
-                AdvanceRescueDeparture(world, mission, row, now);
+                AdvanceDeparture(world, mission, row, now, MissionTrackingRules.DamagedVesselType);
             }
             else if (!Expire(world, catalog, mission, now))
             {
@@ -93,6 +93,11 @@ internal sealed partial class PilotMissionStore
         if (first >= 0)
         {
             Spawn(world, catalog, mission, profile, first, now);
+            if (mission.MissionId == MissionTrackingRules.SoftDrinkWarsAmarr && first == FormulaLobbyWave)
+            {
+                // Galin leaves the gate guards behind. The second room has its own persistent spawn.
+                ScheduleDeparture(world, mission, first, checked(now + FormulaEscapeDelay));
+            }
         }
         else if (timers.Length > 0)
         {
@@ -165,6 +170,11 @@ internal sealed partial class PilotMissionStore
         long now
     )
     {
+        if (mission.MissionId == MissionTrackingRules.SoftDrinkWarsAmarr && row.Wave == FormulaLobbyWave)
+        {
+            AdvanceDeparture(world, mission, row, now, ImperialPaladin);
+            return;
+        }
         if (
             row.SystemId != mission.SystemId
             || row.DueAt > now

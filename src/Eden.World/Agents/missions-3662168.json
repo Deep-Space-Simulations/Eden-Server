@@ -14912,6 +14912,110 @@
       ]
     },
     {
+      "missionId": 4659,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/index.php?title=Soft_Drink_Wars&oldid=230771",
+      "sourceRevision": "2026-05-09 12:32 UTC",
+      "offerOrder": 1,
+      "rooms": [
+        {
+          "roomId": 19687,
+          "entryObjectId": 874708
+        },
+        {
+          "roomId": 19688,
+          "entryObjectId": 874711
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 874709,
+          "destinationRoomId": 19688,
+          "requiresClear": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 19687,
+          "groups": [
+            {
+              "types": [
+                11679
+              ],
+              "count": 3,
+              "range": 1500,
+              "anchorObjectId": 874708
+            },
+            {
+              "types": [
+                24904
+              ],
+              "count": 1,
+              "range": 28000,
+              "anchorObjectId": 874709,
+              "nameId": 118642,
+              "required": false
+            }
+          ]
+        },
+        {
+          "roomId": 19688,
+          "groups": [
+            {
+              "types": [
+                11679
+              ],
+              "count": 2,
+              "range": 22000,
+              "anchorObjectId": 874716,
+              "required": false
+            },
+            {
+              "types": [
+                11673
+              ],
+              "count": 1,
+              "range": 22000,
+              "anchorObjectId": 874716,
+              "nameId": 118644,
+              "required": false
+            },
+            {
+              "types": [
+                24904
+              ],
+              "count": 1,
+              "range": 22000,
+              "anchorObjectId": 874712,
+              "nameId": 118643,
+              "completesMission": true,
+              "lootTypeId": 28828,
+              "lootQuantity": 1,
+              "lootInContainer": true
+            }
+          ]
+        },
+        {
+          "roomId": 19688,
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 50000000,
+          "groups": [
+            {
+              "types": [
+                11679
+              ],
+              "count": 3,
+              "range": 22000,
+              "anchorObjectId": 874713,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 2305,
       "level": 1,
       "difficulty": 500,

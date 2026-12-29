@@ -1091,7 +1091,10 @@ internal sealed partial class PilotMissionStore(
             ReturnPoint =
                 row.ObjectiveComplete
                 || row.State == MissionState.Accepted
-                    && row.MissionId is MissionTrackingRules.BloodHabitat or MissionTrackingRules.ThreatFromAfarAmarr
+                    && row.MissionId
+                        is MissionTrackingRules.BloodHabitat
+                            or MissionTrackingRules.ThreatFromAfarAmarr
+                            or MissionTrackingRules.SoftDrinkWarsAmarr
                     ? ReturnPoint(catalog, agent)
                     : null,
             WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),

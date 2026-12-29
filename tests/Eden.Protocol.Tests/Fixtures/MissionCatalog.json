@@ -100,6 +100,765 @@
   ],
   "types": [
     {
+      "id": 11679,
+      "name": "Mercenary Rookie",
+      "groupId": 818,
+      "groupName": "Mission Generic Frigates",
+      "categoryId": 11,
+      "mass": 1200000.0,
+      "radius": 39.0,
+      "capacity": 220.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 50.0
+        },
+        {
+          "id": 37,
+          "value": 520.0
+        },
+        {
+          "id": 51,
+          "value": 2500.0
+        },
+        {
+          "id": 54,
+          "value": 5000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 2.734375
+        },
+        {
+          "id": 79,
+          "value": 3500.0
+        },
+        {
+          "id": 103,
+          "value": 0.0
+        },
+        {
+          "id": 105,
+          "value": 0.0
+        },
+        {
+          "id": 114,
+          "value": 0.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 3.0
+        },
+        {
+          "id": 118,
+          "value": 2.0
+        },
+        {
+          "id": 158,
+          "value": 1500.0
+        },
+        {
+          "id": 160,
+          "value": 0.395
+        },
+        {
+          "id": 192,
+          "value": 2.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 6.0
+        },
+        {
+          "id": 209,
+          "value": 6.0
+        },
+        {
+          "id": 210,
+          "value": 6.0
+        },
+        {
+          "id": 211,
+          "value": 6.0
+        },
+        {
+          "id": 245,
+          "value": 486.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 2500.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 252,
+          "value": 0.0015
+        },
+        {
+          "id": 263,
+          "value": 50.0
+        },
+        {
+          "id": 265,
+          "value": 50.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 1.0
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 271,
+          "value": 1.0
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 500.0
+        },
+        {
+          "id": 456,
+          "value": 1.0
+        },
+        {
+          "id": 457,
+          "value": 2.0
+        },
+        {
+          "id": 465,
+          "value": 1.0
+        },
+        {
+          "id": 466,
+          "value": 0.4
+        },
+        {
+          "id": 475,
+          "value": 6000.0
+        },
+        {
+          "id": 476,
+          "value": 17000.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 2000.0
+        },
+        {
+          "id": 482,
+          "value": 220.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.025
+        },
+        {
+          "id": 504,
+          "value": 0.0
+        },
+        {
+          "id": 508,
+          "value": 260.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 542,
+          "value": 4.0
+        },
+        {
+          "id": 552,
+          "value": 45.0
+        },
+        {
+          "id": 563,
+          "value": 5.0
+        },
+        {
+          "id": 620,
+          "value": 45.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.7
+        },
+        {
+          "id": 1766,
+          "value": 25.0
+        },
+        {
+          "id": 1855,
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "id": 23860,
+      "name": "Docked Bestower",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 350.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 600.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 600.0
+        },
+        {
+          "id": 265,
+          "value": 600.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 24904,
+      "name": "Imperial Paladin",
+      "groupId": 665,
+      "groupName": "Mission Amarr Empire Frigate",
+      "categoryId": 11,
+      "mass": 2860000.0,
+      "radius": 50.0,
+      "capacity": 235.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 200.0
+        },
+        {
+          "id": 20,
+          "value": 0.0
+        },
+        {
+          "id": 37,
+          "value": 440.0
+        },
+        {
+          "id": 51,
+          "value": 3000.0
+        },
+        {
+          "id": 54,
+          "value": 10000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 3.5
+        },
+        {
+          "id": 103,
+          "value": 0.0
+        },
+        {
+          "id": 114,
+          "value": 5.0
+        },
+        {
+          "id": 118,
+          "value": 4.0
+        },
+        {
+          "id": 158,
+          "value": 4000.0
+        },
+        {
+          "id": 160,
+          "value": 0.1
+        },
+        {
+          "id": 192,
+          "value": 1.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 9.0
+        },
+        {
+          "id": 217,
+          "value": 397.0
+        },
+        {
+          "id": 245,
+          "value": 454.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 27500.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 225.0
+        },
+        {
+          "id": 265,
+          "value": 250.0
+        },
+        {
+          "id": 267,
+          "value": 0.93
+        },
+        {
+          "id": 268,
+          "value": 0.63
+        },
+        {
+          "id": 269,
+          "value": 0.73
+        },
+        {
+          "id": 270,
+          "value": 0.83
+        },
+        {
+          "id": 271,
+          "value": 0.93
+        },
+        {
+          "id": 272,
+          "value": 0.63
+        },
+        {
+          "id": 273,
+          "value": 0.73
+        },
+        {
+          "id": 274,
+          "value": 0.83
+        },
+        {
+          "id": 416,
+          "value": 11000.0
+        },
+        {
+          "id": 456,
+          "value": -6.0
+        },
+        {
+          "id": 457,
+          "value": 3.0
+        },
+        {
+          "id": 466,
+          "value": 0.32
+        },
+        {
+          "id": 475,
+          "value": 6975.0
+        },
+        {
+          "id": 476,
+          "value": 27900.0
+        },
+        {
+          "id": 479,
+          "value": 2000000.0
+        },
+        {
+          "id": 482,
+          "value": 140.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.0
+        },
+        {
+          "id": 504,
+          "value": 0.0
+        },
+        {
+          "id": 508,
+          "value": 220.0
+        },
+        {
+          "id": 512,
+          "value": 0.0
+        },
+        {
+          "id": 513,
+          "value": 0.0
+        },
+        {
+          "id": 514,
+          "value": 0.0
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 36.0
+        },
+        {
+          "id": 562,
+          "value": 0.00275
+        },
+        {
+          "id": 563,
+          "value": 5.0
+        },
+        {
+          "id": 564,
+          "value": 700.0
+        },
+        {
+          "id": 580,
+          "value": 10000.0
+        },
+        {
+          "id": 581,
+          "value": 0.05
+        },
+        {
+          "id": 582,
+          "value": 10000.0
+        },
+        {
+          "id": 583,
+          "value": 1.0
+        },
+        {
+          "id": 620,
+          "value": 40.0
+        },
+        {
+          "id": 630,
+          "value": 10000.0
+        },
+        {
+          "id": 631,
+          "value": 55.0
+        },
+        {
+          "id": 665,
+          "value": 16500.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1009,
+          "value": 0.22
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.7
+        },
+        {
+          "id": 1766,
+          "value": 25.0
+        },
+        {
+          "id": 1855,
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "id": 26895,
+      "name": "Amarrian Breeding Facility",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 300.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 1000.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 251,
+          "value": 2.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 250.0
+        },
+        {
+          "id": 265,
+          "value": 500.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 1.0
+        },
+        {
+          "id": 457,
+          "value": 1000.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 28828,
+      "name": "Quafe Unleashed formula",
+      "groupId": 314,
+      "groupName": "Miscellaneous",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
       "id": 18,
       "name": "Plagioclase",
       "groupId": 458,
@@ -179257,6 +180016,1593 @@
     }
   ],
   "records": [
+    {
+      "dataset": "client/dungeons",
+      "key": 2492,
+      "data": {
+        "entryTypeID": 10124,
+        "entryObjectID": 874708,
+        "archetypeID": 20,
+        "connections": [
+          {
+            "allowedShipsList": 376,
+            "fromObjectID": 874709
+          }
+        ],
+        "difficulty": 1,
+        "missionBriefingID": 115356,
+        "rooms": {
+          "19688": {
+            "messageIcon": "",
+            "roomName": "﻿Encounter",
+            "objects": {
+              "874711": {
+                "typeID": 10124,
+                "objectID": 874711,
+                "yaw": 81.99999237060547,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -17370.224609375,
+                  "n_fields": 3,
+                  "z": 15420.64453125
+                },
+                "roomID": 19688,
+                "roll": 0.0
+              },
+              "874712": {
+                "typeID": 26895,
+                "objectID": 874712,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 10000.0,
+                  "orbitRange": 5000.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 185277,
+                "entities": {
+                  "113297": {
+                    "npcGroupingID": 29084,
+                    "entityID": 113297,
+                    "entityNameID": 118643,
+                    "triggerSpawn": 1,
+                    "objectID": 874712
+                  }
+                },
+                "pitch": -7.000002384185791,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -4132.3662109375,
+                  "x": 4521.529296875,
+                  "n_fields": 3,
+                  "z": 18515.57421875
+                },
+                "yaw": 45.00000762939453,
+                "roomID": 19688,
+                "roll": 9.000125885009766
+              },
+              "874713": {
+                "typeID": 16735,
+                "objectID": 874713,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 30000.0,
+                  "orbitRange": 5000.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "113298": {
+                    "npcGroupingID": 30788,
+                    "entityID": 113298,
+                    "triggerSpawn": 1,
+                    "objectID": 874713
+                  }
+                },
+                "pitch": 7.000001430511475,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -4212.3828125,
+                  "x": 3956.621337890625,
+                  "n_fields": 3,
+                  "z": 17961.6328125
+                },
+                "yaw": 224.99996948242188,
+                "roomID": 19688,
+                "roll": -8.999951362609863
+              },
+              "874714": {
+                "typeID": 23860,
+                "objectID": 874714,
+                "yaw": 39.8453483581543,
+                "objectNameID": 185278,
+                "pitch": -13.261031150817871,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -4020.25048828125,
+                  "x": 4567.56982421875,
+                  "n_fields": 3,
+                  "z": 18009.791015625
+                },
+                "roomID": 19688,
+                "roll": 18.663774490356445
+              },
+              "874715": {
+                "typeID": 10782,
+                "objectID": 874715,
+                "yaw": 81.99999237060547,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 5247.5,
+                  "n_fields": 3,
+                  "z": 18599.359375
+                },
+                "roomID": 19688,
+                "roll": 0.0
+              },
+              "874716": {
+                "typeID": 10753,
+                "objectID": 874716,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 10000.0,
+                  "orbitRange": 5000.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "113299": {
+                    "npcGroupingID": 27923,
+                    "entityID": 113299,
+                    "entityNameID": 118644,
+                    "triggerSpawn": 0,
+                    "objectID": 874716
+                  },
+                  "113300": {
+                    "npcGroupingID": 31420,
+                    "entityID": 113300,
+                    "triggerSpawn": 0,
+                    "objectID": 874716
+                  }
+                },
+                "radius": 1.0,
+                "pitch": -7.000002384185791,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -4132.3662109375,
+                  "x": 4021.529296875,
+                  "n_fields": 3,
+                  "z": 18252.57421875
+                },
+                "yaw": 45.00000762939453,
+                "roomID": 19688,
+                "roll": 9.000125885009766
+              }
+            },
+            "y": 0,
+            "x": 1,
+            "shortName": "Encounter",
+            "z": 0
+          },
+          "19687": {
+            "messageIcon": "",
+            "roomName": "﻿Lobby",
+            "objects": {
+              "874708": {
+                "typeID": 10124,
+                "objectID": 874708,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 30000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "113295": {
+                    "npcGroupingID": 30788,
+                    "entityID": 113295,
+                    "triggerSpawn": 1,
+                    "objectID": 874708
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 8393.0,
+                  "x": -26962.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 19687
+              },
+              "874709": {
+                "typeID": 17831,
+                "objectID": 874709,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 300.0,
+                  "orbitRange": 300.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "113296": {
+                    "npcGroupingID": 29084,
+                    "entityID": 113296,
+                    "entityNameID": 118642,
+                    "triggerSpawn": 1,
+                    "objectID": 874709
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 19687
+              },
+              "874710": {
+                "typeID": 10753,
+                "objectID": 874710,
+                "yaw": 180.0,
+                "radius": 10000.0,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": -3149.0
+                },
+                "roomID": 19687,
+                "roll": 0.0
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Lobby",
+            "z": 0
+          }
+        },
+        "factionID": 500021,
+        "useDefaultSpaceMusic": 0,
+        "dungeonNameID": 113779,
+        "dungeonID": 2492
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 56753,
+      "data": {
+        "language": "en-us",
+        "text": "Soft Drink Wars",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 115356,
+      "data": {
+        "language": "en-us",
+        "text": "Recover the Quafe Unleashed formula and return it to your agent.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 118642,
+      "data": {
+        "language": "en-us",
+        "text": "Galin Famis",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 118643,
+      "data": {
+        "language": "en-us",
+        "text": "Galin Famis",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 118644,
+      "data": {
+        "language": "en-us",
+        "text": "Mercenary Leader",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133660,
+      "data": {
+        "language": "en-us",
+        "text": "To warp to a mission's location once you've arrived in its star system, simply right-click anywhere in open space. In the drop-down menu that appears, you will find an option to warp to the mission. ",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133661,
+      "data": {
+        "language": "en-us",
+        "text": "Quafe has been secretly developing a new soft drink called Quafe Unleashed that they say will revolutionize the entire soft drink industry. But only hours ago, the formula was stolen. Security records show that a Quafe employee, an Amarrian named Galin Famis, has just left the station with the top-secret formula in his possession. Quafe representatives believe that he might be on his way to try to sell or deliver the formula to one of Quafe's competitors, and have offered a reward for the recovery of the formula. <br><br>\r\nNow, the Amarr government has spoken out against this act of corporate terrorism, but so far they haven't taken any overt actions to deal with it. We could make big points if we could find Famis. We were able to track him for a while, and we've just heard that he's now in the {[location]dungeonLocationID.name} system. I'll upload the coordinates to your NeoCom. Stop him before he meets his contact, and bring back the formula. <br><br>\r\n<font color = #EE3B3B>We're not expecting you to go to war for this, but you should be prepared to meet some rough customers. </font>\r\n",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133662,
+      "data": {
+        "language": "en-us",
+        "text": "Helpful Hint",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133663,
+      "data": {
+        "language": "en-us",
+        "text": "I just received an emergency communication from an insider in the Quafe Corporation. Perhaps you've heard of them, the single biggest soft drink manufacturer in the galaxy? Thanks to Quafe's assistance in resolving the Girani-Fa incident, their presence and political clout within the Empire has grown tremendously. <br><br>\r\nAnyway, Quafe has been secretly developing a new soft drink called Quafe Unleashed that they say will revolutionize the entire soft drink industry. But only hours ago, the formula was stolen. Security records show that a Quafe employee, an Amarrian named Galin Famis, has just left the station with the top-secret formula in his possession. Quafe representatives believe that he might be on his way to try to sell or deliver the formula to one of Quafe's competitors, and have offered a reward for the recovery of the formula. <br><br>\r\nNow, the Amarr government has spoken out against this act of corporate terrorism, but so far they haven't taken any overt actions to deal with it. We could make big points if we could find Famis. We were able to track him for a while, and we've just heard that he's now in the {[location]dungeonLocationID.name} system. I'll upload the coordinates to your NeoCom. Stop him before he meets his contact, and bring back the formula. <br><br>\r\nOh, and make sure you keep this to yourself. Quafe doesn't want it to get out that this formula even exists.\r\n",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133664,
+      "data": {
+        "language": "en-us",
+        "text": "Maybe next time. Are you sure you're ready to be a ship commander? Perhaps you'd be best among the slaves.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133665,
+      "data": {
+        "language": "en-us",
+        "text": "Don't waste any time. Galin Famis is already getting away.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133666,
+      "data": {
+        "language": "en-us",
+        "text": "Nice work. But I wonder why the formula has this psychotropic drug in it...? <br><br>\r\nHm. Well, never mind. Sometimes it's best not to know.\r\n",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133667,
+      "data": {
+        "language": "en-us",
+        "text": "Damn! I hope I can find someone else to handle this on such short notice.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133668,
+      "data": {
+        "language": "en-us",
+        "text": "I'll catch him.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133669,
+      "data": {
+        "language": "en-us",
+        "text": "I have the formula right here.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 133670,
+      "data": {
+        "language": "en-us",
+        "text": "My ears are open and my lips are sealed. ",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 4659,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.offered.agentsays": 133663,
+          "messages.mission.complete.charsays": 133669,
+          "messages.mission.extrainfo.header": 133662,
+          "messages.mission.quitted.agentsays": 133664,
+          "messages.mission.declined.agentsays": 133667,
+          "messages.mission.accept.charsays": 133668,
+          "messages.mission.extrainfo.body": 133660,
+          "messages.mission.accepted.agentsays": 133665,
+          "messages.mission.ask.charsays": 133670,
+          "messages.mission.briefing": 133661,
+          "messages.mission.completed.agentsays": 133666
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 2492,
+          "objectiveTypeID": 28828,
+          "objectiveQuantity": 1
+        },
+        "factionID": 500003,
+        "nameID": 56753
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 11679,
+      "data": {
+        "shipGroup": {
+          "shipGroupID": 8
+        },
+        "destinyServerBallClass": {
+          "classID": 20
+        },
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 23860,
+      "data": {
+        "destinyServerBallClass": {
+          "classID": 21
+        },
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 24904,
+      "data": {
+        "shipGroup": {
+          "shipGroupID": 8
+        },
+        "destinyServerBallClass": {
+          "classID": 20
+        },
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 26895,
+      "data": {
+        "destinyServerBallClass": {
+          "classID": 21
+        },
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 11679,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 50.0
+          },
+          {
+            "attributeID": 37,
+            "value": 520.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 2.734375
+          },
+          {
+            "attributeID": 79,
+            "value": 3500.0
+          },
+          {
+            "attributeID": 103,
+            "value": 0.0
+          },
+          {
+            "attributeID": 105,
+            "value": 0.0
+          },
+          {
+            "attributeID": 114,
+            "value": 0.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 3.0
+          },
+          {
+            "attributeID": 118,
+            "value": 2.0
+          },
+          {
+            "attributeID": 158,
+            "value": 1500.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.395
+          },
+          {
+            "attributeID": 192,
+            "value": 2.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 6.0
+          },
+          {
+            "attributeID": 209,
+            "value": 6.0
+          },
+          {
+            "attributeID": 210,
+            "value": 6.0
+          },
+          {
+            "attributeID": 211,
+            "value": 6.0
+          },
+          {
+            "attributeID": 245,
+            "value": 486.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0015
+          },
+          {
+            "attributeID": 263,
+            "value": 50.0
+          },
+          {
+            "attributeID": 265,
+            "value": 50.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 1.0
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 271,
+            "value": 1.0
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 500.0
+          },
+          {
+            "attributeID": 456,
+            "value": 1.0
+          },
+          {
+            "attributeID": 457,
+            "value": 2.0
+          },
+          {
+            "attributeID": 465,
+            "value": 1.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.4
+          },
+          {
+            "attributeID": 475,
+            "value": 6000.0
+          },
+          {
+            "attributeID": 476,
+            "value": 17000.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 220.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.025
+          },
+          {
+            "attributeID": 504,
+            "value": 0.0
+          },
+          {
+            "attributeID": 508,
+            "value": 260.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 542,
+            "value": 4.0
+          },
+          {
+            "attributeID": 552,
+            "value": 45.0
+          },
+          {
+            "attributeID": 563,
+            "value": 5.0
+          },
+          {
+            "attributeID": 620,
+            "value": 45.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.7
+          },
+          {
+            "attributeID": 1766,
+            "value": 25.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 50.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 23860,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 600.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 600.0
+          },
+          {
+            "attributeID": 265,
+            "value": 600.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 24904,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 200.0
+          },
+          {
+            "attributeID": 20,
+            "value": 0.0
+          },
+          {
+            "attributeID": 37,
+            "value": 440.0
+          },
+          {
+            "attributeID": 51,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 3.5
+          },
+          {
+            "attributeID": 103,
+            "value": 0.0
+          },
+          {
+            "attributeID": 114,
+            "value": 5.0
+          },
+          {
+            "attributeID": 118,
+            "value": 4.0
+          },
+          {
+            "attributeID": 158,
+            "value": 4000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.1
+          },
+          {
+            "attributeID": 192,
+            "value": 1.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 9.0
+          },
+          {
+            "attributeID": 217,
+            "value": 397.0
+          },
+          {
+            "attributeID": 245,
+            "value": 454.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 27500.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 225.0
+          },
+          {
+            "attributeID": 265,
+            "value": 250.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.93
+          },
+          {
+            "attributeID": 268,
+            "value": 0.63
+          },
+          {
+            "attributeID": 269,
+            "value": 0.73
+          },
+          {
+            "attributeID": 270,
+            "value": 0.83
+          },
+          {
+            "attributeID": 271,
+            "value": 0.93
+          },
+          {
+            "attributeID": 272,
+            "value": 0.63
+          },
+          {
+            "attributeID": 273,
+            "value": 0.73
+          },
+          {
+            "attributeID": 274,
+            "value": 0.83
+          },
+          {
+            "attributeID": 416,
+            "value": 11000.0
+          },
+          {
+            "attributeID": 456,
+            "value": -6.0
+          },
+          {
+            "attributeID": 457,
+            "value": 3.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.32
+          },
+          {
+            "attributeID": 475,
+            "value": 6975.0
+          },
+          {
+            "attributeID": 476,
+            "value": 27900.0
+          },
+          {
+            "attributeID": 479,
+            "value": 2000000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 140.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.0
+          },
+          {
+            "attributeID": 504,
+            "value": 0.0
+          },
+          {
+            "attributeID": 508,
+            "value": 220.0
+          },
+          {
+            "attributeID": 512,
+            "value": 0.0
+          },
+          {
+            "attributeID": 513,
+            "value": 0.0
+          },
+          {
+            "attributeID": 514,
+            "value": 0.0
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 36.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.00275
+          },
+          {
+            "attributeID": 563,
+            "value": 5.0
+          },
+          {
+            "attributeID": 564,
+            "value": 700.0
+          },
+          {
+            "attributeID": 580,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 581,
+            "value": 0.05
+          },
+          {
+            "attributeID": 582,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 583,
+            "value": 1.0
+          },
+          {
+            "attributeID": 620,
+            "value": 40.0
+          },
+          {
+            "attributeID": 630,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 631,
+            "value": 55.0
+          },
+          {
+            "attributeID": 665,
+            "value": 16500.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1009,
+            "value": 0.22
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.7
+          },
+          {
+            "attributeID": 1766,
+            "value": 25.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 50.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          },
+          {
+            "effectID": 2195,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 26895,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 251,
+            "value": 2.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 250.0
+          },
+          {
+            "attributeID": 265,
+            "value": 500.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 1.0
+          },
+          {
+            "attributeID": 457,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typelist",
+      "key": 376,
+      "data": {
+        "description": "Generated from dungeon type and group restrictions for dungeons [2492]",
+        "excludedTypeIDs": [],
+        "name": "Dungeon Ship Restrictions [2492]",
+        "includedCategoryIDs": [],
+        "includedTypeIDs": [],
+        "excludedGroupIDs": [],
+        "includedGroupIDs": [
+          25,
+          26,
+          28,
+          31,
+          237,
+          324,
+          358,
+          420,
+          541,
+          831,
+          832,
+          833,
+          834,
+          893,
+          894,
+          906,
+          963,
+          1283,
+          1305,
+          1527,
+          1534
+        ],
+        "excludedCategoryIDs": []
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 11679,
+      "data": {
+        "descriptionID": 80202,
+        "typeID": 11679,
+        "graphicID": 345,
+        "capacity": 220.0,
+        "raceID": 2,
+        "typeNameID": 68536,
+        "published": 0,
+        "radius": 39.0,
+        "volume": 17400.0,
+        "wreckTypeID": 26935,
+        "mass": 1200000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 818
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 23860,
+      "data": {
+        "descriptionID": 95412,
+        "typeID": 23860,
+        "graphicID": 1064,
+        "capacity": 10000.0,
+        "raceID": 4,
+        "typeNameID": 70389,
+        "published": 0,
+        "radius": 350.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 24904,
+      "data": {
+        "descriptionID": 81802,
+        "typeID": 24904,
+        "graphicID": 1733,
+        "capacity": 235.0,
+        "raceID": 4,
+        "typeNameID": 70615,
+        "published": 0,
+        "radius": 50.0,
+        "volume": 28600.0,
+        "wreckTypeID": 27052,
+        "mass": 2860000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 665
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 26895,
+      "data": {
+        "descriptionID": 95326,
+        "typeID": 26895,
+        "graphicID": 2520,
+        "capacity": 10000.0,
+        "typeNameID": 106920,
+        "published": 0,
+        "radius": 300.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28828,
+      "data": {
+        "descriptionID": 91234,
+        "typeID": 28828,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101037,
+        "iconID": 1192,
+        "published": 1,
+        "volume": 0.1,
+        "mass": 1.0,
+        "basePrice": 30.0,
+        "portionSize": 1,
+        "groupID": 314
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 4659,
+      "data": {
+        "factionID": 500003,
+        "hasStandingRewards": true,
+        "killMission": {
+          "dungeonID": 2492,
+          "objectiveQuantity": 1,
+          "objectiveTypeID": 28828
+        },
+        "messages": [
+          {
+            "_key": "messages.mission.accept.charsays",
+            "de": "Ich werde ihn mir schnappen.",
+            "en": "I'll catch him.",
+            "es": "Lo atraparé.",
+            "fr": "Je l'attraperai.",
+            "ja": "私が捕まえよう。",
+            "ko": "제가 잡죠.",
+            "ru": "Я его поймаю.",
+            "zh": "我会抓到他的。"
+          },
+          {
+            "_key": "messages.mission.accepted.agentsays",
+            "de": "Verschwenden Sie keine Zeit. Galin Famis macht sich schon aus dem Staub.",
+            "en": "Don't waste any time. Galin Famis is already getting away.",
+            "es": "No pierdas el tiempo. Galin Famis está cada vez más lejos.",
+            "fr": "Ne perdez pas de temps. Galin Famis est déjà en train de s'enfuir.",
+            "ja": "一刻も無駄にするなよ。ゲイリンフェイミスは既に逃亡している。",
+            "ko": "서두르세요. 갤린 파미스는 이미 도주 중입니다.",
+            "ru": "Не тратьте больше времени. Galin Famis уже спасается бегством.",
+            "zh": "一分钟也别浪费。加林·法米斯已经在逃跑途中了。"
+          },
+          {
+            "_key": "messages.mission.ask.charsays",
+            "de": "Meine Ohren sind offen und meine Lippen versiegelt.",
+            "en": "My ears are open and my lips are sealed.",
+            "es": "Te escucho. Seré una tumba.",
+            "fr": "Mes oreilles sont grandes ouvertes et mes lèvres sont scellées.",
+            "ja": "聞く耳は持っているが、何もしゃべるつもりはない。",
+            "ko": "알겠습니다. 절대 말하지 않도록 하죠.",
+            "ru": "Слушаю и молчу.",
+            "zh": "我耳听八方，嘴不漏风。"
+          },
+          {
+            "_key": "messages.mission.briefing",
+            "de": "Quafe hat heimlich einen neuen Softdrink namens Quafe Unleashed entwickelt, der, wie sie sagen, die gesamte Softdrink-Industrie revolutionieren wird. Aber vor nur ein paar Stunden wurde das Rezept für diesen Softdrink gestohlen. Sicherheitsaufzeichnungen belegen, dass eine Angestellter von Quafe, ein Amarr namens Galin Famis, die Station vor kurzem mit dem streng geheimen Rezept verlassen hat. Stellvertreter von Quafe glauben, dass er unterwegs ist und versucht das Rezept zu verkaufen oder es zu einem von Quafes Konkurrenten zu bringen und haben für die Wiederbeschaffung des Rezepts eine Belohnung ausgesetzt.<br><br> Die Regierung der Amarr hat sich zwar gegen diesen Akt von Corporation-Terrorismus ausgesprochen, jedoch bis jetzt keine öffentlichen Maßnahmen dagegen eingeleitet. Wir könnten groß punkten, wenn wir Famis finden. Wir haben ihn jetzt eine Weile verfolgen können und haben gerade erfahren, dass er sich momentan im {[location]dungeonLocationID.name} System aufhält. Ich werde die Koordinaten in Ihr NeoCom laden. Halten Sie ihn auf, bevor er sich mit seiner Kontaktperson treffen kann und holen Sie das Rezept zurück. <br><br> <font color = #EE3B3B>Wir erwarten nicht von Ihnen, dass Sie gleich in den Krieg ziehen, aber seien Sie darauf vorbereitet, ein paar harte Kerle zu treffen.</font>",
+            "en": "Quafe has been secretly developing a new soft drink called Quafe Unleashed that they say will revolutionize the entire soft drink industry. But only hours ago, the formula was stolen. Security records show that a Quafe employee, an Amarrian named Galin Famis, has just left the station with the top-secret formula in his possession. Quafe representatives believe that he might be on his way to try to sell or deliver the formula to one of Quafe's competitors, and have offered a reward for the recovery of the formula. <br><br>\nNow, the Amarr government has spoken out against this act of corporate terrorism, but so far they haven't taken any overt actions to deal with it. We could make big points if we could find Famis. We were able to track him for a while, and we've just heard that he's now in the {[location]dungeonLocationID.name} system. I'll upload the coordinates to your NeoCom. Stop him before he meets his contact, and bring back the formula. <br><br>\n<font color = #EE3B3B>We're not expecting you to go to war for this, but you should be prepared to meet some rough customers. </font>",
+            "es": "Quafe ha estado desarrollando en secreto un nuevo producto, Quafe Unleashed, que debería revolucionar la industria de los refrescos. La cosa es que, hace tan solo unas horas, han robado la fórmula. Según los registros de seguridad, Galin Famis, un empleado amarriano, ha abandonado la estación con la fórmula secreta en su poder. Los representantes de Quafe creen que podría intentar venderla o dársela a uno de sus competidores, de modo que ofrecen una buena retribución por recuperarla.<br><br>\n\nEl gobierno de Amarr se ha pronunciado contra este acto de terrorismo corporativo, pero hasta ahora no han tomado ninguna medida explícita para hacerle frente. Avanzaríamos mucho si encontrásemos a Famis. Hemos podido rastrearlo durante un rato, y parece que ahora se encuentra en el sistema {[location]dungeonLocationID.name}. Voy a subir las coordenadas a tu Neocom. Detenlo antes de que se reúna con su contacto y trae la fórmula de vuelta.<br><br>\n\n<font color = #EE3B3B>No esperamos una guerra sin cuartel tampoco, pero te las verás con clientes difíciles.</font>",
+            "fr": "Quafe a mis secrètement au point une nouvelle boisson gazeuse appelée Quafe Unleashed dont ils disent qu'elle va révolutionner l'industrie des boissons rafraîchissantes. Mais il y a à peine quelques heures la formule a été volée. Les enregistrements de sécurité montrent qu'un employé de Quafe, un Amarr du nom de Galin Famis, vient de quitter la station en emportant la formule top-secrète. Les représentants de Quafe pensent, que cet employé pourrait être en route pour essayer de revendre la formule à l'un de leurs concurrents, et ils ont offert une récompense pour récupérer la formule. <br><br>Le gouvernement amarr a fermement condamné cet acte de terrorisme industriel, mais jusqu'à présent, ils n'ont pris aucune mesure concrète. On pourrait gagner gros en trouvant Famis. Nous avons réussi à suivre sa trace pendant quelques temps et nous venons d'apprendre qu'il se trouve maintenant dans le système {[location]dungeonLocationID.name}. Je vais charger les coordonnées sur votre Neocom. Arrêtez-le avant qu'il ne rencontre son contact et ramenez la formule. <br><br> <font color = #EE3B3B>Nous ne pensons pas entrer en guerre à cause de cela, mais nous devons nous attendre à rencontrer une forte opposition. </font>",
+            "ja": "クァフェ社は、清涼飲料業界に革命をもたらすという触れ込みの、クァフェアンリーシュドという新しい清涼飲料を極秘に開発している。しかし、ほんの数時間前、その製法が盗まれた。セキュリティ記録によると、クァフェ社の従業員であるゲイリンフェイミスという名のアマー人が、最高機密の製法を持ってステーションを離れている。クァフェ社の代理人は、この男がクァフェ社の競合相手に製法を売るか、渡そうとしている可能性があると考えており、製法を取り戻すための懸賞金を出した。 <br><br>\n現在、アマー政府はこの企業テロ行為を非難しているが、これまでのところ表立った対応策はとっていない。フェイミスを見つけることができれば、大きなポイントを稼ぐことができる。我々はしばらく彼を追跡できていたし、新しい情報では、彼は現在、{[location]dungeonLocationID.name}システムにいるらしい。その位置座標を君のNeoComにアップロードする。彼が連絡人に会う前に捕らえ、製法を取り戻すのだ。 <br><br>\n<font color = #EE3B3B>君が争いに巻き込まれることはないだろうが、危険な客に会う準備はしておいた方がいい。</font>",
+            "ko": "그동안 퀘이프는 청량음료 산업에 혁명을 일으킬 퀘이프 언리시드라는 청량음료를 비밀리에 개발해왔습니다. 하지만 불과 몇 시간 전에, 해당 음료 제조법을 도난당하고 말았습니다. 보안 기록을 살펴보니 갤린 파미스라는 아마르인 퀘이프 직원이 일급 기밀 제조법을 들고 막 정거장을 떠난 것으로 확인되었습니다. 퀘이프 대표는 그가 퀘이프의 경쟁자에게 제조법을 팔아넘기거나 건네주려는 것으로 간주하고, 제조법을 되찾아오는 사람에게 보상을 주겠다고 했습니다.<br><br>현재, 아마르 정부가 이 모든 일을 코퍼레이션을 향한 테러 행위라 공표했지만 아직까진 이를 해결하기 위한 구체적인 행동을 보이고 있진 않습니다. 만약 우리가 파미스를 잡으면 상당한 점수를 딸 수 있을 겁니다. 그동안 그를 계속 추적했고, 놈은 지금 {[location]dungeonLocationID.name} 항성계에 있다는 정보를 입수했습니다. 당신 네오콤에 해당 좌표를 업로드하겠습니다. 그놈이 거래 상대를 만나지 못하게 막고, 제조법을 되찾아주십시오.<br><br><font color = #EE3B3B>대규모 전투가 벌어지지는 않겠지만, 다소 거친 고객을 만날지 모르니 준비해두는 게 좋을겁니다. </font>",
+            "ru": "Компания Quafe занимается секретной разработкой нового безалкогольного напитка под названием Quafe Unleashed, который, по их словам, перевернет всю отрасль. Но несколько часов назад формула напитка была похищена. Записи службы безопасности свидетельствуют, что сотрудник компании Quafe, уроженец Amarr по имени Galin Famis, только что покинул станцию, имея при себе секретную формулу. Представители компании Quafe считают, что он собирается продать формулу одному из конкурентов, и предложили награду за ее возвращение. <br><br>\nПравительство Amarr осудило этот акт корпоративного терроризма, но до сих пор они не предприняли никаких действий. Если мы найдем Famis, это будет большая удача. Мы смогли устроить слежку за ним и знаем, что в настоящий момент он находится в системе {[location]dungeonLocationID.name}. Я загружу координаты в ваш NeoCom. Перехватите его до того, как он встретится с сообщником, и верните формулу. <br><br><font color = #EE3B3B>Вряд ли вам придется воевать по-настоящему, но приготовьтесь к тому, что придется встретиться с серьёзными людьми. </font>",
+            "zh": "回到主题， 酷菲一直在秘密研制一种叫做“酷菲劲量”的新软饮料，传说这种饮料将会给整个饮料业带来巨变。但就在几小时前，饮料的配方失窃了。安全记录表明，一个酷菲的雇员-名叫加林.法米斯的艾玛人刚带着绝密配方离开空间站。酷菲方面代表认为，他可能会设法出售配方或将其交给酷菲的竞争对手，酷菲方面已经提供悬赏追回失窃的配方。<br><br>现在， 艾玛政府已表示反对这种企业恐怖主义行为，但到目前为止，他们没有采取任何相应的公开行动。如果我们能找到法米斯我们就可以弄出点大动静儿了。我们追踪了他一个段时间，刚收到消息，他在{[location]dungeonLocationID.name} 恒星系。我已经把任务的详细情况上传到你控制边栏中的日志上了。在他和别人取得联络之前阻止他，并带回配方。<br><br><font color = #EE3B3B> 我们不希望你因此卷入战争，但是你要做好准备，可能会遇到很棘手的对手。</font>"
+          },
+          {
+            "_key": "messages.mission.complete.charsays",
+            "de": "Ich habe das Rezept hier.",
+            "en": "I have the formula right here.",
+            "es": "He aquí la fórmula.",
+            "fr": "J'ai la formule ici avec moi.",
+            "ja": "ここに製法がある。",
+            "ko": "제조법을 확보했습니다.",
+            "ru": "Вот формула.",
+            "zh": "配方就在我这里。"
+          },
+          {
+            "_key": "messages.mission.completed.agentsays",
+            "de": "Gute Arbeit. Aber ich frage mich, warum das Rezept diese psychotrope Droge enthält...? <br><br> Hm, naja, auch egal. Manchmal ist es besser, keine Ahnung zu haben.",
+            "en": "Nice work. But I wonder why the formula has this psychotropic drug in it...? <br><br>\nHm. Well, never mind. Sometimes it's best not to know.",
+            "es": "Buen trabajo. Pero me pregunto por qué la fórmula contiene esta sustancia psicotrópica...<br><br>\n¡Hum! Bueno, da igual. A veces es mejor no saberlo.",
+            "fr": "Joli travail. Mais je me demande pourquoi ils ont ajouté cette drogue psychotrope dans la formule ? <br><br>Mmm... Mais, peu importe... Parfois il vaut mieux ne pas savoir.",
+            "ja": "上出来だ。しかし、なぜ製法に向精神薬が含まれているのだ...? <br><br>\nふむ。まあ、気にしないことにしよう。知らない方がいい場合もある。",
+            "ko": "수고했습니다. 그나저나 왜 제조법에 항정신성 약물이 들어 있는 걸까요...?<br><br>흠, 됐습니다. 모르는 게 약일 때도 있는 법이죠.",
+            "ru": "Хорошая работа. Интересно, почему в формуле напитка был психотропный наркотик...? <br><br>\nХмм. Впрочем, не важно. Меньше знаешь — крепче спишь.",
+            "zh": "干得不错。但我不明白，为什么配方里含有这种神经药物……？<br><br>嗯。唉，算了。有时候还是什么都不知道为上策。"
+          },
+          {
+            "_key": "messages.mission.declined.agentsays",
+            "de": "Verdammt! Ich hoffe, ich kann noch jemand anderen finden, der das so kurzfristig erledigen kann.",
+            "en": "Damn! I hope I can find someone else to handle this on such short notice.",
+            "es": "¡Mierda! Espero encontrar a otra persona que pueda ocuparse con tan poca antelación.",
+            "fr": "Merde ! J'espère que je pourrai trouver quelqu'un d'autre rapidement pour s'en occuper.",
+            "ja": "くそ!急な要請でもこの件を処理できる人物が他に見つかるといいのだが。",
+            "ko": "제길! 급하게 다른 사람을 구할 수 있길 바라야죠.",
+            "ru": "Черт!  Надеюсь, я успею найти кого-нибудь за такой короткий срок, чтобы заняться этим делом.",
+            "zh": "可恶！时间这么紧促，我真希望能找到别人来处理这事。"
+          },
+          {
+            "_key": "messages.mission.extrainfo.body",
+            "de": "Um zu einem Ort zu warpen, den Sie für eine Mission anfliegen müssen, klicken Sie, sobald Sie sich in dem Sonnensystem befinden in dem dieser Ort gelegen ist, mit der rechten Maustaste irgendwo in den Weltraum. In dem Drop-Down Menü, welches sich dann öffnet, finden Sie dann eine Option, mit der Sie zu der Mission warpen können.",
+            "en": "To warp to a mission's location once you've arrived in its star system, simply right-click anywhere in open space. In the drop-down menu that appears, you will find an option to warp to the mission.",
+            "es": "Para viajar en warp hacia la ubicación de una misión al llegar a su sistema estelar, haz clic derecho en cualquier parte del espacio abierto. En el menú desplegable que aparece, verás una opción para viajar en warp hacia la misión.",
+            "fr": "Cliquez simplement avec le bouton droit de la souris n'importe où dans l'espace pour warper jusqu'à l'emplacement d'une mission une fois que vous êtes {[character]player.gender -> \"arrivé\", \"arrivée\"} dans son système solaire. Dans le menu déroulant qui s'affiche, vous trouverez une option permettant de warper jusqu'à la mission.",
+            "ja": "ミッションのロケーションにワープするには、そのシステムに到着した後、何も表示されていない部分を右クリックするんだ。表示されるドロップダウンメニューに、ミッションにワープするオプションがある。",
+            "ko": "항성계에 도착한 이후 미션 위치로 워프하려면 비어있는 공간 아무 곳에나 우클릭하십시오. 드롭다운 메뉴에 미션 위치로 워프하는 선택지가 있습니다.",
+            "ru": "Чтобы прибыть на место задания, щелкните правой кнопкой мыши в любом месте открытого пространства после прибытия в нужную звездную систему. В контекстном меню вы найдете команду, позволяющую перейти в варп-режим к месту начала задания.",
+            "zh": "到达某个任务所在星系之后，要跃迁到这个任务的位置，只需在开放空间的任意位置右击鼠标。在出现的下拉窗口中，你会发现一个可以跃迁到任务地点的选项。"
+          },
+          {
+            "_key": "messages.mission.extrainfo.header",
+            "de": "Hilfreiche Tipps",
+            "en": "Helpful Hint",
+            "es": "Indicación útil",
+            "fr": "Conseil utile",
+            "ja": "ヒント",
+            "ko": "힌트",
+            "ru": "Полезная подсказка",
+            "zh": "友情提示"
+          },
+          {
+            "_key": "messages.mission.offered.agentsays",
+            "de": "Ich habe gerade einen Notruf von einem Mitglied der Quafe Corporation erhalten. Vielleicht haben Sie schon von Quafe, dem größten Softdrink-Hersteller der Galaxie, gehört? Aufgrund der Hilfe von Quafe bei der Auflösung des Girani-Fa Vorfalls ist deren politische Macht und Präsenz innerhalb des Imperiums gewaltig gewachsen. <br><br> Wie dem auch sei, Quafe hat heimlich einen neuen Softdrink namens Quafe Unleashed entwickelt, der, wie sie sagen, die gesamte Softdrink-Industrie revolutionieren wird. Aber vor nur ein paar Stunden wurde das Rezept für diesen Softdrink gestohlen. Sicherheitsaufzeichnungen belegen, dass eine Angestellter von Quafe, ein Amarr namens Galin Famis, die Station vor kurzem mit dem streng geheimen Rezept verlassen hat. Repräsentanten von Quafe glauben, dass er unterwegs ist und versucht, das Rezept zu verkaufen oder es zu einem von Quafes Konkurrenten zu bringen, und haben für die Wiederbeschaffung des Rezepts eine Belohnung ausgesetzt.<br><br> Die Regierung der Amarr hat sich zwar gegen diesen Akt von Corporation-Terrorismus ausgesprochen, jedoch bis jetzt keine öffentlichen Maßnahmen dagegen eingeleitet. Wir könnten groß punkten, wenn wir Famis finden. Wir haben ihn jetzt eine Weile verfolgen können und gerade erfahren, dass er sich momentan im {[location]dungeonLocationID.name} System aufhält. Ich werde die Koordinaten in Ihr NeoCom laden. Halten Sie ihn auf, bevor er sich mit seiner Kontaktperson treffen kann, und holen Sie das Rezept zurück. <br><br> Oh, und behalten Sie das ja für sich. Quafe möchte nicht, dass jemand überhaupt von der Existenz dieses Rezepts weiß.",
+            "en": "I just received an emergency communication from an insider in the Quafe Corporation. Perhaps you've heard of them, the single biggest soft drink manufacturer in the galaxy? Thanks to Quafe's assistance in resolving the Girani-Fa incident, their presence and political clout within the Empire has grown tremendously. <br><br>\nAnyway, Quafe has been secretly developing a new soft drink called Quafe Unleashed that they say will revolutionize the entire soft drink industry. But only hours ago, the formula was stolen. Security records show that a Quafe employee, an Amarrian named Galin Famis, has just left the station with the top-secret formula in his possession. Quafe representatives believe that he might be on his way to try to sell or deliver the formula to one of Quafe's competitors, and have offered a reward for the recovery of the formula. <br><br>\nNow, the Amarr government has spoken out against this act of corporate terrorism, but so far they haven't taken any overt actions to deal with it. We could make big points if we could find Famis. We were able to track him for a while, and we've just heard that he's now in the {[location]dungeonLocationID.name} system. I'll upload the coordinates to your NeoCom. Stop him before he meets his contact, and bring back the formula. <br><br>\nOh, and make sure you keep this to yourself. Quafe doesn't want it to get out that this formula even exists.",
+            "es": "Acabo de recibir una comunicación de emergencia de un miembro de la corporación Quafe. Igual te suena; es el mayor fabricante de refrescos de toda la galaxia. Gracias a la ayuda de Quafe en la resolución del incidente de Girani-Fa, su presencia e influencia política dentro del Imperio ha crecido enormemente.<br><br>\n\nBueno, pues Quafe ha estado desarrollando en secreto un nuevo producto, Quafe Unleashed, que debería revolucionar la industria de los refrescos. La cosa es que, hace tan solo unas horas, han robado la fórmula. Según los registros de seguridad, Galin Famis, un empleado amarriano, ha abandonado la estación con la fórmula secreta en su poder. Los representantes de Quafe creen que podría intentar venderla o dársela a uno de sus competidores, de modo que ofrecen una buena retribución por recuperarla.<br><br>\n\nEl gobierno de Amarr se ha pronunciado contra este acto de terrorismo corporativo, pero hasta ahora no han tomado ninguna medida explícita para hacerle frente. Avanzaríamos mucho si encontrásemos a Famis. Hemos podido rastrearlo durante un rato, y parece que ahora se encuentra en el sistema {[location]dungeonLocationID.name}. Voy a subir las coordenadas a tu Neocom. Detenlo antes de que se reúna con su contacto y trae la fórmula de vuelta.<br><br>\n\nAh, y no te vayas de la lengua. Quafe no quiere que se sepa que la fórmula existe siquiera.",
+            "fr": "Je viens de recevoir un appel d'urgence de l'un de mes contacts au sein de la Quafe Corporation. Peut-être avez-vous entendu parler d'eux ? Ce sont les plus grands fabricants de boissons rafraîchissantes de la galaxie. C'est le rôle qu'ils ont joué dans la résolution de l'incident Girani-Fa qui leur a permis d'étendre énormément leur présence et leur influence politique au sein de l'Empire. <br><br>Quoi qu'il en soit, Quafe a mis secrètement au point une nouvelle boisson gazeuse appelée Quafe Unleashed dont ils disent qu'elle va révolutionner l'industrie des boissons rafraîchissantes. Mais il y a à peine quelques heures la formule a été volée. Les enregistrements de sécurité montrent qu'un employé de Quafe, un Amarr du nom de Galin Famis, vient de quitter la station en emportant la formule top-secrète. Les représentants de Quafe pensent, que cet employé pourrait être en route pour essayer de revendre la formule à l'un de leurs concurrents, et ils ont offert une récompense pour récupérer la formule. <br><br>Le gouvernement amarr a fermement condamné cet acte de terrorisme industriel, mais jusqu'à présent, ils n'ont pris aucune mesure concrète. On pourrait gagner gros en trouvant Famis. Nous avons réussi à suivre sa trace pendant quelques temps et nous venons d'apprendre qu'il se trouve maintenant dans le système {[location]dungeonLocationID.name}. Je vais charger les coordonnées sur votre Neocom. Arrêtez-le avant qu'il ne rencontre son contact et ramenez la formule. <br><br>Oh, et n'en parlez à personne. Quafe ne veut pas que l'existence même de cette formule soit révélée.",
+            "ja": "クァフェコーポレーションの内部の人間から、緊急通信を受信した。銀河系最大の清涼飲料製造業者である同社のことは、聞いたことがあるだろう?ジラニファ事件の解決に手を貸したことで、帝国内でのクァフェ社の存在と政治的影響力は飛躍的に増大した。 <br><br>\nとにかく、クァフェ社は、清涼飲料業界に革命をもたらすという触れ込みの、クァフェアンリーシュドという新しい清涼飲料を極秘に開発している。しかし、ほんの数時間前、その製法が盗まれた。セキュリティ記録によると、クァフェ社の従業員であるゲイリンフェイミスという名のアマー人が、最高機密の製法を持ってステーションを離れている。クァフェ社の代理人は、この男がクァフェ社の競合相手に製法を売るか、渡そうとしている可能性があると考えており、製法を取り戻すための懸賞金を出した。 <br><br>\n現在、アマー政府はこの企業テロ行為を非難しているが、これまでのところ表立った対応策はとっていない。フェイミスを見つけることができれば、大きなポイントを稼ぐことができる。我々はしばらく彼を追跡できていたし、新しい情報では、彼は現在、{[location]dungeonLocationID.name}システムにいるらしい。その位置座標を君のNeoComにアップロードする。彼が連絡人に会う前に捕らえ、製法を取り戻すのだ。 <br><br>\nそれから、このことは他言するな。クァフェ社は、この製法の存在すら知られたくないのだ。",
+            "ko": "방금 퀘이프 코퍼레이션 내부자에게서 긴급 통신을 받았습니다. 당신도 퀘이프에 관해 들어본 적 있을 겁니다. 은하계에서 가장 크고 유일한 청량음료 제조사 말입니다. 퀘이프는 기라니-파 사건을 해결할 수 있도록 지원해줘서 제국에서의 존재감과 정치적 입지가 엄청나게 커졌죠.<br><br>아무튼, 그동안 퀘이프는 청량음료 산업에 혁명을 일으킬 퀘이프 언리시드라는 청량음료를 비밀리에 개발해왔습니다. 하지만 불과 몇 시간 전에, 음료 제조법을 도난당했습니다. 보안 기록을 살펴보니 갤린 파미스라는 아마르인 퀘이프 직원이 일급 기밀 제조법을 들고 막 정거장을 떠난 것으로 확인되었습니다. 퀘이프 대표는 그가 퀘이프의 경쟁자에게 제조법을 팔아넘기거나 건네주려는 것으로 간주하고, 제조법을 되찾아오는 사람에게 보상을 주겠다고 했습니다.<br><br>현재, 아마르 정부가 이 모든 일을 코퍼레이션을 향한 테러 행위라 공표했지만 아직까진 이를 해결하기 위한 구체적인 행동을 보이고 있진 않습니다. 만약 우리가 파미스를 잡으면 상당한 점수를 딸 수 있을 겁니다. 그동안 그를 계속 추적했고, 놈은 지금 {[location]dungeonLocationID.name} 항성계에 있다는 정보를 입수했습니다. 당신 네오콤에 해당 좌표를 업로드하겠습니다. 그놈이 거래 상대를 만나지 못하게 막고, 제조법을 되찾아주십시오.<br><br>아, 그리고 이번 일은 비밀로 하세요. 퀘이프는 제조법이 존재한다는 사실을 숨기고 싶어하거든요.",
+            "ru": "Я только что получил экстренное сообщение от нашего агента в корпорации Quafe. Вероятно, вы о них слышали? Это крупнейший производитель прохладительных напитков в галактике. Благодаря участию корпорации Quafe в разрешении ситуации с Girani-Fa, её политическая сила в империи значительно возросла. <br><br>\nКак бы то ни было, компания Quafe занимается секретной разработкой нового безалкогольного напитка под названием Quafe Unleashed, который, по их словам, перевернет всю отрасль. Но несколько часов назад формула напитка была похищена. Записи службы безопасности свидетельствуют, что сотрудник компании Quafe, уроженец Amarr по имени Galin Famis, только что покинул станцию, имея при себе секретную формулу. Представители компании Quafe считают, что он собирается продать формулу одному из конкурентов, и предложили награду за ее возвращение. <br><br>\nПравительство Amarr осудило этот акт корпоративного терроризма, но до сих пор они не предприняли никаких действий. Если мы найдем Famis, это будет большая удача. Мы смогли устроить слежку за ним и знаем, что в настоящий момент он находится в системе {[location]dungeonLocationID.name}. Я загружу координаты в ваш NeoCom. Перехватите его до того, как он встретится с сообщником, и верните формулу. <br><br>\nДа, и помалкивайте об этом. Корпорации Quafe будет крайне нежелательно, если кто-нибудь узнает о том, что такая формула вообще существует.",
+            "zh": "我刚收到了一个来自酷菲公司的紧急幕后消息。这个公司是银河系最大的软饮料制造商，你也听说过吧？由于他们协助解决了盖拉尼法事件，他们在帝国中的地位和政治影响力日益壮大。<br><br>回到主题， 酷菲一直在秘密研制一种叫做“酷菲劲量”的新软饮料，传说这种饮料将会给整个饮料业带来巨变。但就在几小时前，饮料的配方失窃了。安全记录表明，一个酷菲的雇员-名叫加林.法米斯的艾玛人刚带着绝密配方离开空间站。酷菲方面代表认为，他可能会设法出售配方或将其交给酷菲的竞争对手，酷菲方面已经提供悬赏追回失窃的配方。<br><br>现在，艾玛政府已表示反对这种企业恐怖主义行为，但到目前为止，他们没有采取任何相应的公开行动。如果我们能找到法米斯我们就可以弄出点大动静儿了。我们追踪了他一个段时间，刚收到消息，他在{[location]dungeonLocationID.name}恒星系。我已经把任务的详细情况上传到你的控制边栏中的日志上了。在他和别人取得联络之前阻止他，并带回配方。<br><br>哦，对了，你还要保证对此守口如瓶。 酷菲不希望外界知道配方的存在。"
+          },
+          {
+            "_key": "messages.mission.quitted.agentsays",
+            "de": "Vielleicht beim nächsten Mal. Sind Sie sicher, dass Sie bereit dazu sind, ein Schiff zu fliegen? Möglicherweise würden Sie als Sklave bessere Dienste leisten.",
+            "en": "Maybe next time. Are you sure you're ready to be a ship commander? Perhaps you'd be best among the slaves.",
+            "es": "La próxima vez será. ¿Seguro que quieres ser comandante? Igual te iría mejor entre los esclavos.",
+            "fr": "La prochaine fois peut-être. Vous êtes {[character]player.gender -> \"sûr d'être prêt\", \"sûre d'être prête\"} à commander un vaisseau ? Vous seriez peut-être mieux avec les esclaves.",
+            "ja": "また次の機会にでも。船の司令官になる準備はできているか?おそらく奴隷の中では君が一番だろう。",
+            "ko": "다음 번에는요. 당신에게 정말 함장 자질이 있는지 모르겠군요. 노예가 어울릴 것 같은데요.",
+            "ru": "Может в следующий раз. Вы уверены, что готовы управлять кораблём? По-моему, ваше место среди рабов.",
+            "zh": "也许下次吧。你确定做好担当舰船指挥官的准备了？也许你最好还是和劳工呆在一起。"
+          }
+        ],
+        "name": {
+          "de": "Krieg der Softdrinks",
+          "en": "Soft Drink Wars",
+          "es": "Guerra de refrescos",
+          "fr": "La guerre des sodas",
+          "ja": "清涼飲料戦争",
+          "ko": "탄산음료 전쟁",
+          "ru": "Войны за лимонад (Soft Drink Wars)",
+          "zh": "软饮料战争"
+        }
+      }
+    },
     {
       "dataset": "client/agentsinspace",
       "key": 3018480,

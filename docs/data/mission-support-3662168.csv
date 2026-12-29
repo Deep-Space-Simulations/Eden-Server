@@ -1765,7 +1765,7 @@ missionId,name,template,status,reason
 3412,Cleaning House,BasicKillMission,blocked,Requires level-five encounter policy
 3413,Cleaning House,BasicKillMission,blocked,Requires level-five encounter policy
 4582,Vermin Extermination,GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
-4659,Soft Drink Wars,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+4659,Soft Drink Wars,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 4661,Soft Drink Wars,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 4662,Soft Drink Wars,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 4663,Soft Drink Wars,BasicKillMission,blocked,Requires verified NPC roster and objective scripts

@@ -2,13 +2,14 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **996 definitions**. That includes **155 combat encounters, 196 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **997 definitions**. That includes **156 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,896** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,895** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
-Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
+Unless a mission specifies a different bonus, ordinary offers with a base ISK reward include a timed bonus of
+**50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
 See [timed bonus rules and validation](protocol/agents.md#timed-mission-bonuses--november-14-2026).
 To quit an accepted ordinary or storyline mission, return to the issuing agent and confirm **Quit Mission**.
@@ -96,8 +97,13 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 
 ## Combat content
 
+For [Soft Drink Wars](protocol/agents.md#soft-drink-wars), clear the gate guards, follow Galin Famis and recover
+the formula from the separate cargo container. Lenau Ganeme sends pilots from Ami to Bridi. The offer pays
+69,000 ISK and 80 LP with a 62,000 ISK bonus for returning within two hours at default reward settings.
+
 | Family | Admitted variants | Definitions |
 | --- | --- | --- |
+| Soft Drink Wars | Amarr level 1 | 1 |
 | Avenge a Fallen Comrade | Angel level 1 (two templates), Guristas level 2, Serpentis level 2 (two templates), DED levels 1–2 (two templates each) | 9 |
 | Retribution | Angel, Guristas, Sansha (two templates) and Serpentis (two templates); level 3 | 6 |
 | Angel Cartel Spies | Levels 1–4 | 4 |

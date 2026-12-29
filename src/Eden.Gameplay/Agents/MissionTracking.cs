@@ -54,6 +54,7 @@ public static class MissionTrackingRules
     public const int HabitatRoom = 13856;
     public const int HabitatName = 149223;
     public const int ThreatFromAfarAmarr = 2232;
+    public const int SoftDrinkWarsAmarr = 4659;
     public const int AngelOfMercyAmarr = 15107;
 
     // Build 3662168, Amarr Soldier of Fortune part 3, client objective chain 33.
@@ -67,7 +68,8 @@ public static class MissionTrackingRules
     public static bool IsModuleLesson(int missionId) => missionId is UndividedAttentionAmarr or FriendInNeedAmarr;
 
     // The Swap (Soldier of Fortune, part 1) uses objective chain 33 in all four empires.
-    public static bool TracksEntranceGate(int missionId) => missionId is BloodHabitat or 15102 or 15103 or 15104 or 15105;
+    public static bool TracksEntranceGate(int missionId) =>
+        missionId is BloodHabitat or SoftDrinkWarsAmarr or 15102 or 15103 or 15104 or 15105;
 
     // Build 3662168, Enforcer part 10, mission graph 344 and objective chain 32.
     public static bool IsCashFlowFinale(int missionId) => missionId is 3149 or 3150 or 3151 or 3152;
@@ -306,6 +308,14 @@ public static class MissionTrackingRules
         bool atIssuer = offer.Agent.Space is { } issuer
             ? FixedAgentRules.InRange(issuer, systemId, position)
             : position is null && stationId == offer.Agent.StationId;
+        if (offer.MissionId == SoftDrinkWarsAmarr && fetch is not null && returnLoot is not null)
+        {
+            var step =
+                offer.ObjectiveComplete ? (atIssuer ? complete : returnLoot)
+                : inDungeon || offer.CombatComplete ? fetch
+                : travel;
+            return new(step, [travel, fetch, returnLoot, complete], inDungeon);
+        }
         MissionTrackerObjective active = offer.ObjectiveComplete
             ? returnLoot is not null && !atIssuer
                 ? returnLoot
