@@ -36,7 +36,12 @@ def export(catalog, output, career=False):
         return value
 
     read('client/typelist', 459)  # Native ship-list expansion used by gate restriction tests.
-    for aid in sorted({aid for m in content['missions'] for aid in m.get('fixedAgentIds', [])}):
+    agents = {aid for m in content['missions'] for aid in m.get('fixedAgentIds', [])}
+    if career:
+        # Rulie Isoryn introduces dungeon 4082 through her normal agent portrait and station header.
+        agents.add(3015787)
+        pending.add(32348)
+    for aid in sorted(agents):
         npc = read('client/npccharacters', aid)
         read('client/localization_fsd_en-us', npc['nameID'])
         corporations.add(npc['corporationID'])

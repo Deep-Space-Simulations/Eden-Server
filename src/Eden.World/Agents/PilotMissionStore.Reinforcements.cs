@@ -48,6 +48,10 @@ internal sealed partial class PilotMissionStore
             {
                 world.Remove(row);
             }
+            else if (mission.MissionId == MissionTrackingRules.FriendInNeedAmarr && mission.ObjectiveComplete)
+            {
+                AdvanceRescueDeparture(world, mission, row, now);
+            }
             else if (!Expire(world, catalog, mission, now))
             {
                 SettleReinforcement(world, catalog, mission, MissionCatalog.Find(catalog, mission.MissionId), row, now);

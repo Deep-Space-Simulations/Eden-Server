@@ -1067,7 +1067,19 @@ def extend(db, missions, group):
 
     # Independently bind the report facts to the pinned catalog. The evejs packs
     # select these reports but label their generic kill-all completion provisional.
-    # These variants have no reported reinforcement triggers; other variants stay blocked.
+    # Observed gameplay: first loss in each initial group brings four guards at that group's anchor.
+    follower = 'Corpii Follower'
+    anchors = [(583516, 4, 56570), (583532, 2, 48544)]
+    encounter(1183, 500012, 'Avenge_a_Fallen_Comrade_(Blood_Raiders)_(Level_1)', 193283,
+              [group(follower, count, distance, required=False, anchorObjectId=anchor)
+               for anchor, count, distance in anchors], 583518, habitat=True)
+    blood_habitat = missions[-1]
+    blood_habitat['sourceRevision'] += '; Observed gameplay, observed roster and reinforcements'
+    for index, (anchor, _, distance) in enumerate(anchors):
+        blood_habitat['waves'].append(dict(
+            roomId=blood_habitat['waves'][0]['roomId'], trigger='NpcDestroyed',
+            deathTrigger=dict(sourceWave=0, sourceGroup=index, npcTypeId=0),
+            groups=[group(follower, 4, distance, required=False, anchorObjectId=anchor)]))
     for mid, entry in [(1180, 55664), (1181, 55688)]:
         encounter(mid, 500011, 'Avenge_a_Fallen_Comrade_(Angel_Cartel)_(Level_1)', 209636,
                   [group('Gistii Hijacker', 2, 2000, required=False),

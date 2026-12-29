@@ -200,6 +200,9 @@ public enum WalletEntryType
     // Build 3662168 appConst.refProjectPayouts.
     CorporationProjectPayout = 170,
     BountyPrizeCorporationTax = 92,
+
+    // Build 3662168 appConst.refCorporationTaxAgentBonusRewards.
+    AgentBonusCorporationTax = 94,
     CorporationRegistration = 39,
 
     // Build 3662168 appConst.refAllianceRegistrationFee and refAllianceMaintainanceFee.

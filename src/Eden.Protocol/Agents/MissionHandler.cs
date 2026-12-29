@@ -33,6 +33,9 @@ internal sealed partial class MissionHandler(
     // Build 3662168 UI/Agents/DefaultMessages/MissionCanOnlyAcceptInPresence.
     private const int AcceptInPersonMessage = 236712;
 
+    // Build 3662168 UI/Agents/DefaultMessages/NoMission2.
+    private const int NoMissionMessage = 236799;
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -92,6 +95,7 @@ internal sealed partial class MissionHandler(
             {
                 throw new InvalidDataException("Unknown bound NPC agent.");
             }
+            bool storyline = IsStorylineAgent(agent);
             if (method == "GetMyJournalDetails" && args.Length == 0)
             {
                 return new MissionJournal(missions.Journal(pilotId, agentId), research.Research(pilotId, agentId));
@@ -252,6 +256,11 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Use the action from the current mission offer.");
                 }
+                if (storyline && instanceId == 0 && operation is MissionAction.Request or MissionAction.View)
+                {
+                    // Storyline offers are issued by mission progress. Opening the conversation only reads them.
+                    return Conversation(pilotId, agent, missions.Current(pilotId, agentId), "");
+                }
                 if (
                     operation == MissionAction.Accept
                     && agent.Type == AgentType.EpicArc
@@ -341,7 +350,7 @@ internal sealed partial class MissionHandler(
                     throw new InvalidDataException("Read mission objectives without positional arguments.");
                 }
                 var objective = MissionFor((long?)keywords?.GetValueOrDefault("charID") ?? pilotId);
-                return objective is null
+                return objective is null || storyline && !HasActiveOffer(objective)
                     ? BlueEmpty.Dictionary
                     : new MissionObjectives(objective, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
@@ -383,10 +392,17 @@ internal sealed partial class MissionHandler(
                 }
                 return new PilotCallResult.Failure("Choose a mission this agent issued to you.");
             }
+            if (method == "GetStandingGainsForMission" && args is [null])
+            {
+                // OldMissionController passes None when MissionGiver updates a conversation without a mission.
+                return BlueEmpty.IndexedDictionary;
+            }
             var offer = missions.Current(pilotId, agentId);
             if (method == "GetMissionBriefingInfo" && args.Length == 0)
             {
-                return offer is null ? PilotCallResult.None : new MissionBriefing(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+                return offer is null || storyline && !HasActiveOffer(offer)
+                    ? PilotCallResult.None
+                    : new MissionBriefing(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
             if (method == "GetStandingGainsForMission" && args is [long missionId] && offer?.MissionId == missionId)
             {
@@ -535,8 +551,13 @@ internal sealed partial class MissionHandler(
     private MissionConversation Conversation(long pilotId, CatalogAgent agent, MissionOffer? offer, string action, string? greeting = null)
     {
         bool epic = agent.Type == AgentType.EpicArc;
-        bool eventWithoutActiveMission =
-            agent.Type == AgentType.Event && offer?.State is not (MissionState.Offered or MissionState.Accepted);
+        bool active = HasActiveOffer(offer);
+        bool storylineWithoutOffer = IsStorylineAgent(agent) && !active;
+        if (storylineWithoutOffer && action.Length == 0)
+        {
+            return new(null, "", "") { SuppressRequest = true, AgentMessageId = NoMissionMessage };
+        }
+        bool eventWithoutActiveMission = agent.Type == AgentType.Event && !active;
         bool gated = epic || agent.Type == AgentType.Career || eventWithoutActiveMission;
         var access = gated || greeting is null ? missions.Access(pilotId, agent.Id) : null;
         long? replayDelay =
@@ -545,7 +566,7 @@ internal sealed partial class MissionHandler(
                 : null;
         return new(offer, action, greeting ?? access!.Reason)
         {
-            SuppressRequest = gated && access?.Allowed == false,
+            SuppressRequest = storylineWithoutOffer || gated && access?.Allowed == false,
             ReplayDelay = replayDelay is > 0 ? replayDelay : null,
             EpicChoices =
                 epic && offer is { Kind: MissionKind.Choice, State: MissionState.Accepted }
@@ -553,6 +574,10 @@ internal sealed partial class MissionHandler(
                     : [],
         };
     }
+
+    private static bool IsStorylineAgent(CatalogAgent agent) => agent.Type is AgentType.GenericStoryline or AgentType.Storyline;
+
+    private static bool HasActiveOffer(MissionOffer? offer) => offer?.State is MissionState.Offered or MissionState.Accepted;
 
     private MissionConversation ParagonCooldown(MissionOffer? offer, long replayAt) =>
         new(offer, "", "IRIS is on cooldown.") { ReplayDelay = Math.Max(1, replayAt - clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()) };

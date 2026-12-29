@@ -23,6 +23,14 @@ internal static class InventoryChangesWire
         InventoryChange change,
         bool beforeFlight = false,
         bool qaVoidCargo = false
+    ) => NotifyItemChange(context, change, beforeFlight, qaVoidCargo, notifyItemsChanged: false);
+
+    internal static void NotifyItemChange(
+        PilotCallContext context,
+        InventoryChange change,
+        bool beforeFlight,
+        bool qaVoidCargo,
+        bool notifyItemsChanged
     )
     {
         if (qaVoidCargo)
@@ -97,7 +105,8 @@ internal static class InventoryChangesWire
                 old[InventoryColumn.StackSize] = previous.Quantity;
             }
         }
-        var notification = new ItemChanged(InventoryRow.From(item), old);
+        var row = InventoryRow.From(item);
+        PilotNotification notification = notifyItemsChanged ? new InventoryItemsChanged(row, old) : new ItemChanged(row, old);
         if (beforeFlight)
         {
             context.NotificationsBeforeFlight.Add(notification);

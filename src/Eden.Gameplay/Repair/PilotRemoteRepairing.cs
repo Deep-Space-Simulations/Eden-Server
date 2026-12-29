@@ -47,6 +47,7 @@ public sealed record RemoteRepairCycle(
 )
 {
     public bool CareerTarget { get; init; }
+    public bool RepeatCareerRepair { get; init; }
 }
 
 public sealed record RemoteRepairActivation(RemoteRepairCycle Cycle, double Capacitor, Magazine? Magazine = null);

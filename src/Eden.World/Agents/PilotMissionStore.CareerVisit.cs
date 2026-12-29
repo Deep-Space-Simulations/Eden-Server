@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Eden.Data.Catalog.Agents;
 using Eden.Data.World.Agents;
 using Eden.Gameplay.Agents;
@@ -9,12 +10,21 @@ namespace Eden.World.Agents;
 
 internal sealed partial class PilotMissionStore
 {
+    // Cash Flow 4 keeps the gate dangerous while the pilot aligns to leave.
+    private readonly ConcurrentDictionary<long, long> _nextGatePulse = new();
+
+    private static MissionVisitPoint SmugglerHazard(StaticSpaceObject gate)
+    {
+        const double surfaceRange = 5000;
+        return new(gate.Position, surfaceRange, gate.Id, gate.Radius);
+    }
+
     public bool VisitCareerSite(long pilotId, int system, long missionId) =>
         LiveWorld.Execute(database.Path, system, () => CompleteCareerVisit(pilotId, system, missionId), nameof(VisitCareerSite));
 
     private bool CompleteCareerVisit(long pilotId, int system, long missionId)
     {
-        if (LiveWorld.Find(database.Path) is not { } live)
+        if (LiveWorld.Find(database.Path) is not { } live || _nextGatePulse.GetValueOrDefault(missionId) > Now)
         {
             return false;
         }
@@ -29,7 +39,7 @@ internal sealed partial class PilotMissionStore
         using var world = live.Economy.Begin(new(pilots: [pilotId], systems: [system]));
         if (
             world.Pilots.Find(pilotId) is not { ActiveShip: { Position: { } saved } ship } pilot
-            || world.Set<SavedMission>().Find(missionId) is not { State: MissionState.Accepted, ObjectiveComplete: false } mission
+            || world.Set<SavedMission>().Find(missionId) is not { State: MissionState.Accepted } mission
             || mission.PilotId != pilotId
             || mission.SystemId != system
             || mission.ExpiresAt <= now
@@ -54,6 +64,10 @@ internal sealed partial class PilotMissionStore
         }
 
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
+        if (mission.ObjectiveComplete && profile.DungeonId != MissionRules.SmugglerGateDungeon)
+        {
+            return false;
+        }
         if (profile.Definition.CareerVisit is { RequiresClear: true } && !EnemiesComplete(world, mission, profile))
         {
             return false;

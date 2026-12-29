@@ -70,6 +70,7 @@ internal sealed record MissionProfile(
     internal bool RemoteComplete => Definition.EpicArcId.HasValue && Definition.RemoteComplete && Kind == MissionKind.Combat;
 
     internal MissionDialogue Dialogue { get; init; }
+    internal long? DungeonBriefingId { get; init; }
     internal bool CargoSingleton { get; init; }
     internal TimeSpan Lifetime { get; init; }
     internal int SupplierFaction { get; init; }
@@ -126,6 +127,8 @@ internal sealed record MissionRoomProfile(
 )
 {
     internal ImmutableArray<MissionSpawnAnchor> SpawnAnchors { get; init; } = [];
+    internal MissionAgentMessage? AgentMessage { get; init; }
+    internal MissionRoomTransmission? Transmission { get; init; }
     internal MissionVisitPoint? CareerVisit { get; init; }
     internal MissionVisitPoint? CareerHazard { get; init; }
 }
@@ -338,11 +341,13 @@ internal static class MissionCatalog
         }
         int faction = 0;
         int corporation = 0;
+        long? dungeonBriefingId = null;
         ImmutableArray<MissionRoomProfile> rooms = [];
         ImmutableArray<MissionDeposit> deposits = [];
         if (dungeonId is int id)
         {
             var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)id);
+            dungeonBriefingId = dungeon.MissionBriefingID;
             faction = checked((int)(dungeon.FactionID ?? 0));
             if (definition.Mining && !definition.Scripted && !definition.Waves.IsEmpty)
             {
@@ -394,6 +399,7 @@ internal static class MissionCatalog
             && mission.InitialAgentGiftQuantity == quantity;
         return new(definition, name, nameId, briefingId, briefing, dungeonId, faction, corporation, cargoType, quantity, volume, rooms)
         {
+            DungeonBriefingId = dungeonBriefingId,
             Dialogue = new(
                 Message("messages.mission.offered.agentsays"),
                 Message("messages.mission.accepted.agentsays"),
@@ -609,6 +615,7 @@ internal static class MissionCatalog
             throw new InvalidDataException($"Mission {definition.MissionId}: invalid gate destination.");
         }
         List<MissionRoomProfile> rooms = [];
+        bool explorerTour = definition.Career && dungeon.DungeonID == ExplorerTour.DungeonId;
         foreach (var binding in bindings)
         {
             var room = source[binding.RoomId.ToString(System.Globalization.CultureInfo.InvariantCulture)];
@@ -641,6 +648,11 @@ internal static class MissionCatalog
             List<StaticSpaceObject> objects = [];
             foreach (var item in room.Objects.Values.Where(o => o.TypeID.HasValue && o.Position is not null))
             {
+                if (explorerTour && item.ObjectID == ExplorerTour.GuideAnchorId)
+                {
+                    objects.Add(ExplorerTour.Guide(catalog, offset + Position(item.Position!) - origin));
+                    continue;
+                }
                 var type = catalog.FittingType(item.TypeID!.Value);
                 var gate = definition.Gates.FirstOrDefault(g => g.FromObjectId == item.ObjectID);
                 bool container = definition.Containers.Any(c => c.ObjectId == item.ObjectID);
@@ -730,6 +742,8 @@ internal static class MissionCatalog
                 new(binding.RoomId, offset, objects.ToImmutableArray(), gates)
                 {
                     SpawnAnchors = anchors,
+                    AgentMessage = definition.Career ? ExplorerTour.Message(binding.RoomId) : null,
+                    Transmission = MissionRoomTransmissions.Bind(catalog, room),
                     CareerVisit = visit,
                     CareerHazard = hazard,
                 }
@@ -1096,6 +1110,21 @@ internal static class MissionCatalog
         }
         var source = definition.Waves[trigger.SourceWave];
         var types = trigger.NpcTypeIds;
+        if (
+            trigger.SourceGroup is int group
+            && (
+                group < 0
+                || group >= source.Groups.Length
+                || source.Groups[group].Count <= 0
+                || trigger.SourceSlot.HasValue
+                || trigger.NpcTypeId != 0
+                || !types.IsDefaultOrEmpty
+                || trigger.KillCount != 1
+            )
+        )
+        {
+            throw new InvalidDataException("A death group must identify the first casualty of one source group.");
+        }
         if (
             !types.IsDefaultOrEmpty
             && (

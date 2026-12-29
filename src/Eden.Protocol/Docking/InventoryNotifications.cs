@@ -1,17 +1,22 @@
 using Eden.Gameplay.Dogma;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Docking;
 
 internal sealed record ItemChanged(InventoryRow Item, IReadOnlyDictionary<InventoryColumn, long> Previous)
     : PilotNotification("OnItemChange")
 {
-    public override object?[] Arguments =>
-        [
-            Item.ToBlue(),
-            Previous.ToDictionary(p => (long)p.Key, p => p.Key == InventoryColumn.Location ? (object?)p.Value : checked((int)p.Value)),
-            null,
-        ];
+    public override object?[] Arguments => [Item.ToBlue(), PreviousColumns(Previous), null];
+
+    internal static Dictionary<long, object?> PreviousColumns(IReadOnlyDictionary<InventoryColumn, long> previous) =>
+        previous.ToDictionary(p => (long)p.Key, p => p.Key == InventoryColumn.Location ? (object?)p.Value : checked((int)p.Value));
+}
+
+internal sealed record InventoryItemsChanged(InventoryRow Item, IReadOnlyDictionary<InventoryColumn, long> Previous)
+    : PilotNotification("OnItemsChanged")
+{
+    public override object?[] Arguments => [new BlueList<InventoryRow>([Item]), ItemChanged.PreviousColumns(Previous), null];
 }
 
 internal sealed record BlueprintsUpdated(long OwnerId) : PilotNotification("OnBlueprintsUpdated")

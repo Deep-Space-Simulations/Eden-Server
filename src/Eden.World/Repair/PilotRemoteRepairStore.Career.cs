@@ -2,6 +2,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -32,7 +33,8 @@ internal sealed partial class PilotRemoteRepairStore
         WorldNpc npc,
         RemoteRepairModule module,
         IReadOnlyDictionary<DogmaAttributeId, double> ship,
-        long now
+        long now,
+        int missionId
     )
     {
         world.RequireUncloaked(pilot.ActiveShipId);
@@ -47,7 +49,14 @@ internal sealed partial class PilotRemoteRepairStore
         cooldown ??= world.Add(new ModuleCooldown { ModuleId = module.ItemId }).Entity;
         cooldown.Kind = ModuleCooldownKind.Cycle;
         cooldown.ReadyAt = completes;
-        return new(new RemoteRepairCycle(module, pilot.ActiveShipId, npc.Id, now, completes) { CareerTarget = true }, capacitor);
+        return new(
+            new RemoteRepairCycle(module, pilot.ActiveShipId, npc.Id, now, completes)
+            {
+                CareerTarget = true,
+                RepeatCareerRepair = missionId == MissionTrackingRules.FriendInNeedAmarr,
+            },
+            capacitor
+        );
     }
 
     public void CompleteCareer(long pilotId, RemoteRepairCycle cycle, long now)
@@ -61,7 +70,8 @@ internal sealed partial class PilotRemoteRepairStore
         if (
             pilot.ActiveShipId != cycle.ShipId
             || pilot.ActiveShip.Position is null
-            || world.Set<ModuleCooldown>().Find(cycle.Module.ItemId)?.ReadyAt != cycle.CompletesAt
+            || world.Set<ModuleCooldown>().Find(cycle.Module.ItemId) is not { } cooldown
+            || cooldown.ReadyAt != cycle.CompletesAt
             || world.Set<OwnedItem>().Find(cycle.Module.ItemId) is not { Online: true, Singleton: true } item
             || item.OwnerId != pilotId
             || item.LocationId != cycle.ShipId
@@ -85,6 +95,11 @@ internal sealed partial class PilotRemoteRepairStore
         else
         {
             npc.ArmorDamage = Math.Max(0, npc.ArmorDamage - repaired);
+        }
+        if (cycle.RepeatCareerRepair)
+        {
+            world.Remove(cooldown);
+            npc.RepairRevision++;
         }
         _ = PilotMissionStore.CompleteCareerEffect(world, pilot, npc, cycle.Module.Effect, now);
         world.Commit();

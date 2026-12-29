@@ -54,10 +54,7 @@ internal sealed partial class PilotMissionStore
                     var profile = MissionCatalog.Find(catalog, m.MissionId);
                     var position = new SpacePosition(m.X, m.Y, m.Z);
                     var progress = world.Filter<SavedMissionRoom>(r => r.MissionId == m.Id).ToDictionary(r => r.RoomId);
-                    var indices = profile
-                        .Rooms.SelectMany(r => r.Objects)
-                        .Select((o, index) => KeyValuePair.Create(o.Id, index))
-                        .ToDictionary();
+                    var indices = SceneObjectIndices(profile);
                     var structures = world.Filter<SavedMissionStructure>(s => s.MissionId == m.Id).ToDictionary(s => s.ObjectId);
                     long? removedVisit =
                         m.ObjectiveComplete && profile.Definition.CareerVisit is { RemoveObject: true } completedVisit
@@ -148,6 +145,8 @@ internal sealed partial class PilotMissionStore
                             {
                                 RoomId = room.Id,
                                 DungeonId = profile.DungeonId,
+                                AgentMessage = room.AgentMessage,
+                                Transmission = room.Transmission,
                                 Entrance = position,
                                 Gates = gates,
                                 Deadspace = profile.Definition.Deadspace,
@@ -157,7 +156,16 @@ internal sealed partial class PilotMissionStore
                                     room.CareerVisit,
                                     room.Objects.FirstOrDefault(o => o.Id == room.CareerVisit?.ObjectId)?.Radius ?? 0
                                 ),
-                                CareerHazard = ScenePoint(room.CareerHazard),
+                                CareerHazard =
+                                    m.ObjectiveComplete
+                                    && profile.DungeonId == MissionRules.SmugglerGateDungeon
+                                    && room.CareerVisit is { } gate
+                                        ? SmugglerHazard(
+                                            objects.Single(body =>
+                                                body.Id == SceneObjectId(profile, m.Id, gate.ObjectId, indices[gate.ObjectId])
+                                            )
+                                        )
+                                        : ScenePoint(room.CareerHazard),
                                 CareerScanner = CareerScanner(catalog, m, profile, room, objects),
                                 NearbyReinforcements = nearbyReinforcements,
                                 NearbyNpcReinforcements =

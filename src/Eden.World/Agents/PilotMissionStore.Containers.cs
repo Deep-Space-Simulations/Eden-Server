@@ -20,6 +20,9 @@ namespace Eden.World.Agents;
 
 internal sealed partial class PilotMissionStore
 {
+    private static Dictionary<long, int> SceneObjectIndices(MissionProfile profile) =>
+        profile.Rooms.SelectMany(room => room.Objects).Select((item, index) => KeyValuePair.Create(item.Id, index)).ToDictionary();
+
     private static long SceneObjectId(MissionProfile profile, long missionId, long objectId, int sceneryIndex)
     {
         for (int index = 0; index < profile.Definition.Containers.Length; index++)
@@ -214,7 +217,13 @@ internal sealed partial class PilotMissionStore
         {
             return body;
         }
-        return body with { HackingState = state.Hacked ? 2 : 0, Container = new(state.OwnerId, state.Empty) };
+        // Build 3662168 HackContainerTask checks the successful hacker's ownerID on OnSlimItemChange.
+        return body with
+        {
+            OwnerId = state.Hacked ? checked((int)state.OwnerId) : body.OwnerId,
+            HackingState = state.Hacked ? 2 : 0,
+            Container = new(state.OwnerId, state.Empty),
+        };
     }
 
     private static void RetireMissionExploration(WorldAction world, SavedMission mission)

@@ -20,6 +20,46 @@ namespace Eden.Protocol.Tests.Agents;
 public sealed class MissionStorylineProgressTests
 {
     [Fact]
+    public void DeclinedStorylineOfferReopensWithoutAnAssignment()
+    {
+        const long pilot = MissionFixture.PilotId;
+        const long agent = MissionFixture.StorylineId;
+        using MissionFixture fixture = new(live: true);
+        var courier = PrepareCompletion(fixture);
+        fixture.Missions.Act(pilot, courier.Agent.Id, MissionAction.Complete, courier.Id);
+        var offer = Assert.Single(fixture.Missions.Journal(pilot), mission => mission.Storyline);
+
+        string service = $"@agent:{agent}";
+        PilotCallResult Act(long? token) => fixture.Call(service, "DoAction", [token]);
+        object?[] Dialogue(PilotCallResult reply) => BlueRead.Tuple(BlueRead.Tuple(MissionFixture.Reply(reply), 2)[0], 2);
+
+        Assert.NotEmpty(Assert.IsType<List<object?>>(Dialogue(Act(null))[1]));
+        long token = offer.Id * MissionRules.ActionStride;
+        var declined = BlueRead.Tuple(MissionFixture.Reply(Act(token + (long)MissionAction.Decline)), 2);
+        Assert.Equal(true, BlueRead.Fields(declined[1])["missionDeclined"]);
+        Assert.Empty(Assert.IsType<List<object?>>(BlueRead.Tuple(declined[0], 2)[1]));
+
+        foreach (long? action in new long?[] { null, (long)MissionAction.Request, (long)MissionAction.View })
+        {
+            var dialogue = Dialogue(Act(action));
+            Assert.Equal(new object?[] { 236799L, null }, BlueRead.Tuple(dialogue[0], 2));
+            Assert.Empty(Assert.IsType<List<object?>>(dialogue[1]));
+        }
+        Assert.Null(MissionFixture.Reply(fixture.Call(service, "GetMissionBriefingInfo", [])));
+        Assert.Empty(BlueRead.Fields(MissionFixture.Reply(fixture.Call(service, "GetMissionObjectiveInfo", []))));
+        Assert.IsType<PilotCallResult.Failure>(Act(token + (long)MissionAction.Accept));
+        Assert.Empty(fixture.Missions.Journal(pilot));
+        Assert.Equal(MissionState.Declined, fixture.Missions.Current(pilot, agent)!.State);
+
+        fixture.Dock(MissionFixture.StationId);
+        var next = PrepareCompletion(fixture);
+        fixture.Missions.Act(pilot, next.Agent.Id, MissionAction.Complete, next.Id);
+        var newOffer = Assert.Single(fixture.Missions.Journal(pilot), mission => mission.Storyline);
+        Assert.NotEqual(offer.Id, newOffer.Id);
+        Assert.NotEmpty(Assert.IsType<List<object?>>(Dialogue(Act(null))[1]));
+    }
+
+    [Fact]
     public async Task EarnedStorylineOffersSendOneAgentNotificationAcrossCheckpoint()
     {
         const long pilot = MissionFixture.PilotId;

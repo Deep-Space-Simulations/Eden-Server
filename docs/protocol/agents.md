@@ -4602,3 +4602,23 @@ See [EVE University mission objectives](https://wiki.eveuniversity.org/Mission).
 passed in the five-case character and mission filter, with a 27.70-second build and 13.85-second test run.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
+
+## Recognizing weapons already fitted to the active ship
+
+In The Swap (15102), accepting a mission with a weapon already fitted can leave the tracker on **Fit to Ship**.
+If the initial Dogma query finds no weapon, the Eden client checks the active ship's hardware modules.
+Short retries allow time for inventory loading. A new update, a ship change or an inactive task cancels pending checks.
+This applies to all FitWeaponTask objectives. Server completion rules stay the same.
+
+Rebuild the Eden client package with the existing overlay and mods to include this fix.
+For a clean build 3662168 without overlays or mods, use
+`python tools/Build-SkillClient.py --client ROOT --fitting-only --output ARCHIVE`.
+Write the archive outside the source client directory. Keep any existing skill or mod package intact.
+
+## The Swap entrance gate
+
+In build 3662168, Soldier of Fortune part 1 (15102–15105) uses objective chain 33 and graph 616.
+The client maps `GoToGate` to `go_to_gate` and `DestroyAll` to the hostile objective for these missions.
+The entrance has no hostiles. Keep `TravelTo` en route, return `GoToGate` with the live acceleration gate ID
+in the entrance room, and resume `DestroyAll` in the combat room. This changes guidance only.
+`CareerMissionTests.TheSwapTracksTheEntranceGateThenHostiles` checks the tracker reply for each empire.

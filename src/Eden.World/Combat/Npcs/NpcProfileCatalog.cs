@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Eden.Data.Catalog;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
@@ -33,6 +34,11 @@ public sealed class NpcProfileCatalog(bool cache = true)
         var type = catalog.RequireItem(typeId);
         var source = ReadAttributes(catalog, typeId);
         var attributes = (NpcMiningRules.Types.Contains(typeId) ? NpcMiningRules.CombatAttributes(source) : source).ToImmutableDictionary();
+        // Type 32471 has a zero cruise attribute despite moving in Observed gameplay.
+        if (typeId == MissionTrackingRules.DamagedVesselType && attributes.GetValueOrDefault(DogmaAttributeId.EntityCruiseSpeed) == 0)
+        {
+            attributes = attributes.SetItem(DogmaAttributeId.EntityCruiseSpeed, 76);
+        }
         ImmutableArray<NpcEwarAbility> ewar;
         try
         {

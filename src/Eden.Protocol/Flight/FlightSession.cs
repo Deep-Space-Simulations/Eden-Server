@@ -270,6 +270,7 @@ internal sealed partial class FlightSession(
         ((tournaments?.Restrictions(Pilot.SystemId, Pilot.PilotId) ?? TournamentRestrictions.None) & rule) != 0;
 
     public bool InWarp => _navigation.Warp is not null;
+    internal SpacePosition? WarpArrivalPosition => _navigation.Warp?.Destination;
     private bool _wormholeJumpCancelled;
 
     internal bool ConsumeWormholeJumpCancellation()
@@ -523,7 +524,8 @@ internal sealed partial class FlightSession(
 
     public void NotifyHealth(ShipHealth current) => Scene.NotifyHealth(current);
 
-    internal void RefreshAnomalies(IReadOnlyList<StaticSpaceObject> objects) => Scene.RefreshAnomalies(SceneContext, objects);
+    internal void RefreshAnomalies(IReadOnlyList<StaticSpaceObject> objects, long? destroyedId = null) =>
+        Scene.RefreshAnomalies(SceneContext, objects, destroyedId);
 
     public void RefreshAsteroids(IReadOnlyList<StaticSpaceObject> asteroids) => Scene.RefreshAsteroids(SceneContext, asteroids);
 
@@ -1498,8 +1500,30 @@ internal sealed partial class FlightSession(
     private void Update(DestinyCommand command)
     {
         var update = new StampedDestinyUpdate(_simulatedStamp, command);
-        Updates.Add(update);
+        // Build 3662168 closes the hostile counter at zero. Register reinforcements before
+        // either lethal damage or removal of the last visible mission NPC in this tick.
+        int before = -1;
+        if (
+            Updates.Count > 0
+            && command is DestinyCommand.AddBalls added
+            && added.Addition.Slims.Any(item => item is NpcSlimItem { Npc.AnchorKind: NpcAnchorKind.Mission })
+        )
+        {
+            before = Updates.FindIndex(pending =>
+                pending.Stamp == update.Stamp
+                && pending.Command switch
+                {
+                    DestinyCommand.OnDamageStateChange { Damage.StructureFraction: 0 } damage => MissionNpc(damage.Id),
+                    DestinyCommand.TerminalPlayDestructionEffect => true,
+                    DestinyCommand.RemoveBall { Explode: true } removed => MissionNpc(removed.Id),
+                    _ => false,
+                }
+            );
+        }
+        Updates.Insert(before < 0 ? Updates.Count : before, update);
         space.RecordOrder(Pilot.ShipId, update);
+
+        bool MissionNpc(long id) => VisibleNpcs.Any(npc => npc.Id == id && npc.AnchorKind == NpcAnchorKind.Mission);
     }
 
     private PilotCallResult.Failure? TravelFailure(CrimewatchTravel action, int? destination = null) =>

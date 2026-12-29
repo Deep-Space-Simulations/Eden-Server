@@ -2,6 +2,7 @@ using Eden.Data.World.Agents;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Agents;
 using Eden.Protocol.Agents;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Serialization;
 using Eden.Server;
 using Eden.World.Runtime;
@@ -13,6 +14,143 @@ namespace Eden.Protocol.Tests.Agents;
 public sealed partial class MissionContentTests
 {
     private const int HabitatType = 19715;
+    private const int BloodHabitat = 1183;
+    private const int CorpiiFollower = 16936;
+
+    [Fact]
+    public void BloodHabitatReturnsToAgentUsingJournalCachedBeforeKill()
+    {
+        using var f = Create(BloodHabitat, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        string service = $"@agent:{offer.Agent.Id}";
+        var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call(service, "GetMyJournalDetails", [])), 2);
+        var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+        var cached = Assert.IsType<List<object?>>(row[6]).Select(item => BlueRead.Fields(Assert.IsType<BlueInstance>(item).State)).ToArray();
+        Assert.Equal(new[] { "dungeon", "objective.destination" }, cached.Select(b => BlueMarshal.Text(b["locationType"])));
+        var home = cached[1];
+        Assert.Equal(1L, home["isAgentBase"]);
+        Assert.Equal((long)MissionFixture.StationId, home["itemID"]);
+        Assert.Equal((long)offer.Agent.SystemId!.Value, home["solarsystemID"]);
+        Assert.Null(MissionBookmarkRules.Resolve(offer, MissionBookmarkRole.Destination, offer.SystemId));
+        var room = Assert.Single(f.Missions.Sites(offer.SystemId), site => site.RoomId == 13856);
+        f.Missions.Arrive(offer.SystemId, room.Position);
+        Move(f, offer.SystemId, room.Position);
+        var tracker = f.Handler<MissionTrackerHandler>();
+        tracker.Advance(f.Context);
+        var target = Assert.Single(Assert.Single(f.Missions.Tracking(MissionFixture.PilotId)).Targets);
+        f.Context.Notifications.Clear();
+        f.Kill(target.ItemId);
+        tracker.Advance(f.Context);
+        var change = Assert.Single(Assert.Single(f.Context.Notifications.OfType<MissionsUpdated>()).Updates);
+        Assert.Equal(home["agentID"], change.AgentId);
+        Assert.Equal(MissionObjectiveKind.Complete, change.Objective!.Kind);
+        var destination = MissionBookmarkRules.Resolve(Current(f), MissionBookmarkRole.Destination, offer.Agent.SystemId.Value);
+        Assert.Equal(home["itemID"], destination!.TargetId);
+        Assert.Equal(MissionState.Accepted, Current(f).State);
+    }
+
+    [Fact]
+    public void BloodHabitatTracksGateAndNamedStructureThroughWarp()
+    {
+        using var f = Create(BloodHabitat, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        var gate = Assert.Single(f.Missions.Sites(offer.SystemId).SelectMany(site => site.Gates));
+        var scene = f.Handler<CombatAnomalyHandler>();
+        var tracker = f.Handler<MissionTrackerHandler>();
+        f.Relocate(offer.SystemId, gate.Position);
+        scene.Advance(f.Context);
+        tracker.Advance(f.Context);
+        Assert.Equal(new[] { "GoToGate", $"{gate.Id}" }, Read());
+        Assert.Null(MissionFixture.Reply(f.Call("keeper", "ActivateAccelerationGate", [gate.Id])));
+        bool seen = false;
+        for (int step = 0; step < 90; step++)
+        {
+            f.Clock.Seconds++;
+            f.Context.Flight.Checkpoint();
+            scene.Advance(f.Context);
+            tracker.Advance(f.Context);
+            if (f.Context.Flight.InWarp && Read()[0] == "Destroy")
+            {
+                seen = true;
+            }
+            if (seen && !f.Context.Flight.InWarp)
+            {
+                break;
+            }
+        }
+        Assert.True(seen);
+        Assert.False(f.Context.Flight.InWarp);
+        var target = Assert.Single(Assert.Single(f.Missions.Tracking(MissionFixture.PilotId)).Targets);
+        Assert.Equal(new[] { "Destroy", "19715", $"{target.ItemId}", "149223" }, Read());
+        Assert.Contains(f.Context.Notifications.OfType<MissionsUpdated>(), update =>
+            update.Updates.Any(row => row.Objective?.TargetId == target.ItemId));
+        Assert.False(Current(f).ObjectiveComplete);
+
+        string[] Read() =>
+            Assert.IsType<List<object?>>(MissionFixture.Reply(f.Call("missionTrackerMgr", "GetMissionInfoItems", [MissionFixture.AgentId])))
+                .Select(BlueMarshal.Text)
+                .ToArray();
+    }
+
+    [Theory]
+    [InlineData(3, 5, 1)]
+    [InlineData(4, 0, 2)]
+    public void BloodHabitatReinforcesEachOpeningGroupOnceAndAcceptsSurvivingGuards(int first, int second, int firstWave)
+    {
+        using var f = Create(BloodHabitat, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        Assert.Equal(BloodHabitat, offer.MissionId);
+        Assert.Null(offer.Retrieval);
+        Assert.Null(offer.Cargo);
+        var sites = f.Missions.Sites(offer.SystemId);
+        Assert.Equal(2, sites.Count);
+        Assert.Single(sites.SelectMany(site => site.Gates));
+        foreach (var site in sites)
+        {
+            f.Missions.Arrive(offer.SystemId, site.Position);
+        }
+        var target = Assert.Single(Assert.Single(f.Missions.Tracking(MissionFixture.PilotId)).Targets);
+        Assert.Equal(HabitatType, target.TypeId);
+        var opening = AttackDroneMembers(f, offer.Id).OrderBy(n => n.Slot).ToArray();
+        Assert.Equal(6, opening.Length);
+        f.Kill(opening[first].Id, commit: false);
+        Assert.Equal(6, AttackDroneMembers(f, offer.Id).Length);
+        f.Kill(opening[first].Id);
+        var after = AttackDroneMembers(f, offer.Id);
+        Assert.Equal(10, after.Length);
+        Assert.Equal(4, after.Count(n => n.Wave == firstWave));
+        foreach (var npc in after.Where(n => n.Alive && (n.Wave == firstWave || (n.Slot < 4) == (first < 4))))
+        {
+            f.Kill(npc.Id);
+        }
+        Assert.Equal(10, AttackDroneMembers(f, offer.Id).Length);
+        Assert.False(Current(f).ObjectiveComplete);
+        f.Kill(opening[second].Id);
+        var all = AttackDroneMembers(f, offer.Id);
+        Assert.Equal(14, all.Length);
+        Assert.Equal(4, all.Count(n => n.Wave == 3 - firstWave));
+        Assert.All(
+            all,
+            npc =>
+            {
+                Assert.False(npc.Required);
+                Assert.Equal(CorpiiFollower, npc.TypeId);
+            }
+        );
+        foreach (var guard in all.Where(n => n.Wave == 0 && n.Alive))
+        {
+            f.Kill(guard.Id);
+        }
+        Assert.Equal(4, AttackDroneMembers(f, offer.Id).Count(n => n.Alive));
+        Assert.False(Current(f).ObjectiveComplete);
+        f.Kill(target.ItemId);
+        Assert.True(Current(f).ObjectiveComplete);
+        f.Dock(MissionFixture.StationId);
+        Assert.Equal(
+            MissionState.Completed,
+            f.Missions.Act(MissionFixture.PilotId, MissionFixture.AgentId, MissionAction.Complete, offer.Id).Offer!.State
+        );
+    }
 
     [Theory]
     [InlineData(319, true)]

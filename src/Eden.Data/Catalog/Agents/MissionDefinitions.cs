@@ -55,6 +55,9 @@ public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int K
 {
     // A slot selects one NPC in the source wave. Without a slot, a zero type ID counts every NPC in that wave.
     public int? SourceSlot { get; init; }
+
+    // First casualty in this group, independent of NPC type and kill order.
+    public int? SourceGroup { get; init; }
     public ImmutableArray<int> NpcTypeIds { get; init; } = [];
 }
 

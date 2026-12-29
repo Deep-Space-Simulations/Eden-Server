@@ -170192,12 +170192,67 @@
       ]
     },
     {
+      "id": 28361,
+      "name": "Drone Synaptic Relay Wiring",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 0.5,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
       "id": 28362,
       "name": "Drone Capillary Fluid",
       "groupId": 886,
       "groupName": "Rogue Drone Components",
       "categoryId": 4,
       "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28363,
+      "name": "Drone Cerebral Fragment",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28364,
+      "name": "Drone Tactical Limb",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28365,
+      "name": "Drone Epidermal Shielding Chunk",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 5.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28366,
+      "name": "Drone Coronary Unit",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
       "radius": 1.0,
       "capacity": 0.0,
       "attributes": []
@@ -196444,6 +196499,460 @@
         "useDefaultSpaceMusic": 0,
         "dungeonNameID": 113328,
         "dungeonID": 282
+      }
+    },
+    {
+      "dataset": "client/dungeons",
+      "key": 284,
+      "data": {
+        "entryTypeID": 10124,
+        "entryObjectID": 583514,
+        "archetypeID": 20,
+        "connections": [
+          {
+            "fromObjectID": 583513
+          }
+        ],
+        "difficulty": 1,
+        "missionBriefingID": 114963,
+        "rooms": {
+          "13856": {
+            "messageIcon": "",
+            "roomName": "﻿Objective",
+            "objects": {
+              "583515": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": -42190.5
+                },
+                "roomID": 13856,
+                "typeID": 16839,
+                "objectID": 583515,
+                "objectNameID": 149216
+              },
+              "583516": {
+                "typeID": 16847,
+                "objectID": 583516,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149217,
+                "entities": {
+                  "74867": {
+                    "npcGroupingID": 29431,
+                    "entityID": 74867,
+                    "triggerSpawn": 0,
+                    "objectID": 583516
+                  },
+                  "74892": {
+                    "npcGroupingID": 29431,
+                    "entityID": 74892,
+                    "triggerSpawn": 1,
+                    "objectID": 583516
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": -18599.5,
+                  "n_fields": 3,
+                  "z": 11047.5
+                },
+                "roomID": 13856
+              },
+              "583517": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": -12838.5,
+                  "n_fields": 3,
+                  "z": 7028.5
+                },
+                "roomID": 13856,
+                "typeID": 11209,
+                "objectID": 583517,
+                "objectNameID": 149218
+              },
+              "583518": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 309.5,
+                  "x": 37672.5,
+                  "n_fields": 3,
+                  "z": 15097.5
+                },
+                "roomID": 13856,
+                "objectID": 583518,
+                "typeID": 10124
+              },
+              "583519": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": -32874.5
+                },
+                "roomID": 13856,
+                "typeID": 10141,
+                "objectID": 583519,
+                "objectNameID": 149219
+              },
+              "583520": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 9380.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": -32051.5
+                },
+                "roomID": 13856,
+                "typeID": 10141,
+                "objectID": 583520,
+                "objectNameID": 149220
+              },
+              "583521": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": 39297.5,
+                  "n_fields": 3,
+                  "z": -19342.5
+                },
+                "roomID": 13856,
+                "typeID": 10142,
+                "objectID": 583521,
+                "objectNameID": 149221
+              },
+              "583522": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -13870.5,
+                  "x": 11099.5,
+                  "n_fields": 3,
+                  "z": -64028.5
+                },
+                "roomID": 13856,
+                "typeID": 10143,
+                "objectID": 583522,
+                "objectNameID": 149222
+              },
+              "583523": {
+                "typeID": 19715,
+                "objectID": 583523,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 200000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149223,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -35813.0,
+                  "n_fields": 3,
+                  "z": -530.0
+                },
+                "roomID": 13856
+              },
+              "583524": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 4463.5,
+                  "x": 11248.5,
+                  "n_fields": 3,
+                  "z": 64028.5
+                },
+                "roomID": 13856,
+                "objectID": 583524,
+                "typeID": 2612
+              },
+              "583525": {
+                "typeID": 16735,
+                "objectID": 583525,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 80000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "74868": {
+                    "npcGroupingID": 29916,
+                    "entityID": 74868,
+                    "triggerSpawn": 1,
+                    "objectID": 583525
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3907.5,
+                  "x": 21162.5,
+                  "n_fields": 3,
+                  "z": -38356.5
+                },
+                "roomID": 13856
+              },
+              "583526": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": -21285.5,
+                  "n_fields": 3,
+                  "z": -6630.5
+                },
+                "roomID": 13856,
+                "objectID": 583526,
+                "typeID": 10123
+              },
+              "583527": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 16386.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": 60038.5
+                },
+                "roomID": 13856,
+                "objectID": 583527,
+                "typeID": 16831
+              },
+              "583528": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": -39297.5,
+                  "n_fields": 3,
+                  "z": 11044.5
+                },
+                "roomID": 13856,
+                "typeID": 10787,
+                "objectID": 583528,
+                "objectNameID": 149224
+              },
+              "583529": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -19559.5,
+                  "x": -2525.5,
+                  "n_fields": 3,
+                  "z": 24345.5
+                },
+                "roomID": 13856,
+                "typeID": 10784,
+                "objectID": 583529,
+                "objectNameID": 149225
+              },
+              "583530": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 6446.5,
+                  "x": -2082.5,
+                  "n_fields": 3,
+                  "z": 11047.5
+                },
+                "roomID": 13856,
+                "typeID": 10785,
+                "objectID": 583530,
+                "objectNameID": 149226
+              },
+              "583531": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -1996.5,
+                  "x": -2294.5,
+                  "n_fields": 3,
+                  "z": 36946.5
+                },
+                "roomID": 13856,
+                "typeID": 10786,
+                "objectID": 583531,
+                "objectNameID": 149227
+              },
+              "583532": {
+                "typeID": 18569,
+                "objectID": 583532,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149228,
+                "entities": {
+                  "74869": {
+                    "npcGroupingID": 29023,
+                    "entityID": 74869,
+                    "triggerSpawn": 0,
+                    "objectID": 583532
+                  },
+                  "74870": {
+                    "npcGroupingID": 29431,
+                    "entityID": 74870,
+                    "triggerSpawn": 1,
+                    "objectID": 583532
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 19559.5,
+                  "x": 27447.5,
+                  "n_fields": 3,
+                  "z": 58472.5
+                },
+                "roomID": 13856
+              },
+              "583533": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": -33757.5,
+                  "n_fields": 3,
+                  "z": 11047.5
+                },
+                "roomID": 13856,
+                "radius": 15000.0,
+                "objectID": 583533,
+                "typeID": 10753
+              },
+              "583534": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -12012.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": -30286.5
+                },
+                "roomID": 13856,
+                "typeID": 10138,
+                "objectID": 583534,
+                "objectNameID": 149229
+              },
+              "583535": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 4714.5,
+                  "x": 11182.5,
+                  "n_fields": 3,
+                  "z": 63495.5
+                },
+                "roomID": 13856,
+                "typeID": 17787,
+                "objectID": 583535,
+                "objectNameID": 149230
+              },
+              "583536": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3839.5,
+                  "x": 22533.5,
+                  "n_fields": 3,
+                  "z": 11047.5
+                },
+                "roomID": 13856,
+                "objectID": 583536,
+                "typeID": 16861
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Objective",
+            "z": 0
+          },
+          "13855": {
+            "messageIcon": "",
+            "roomName": "﻿Forward Point",
+            "objects": {
+              "583513": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 13855,
+                "objectID": 583513,
+                "typeID": 17831
+              },
+              "583514": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 13855,
+                "objectID": 583514,
+                "typeID": 10124
+              }
+            },
+            "y": 0,
+            "x": 1,
+            "shortName": "Entrance",
+            "z": 0
+          }
+        },
+        "factionID": 500012,
+        "useDefaultSpaceMusic": 0,
+        "dungeonNameID": 113326,
+        "dungeonID": 284
       }
     },
     {
@@ -318985,6 +319494,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 57803,
+      "data": {
+        "language": "en-us",
+        "text": "Avenge a Fallen Comrade",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 57804,
       "data": {
         "language": "en-us",
@@ -322642,6 +323161,41 @@
       "data": {
         "language": "en-us",
         "text": "Today is a sad day, {[character]player.name}. One of our freelancers, working on a simple reconnaissance job in {[location]dungeonLocationID.name}, was brutally murdered by Angel Cartel thugs while on duty. He was well liked in {[npcOrganization]agentCorpID.name}, and we will miss his loyal service to us greatly. <br><br>Now, you might be thinking, \"How does this affect me?\" Well I'll tell you. We aren't letting this outrage go unpunished. I want the people behind this brutal murder taken care of immediately. I will supply you with a bookmark to their hideout, which is heavily guarded by Cartel fighters. Head out there and avenge your colleague by destroying their habitation module; it's the primary residence of their leaders. Leave no pirate survivors behind. <br><br>Oh, and one other thing: They have an asteroid colony out there which is used to house their workers, miners, and such. I suggest you leave them in one piece, for we have no quarrel with them. We'll send a personnel transport to pick them up shortly after you return, as long as you have eliminated all of the pirates.",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          },
+          "{[character]player.name}": {
+            "conditionalValues": [],
+            "variableType": 0,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "player"
+          },
+          "{[npcOrganization]agentCorpID.name}": {
+            "conditionalValues": [],
+            "variableType": 1,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentCorpID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127566,
+      "data": {
+        "language": "en-us",
+        "text": "Today is a sad day, {[character]player.name}. One of our freelancers, working on a simple reconnaissance job in {[location]dungeonLocationID.name}, was brutally murdered by Blood Raider thugs while on duty. He was well liked in {[npcOrganization]agentCorpID.name}, and we will miss his loyal service to us greatly. <br><br>Now, you might be thinking, \"How does this affect me?\" Well I'll tell you. We aren't letting this outrage go unpunished. I want the people behind this brutal murder taken care of immediately. I will supply you with a bookmark to their hideout, which is heavily guarded by Raiders. Head out there and avenge your colleague by destroying their habitation module; it's the primary residence of their leaders. Leave no pirate survivors behind. <br><br>Oh, and one other thing: They have an asteroid colony out there which is used to house their workers, miners, and such. I suggest you leave them in one piece, for we have no quarrel with them. We'll send a personnel transport to pick them up shortly after you return, as long as you have eliminated all of the pirates.",
         "metadata": null,
         "tokens": {
           "{[location]dungeonLocationID.name}": {
@@ -356672,6 +357226,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 149223,
+      "data": {
+        "language": "en-us",
+        "text": "Habitat",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 149246,
       "data": {
         "language": "en-us",
@@ -359885,6 +360449,26 @@
         },
         "factionID": 500002,
         "nameID": 54341
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 1183,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.briefing": 127566
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 284,
+          "objectiveQuantity": 0
+        },
+        "factionID": 500003,
+        "expirationTime": 10080,
+        "nameID": 57803
       }
     },
     {
@@ -585934,6 +586518,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 28361,
+      "data": {
+        "descriptionID": 91943,
+        "typeID": 28361,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101942,
+        "iconID": 3333,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.01,
+        "mass": 0.5,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 28362,
       "data": {
         "descriptionID": 94018,
@@ -585946,6 +586549,82 @@
         "marketGroupID": 1906,
         "volume": 0.02,
         "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28363,
+      "data": {
+        "descriptionID": 91940,
+        "typeID": 28363,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101939,
+        "iconID": 3335,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.03,
+        "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28364,
+      "data": {
+        "descriptionID": 91944,
+        "typeID": 28364,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101943,
+        "iconID": 3336,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.07,
+        "mass": 2.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28365,
+      "data": {
+        "descriptionID": 91942,
+        "typeID": 28365,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101941,
+        "iconID": 3337,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.1,
+        "mass": 5.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28366,
+      "data": {
+        "descriptionID": 91941,
+        "typeID": 28366,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101940,
+        "iconID": 3338,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.08,
+        "mass": 2.0,
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 886
@@ -589831,6 +590510,15 @@
     {
       "dataset": "sde/missions",
       "key": 1181,
+      "data": {
+        "name": {
+          "en": "Avenge a Fallen Comrade"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 1183,
       "data": {
         "name": {
           "en": "Avenge a Fallen Comrade"

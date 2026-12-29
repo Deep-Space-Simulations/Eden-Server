@@ -7847,10 +7847,17 @@
                 2010
               ],
               "count": 1,
-              "range": 31000,
+              "range": 22000,
               "required": false,
-              "careerPassive": true,
               "careerName": "Fleeing Pirate"
+            },
+            {
+              "types": [
+                30379
+              ],
+              "count": 2,
+              "range": 21000,
+              "required": false
             }
           ]
         }
@@ -7889,7 +7896,7 @@
                 32471
               ],
               "count": 1,
-              "range": 10000,
+              "range": 25000,
               "required": false,
               "careerPassive": true,
               "careerName": "Damaged Vessel"

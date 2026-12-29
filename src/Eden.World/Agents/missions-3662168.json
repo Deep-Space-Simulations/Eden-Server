@@ -7451,6 +7451,104 @@
       ]
     },
     {
+      "missionId": 1183,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Avenge_a_Fallen_Comrade_(Blood_Raiders)_(Level_1)",
+      "sourceRevision": "oldid=193283; Observed gameplay, observed roster and reinforcements",
+      "offerOrder": 1,
+      "deadspace": true,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16936
+              ],
+              "count": 4,
+              "range": 56570,
+              "required": false,
+              "anchorObjectId": 583516
+            },
+            {
+              "types": [
+                16936
+              ],
+              "count": 2,
+              "range": 48544,
+              "required": false,
+              "anchorObjectId": 583532
+            }
+          ],
+          "roomId": 13856
+        },
+        {
+          "roomId": 13856,
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "sourceGroup": 0,
+            "npcTypeId": 0
+          },
+          "groups": [
+            {
+              "types": [
+                16936
+              ],
+              "count": 4,
+              "range": 56570,
+              "required": false,
+              "anchorObjectId": 583516
+            }
+          ]
+        },
+        {
+          "roomId": 13856,
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "sourceGroup": 1,
+            "npcTypeId": 0
+          },
+          "groups": [
+            {
+              "types": [
+                16936
+              ],
+              "count": 4,
+              "range": 48544,
+              "required": false,
+              "anchorObjectId": 583532
+            }
+          ]
+        }
+      ],
+      "rooms": [
+        {
+          "roomId": 13855,
+          "entryObjectId": 583514
+        },
+        {
+          "roomId": 13856,
+          "entryObjectId": 583518
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 583513,
+          "destinationRoomId": 13856
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 583523,
+          "required": true,
+          "completesMission": true
+        }
+      ]
+    },
+    {
       "missionId": 1180,
       "level": 1,
       "difficulty": 500,

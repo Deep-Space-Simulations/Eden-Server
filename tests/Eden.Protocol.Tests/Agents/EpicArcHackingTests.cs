@@ -125,6 +125,9 @@ public sealed class EpicArcHackingTests
         var missions = fixture.Missions;
         var room = Assert.Single(missions.Sites(System), site => site.RoomId == 22076);
         missions.Arrive(System, room.Position);
+        fixture.Relocate(System, room.Objects.Single(body => body.Id == targetId).Position);
+        fixture.Context.Flight.RefreshAnomalies(room.Objects);
+        Assert.Equal(targetId, fixture.Context.Flight.FindTarget(targetId)?.Id);
         Assert.False(missions.Current(Pilot, Agent)!.ObjectiveComplete);
         var hacking = fixture.Services.GetRequiredService<IPilotHacking>();
         var locks = new HashSet<long> { targetId };

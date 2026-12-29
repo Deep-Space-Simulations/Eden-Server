@@ -129,9 +129,12 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
         var module = RemoteRepairRules.Define(item.Id, item.TypeId, effect, attributes);
         var ship = PilotFittingStore.ShipAttributes(world, catalog, pilot, calculation: calculation);
         _ = Health(world, pilot, ship, now);
-        if (world.Set<WorldNpc>().Find(targetId) is { } npc && PilotMissionStore.CareerEffectTarget(world, pilot, npc, effect) is not null)
+        if (
+            world.Set<WorldNpc>().Find(targetId) is { } npc
+            && PilotMissionStore.CareerEffectTarget(world, pilot, npc, effect) is { } lessonMission
+        )
         {
-            var lesson = StartCareerRepair(world, catalog, pilot, npc, module, ship, now);
+            var lesson = StartCareerRepair(world, catalog, pilot, npc, module, ship, now, lessonMission.MissionId);
             transaction.Commit();
             return lesson;
         }
