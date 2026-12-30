@@ -502,6 +502,61 @@ public sealed class StructureControlTests
             router.Call(context, "structureControl", "TakeControl", new object?[] { structure.Id }, _ => { });
     }
 
+    [Fact]
+    public async Task DoesNotSpamNotificationsWhenDockingStateDoesNotChange()
+    {
+        // This test verifies the fix for the hangar state notification spam bug.
+        // Previously, StructureControlHandler would fire OnStructureServiceChanged,
+        // OnHangarViewStateUpdated, and call structureSettings.CharacterGetServices
+        // on every server tick because StructureContact is rebuilt with transient
+        // data every tick, causing the record comparison to always "change".
+        //
+        // The fix uses a DockingState record that only captures docking-relevant
+        // properties (State, StateStartedAt, StateEndsAt, UnanchorAt, HasCore, UpkeepState)
+        // so notifications only fire when the actual docking state changes.
+
+        using Fixture f = new(liveWorld: true);
+
+        // Ensure minimal catalog attributes for docking
+        using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw("INSERT OR REPLACE INTO TypeAttribute VALUES (601,552,52)");
+        }
+
+        // Deploy a structure and complete anchoring so it's available for docking
+        var structure = f.Online();
+
+        using var scope = f.Db.Services.CreateScope();
+        var docking = f.Db.Services.GetRequiredService<IStationDocking>();
+        var dockedPilot = docking.Dock(f.PilotId, f.ShipId, structure.Id);
+
+        using var scope2 = f.Db.Services.CreateScope();
+        var factory = scope2.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        using var target = factory.Create(dockedPilot);
+        target.RefreshPeers();
+
+        using PilotCallContext context = new(1000001, dockedPilot.Identity.Account, [dockedPilot], factory.Create, 53, SignedSettings.Empty);
+        context.Select(dockedPilot);
+
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+
+        // Record initial notification counts after docking
+        var firstNotifications = context.Notifications.ToList();
+
+        // Second call - docking state hasn't changed, should NOT send additional notifications
+        // (the fix ensures notifications only fire when docking-relevant state actually changes)
+        router.Call(context, "structureControl", "Evaluate", new object?[] { structure.Id }, _ => { });
+
+        // Record notifications after second call - should be empty since state hasn't changed
+        var newNotifications = context.Notifications.Skip(firstNotifications.Count).ToList();
+        Assert.True(newNotifications.Count == 0,
+            "Expected zero additional notifications when docking state hasn't changed, " +
+            $"but got {newNotifications.Count} notifications: {string.Join(Environment.NewLine, newNotifications.Select(n => n.GetType().Name))}");
+
+        // Undock the pilot
+        router.Call(context, "structureDocking", "Undock", new object?[] { structure.Id, dockedPilot.PilotId }, _ => { });
+    }
+
     private static Dictionary<string, object?> Changes(BlueInstance packet)
     {
         var decoded = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(packet)));

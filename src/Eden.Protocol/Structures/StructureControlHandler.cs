@@ -17,7 +17,7 @@ internal sealed class StructureControlHandler(
     Eden.Gameplay.Docking.IPilotLookup pilots
 ) : ISelectedPilotCallHandler
 {
-    private sealed record HangarState(long StructureId, StructureContact Contact);
+    private sealed record HangarState(long StructureId, DockingState DockingState);
 
     private HangarState? _hangarState;
 
@@ -181,14 +181,25 @@ internal sealed class StructureControlHandler(
                     _hangarState = null;
                 }
             }
-            else if (_hangarState != new HangarState(docked, contact))
+            // Compare only docking-relevant fields to avoid notification spam
+            // from StructureContact transient fields (Equipment, Yaw, Battle, etc.)
+            // that are rebuilt every server tick.
+            var newDs = new DockingState(
+                contact!.State!,
+                contact.StateStartedAt,
+                contact.StateEndsAt,
+                contact.UnanchorAt,
+                contact.HasCore,
+                contact.UpkeepState);
+            var hs = _hangarState;
+            if (hs is null || hs.DockingState != newDs)
             {
                 if (structures.Read(context.Pilot.PilotId, docked) is { } structure)
                 {
                     context.Notifications.Add(new StructureHangarChanged(structure));
                     context.Notifications.Add(new StructureServicesChanged(docked));
                 }
-                _hangarState = new(docked, contact);
+                _hangarState = new HangarState(docked, newDs);
             }
         }
         else

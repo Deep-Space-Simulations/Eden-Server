@@ -149,6 +149,27 @@ public sealed record StructureContact(
     public long? TimerPausedAt => Battle is { PausedUntil: > 0 } b ? b.PausedUntil - StructureCombatRules.DamageWindow : null;
 }
 
+/// <summary>
+/// Compact snapshot of docking-relevant state that changes rarely.
+/// Used by StructureControlHandler to avoid notification spam from
+/// StructureContact transient fields (Equipment, Yaw, Battle, etc.) that
+/// are rebuilt every server tick.
+/// </summary>
+public sealed record DockingState(
+    StructureState State,
+    long StateStartedAt,
+    long? StateEndsAt,
+    long? UnanchorAt,
+    bool HasCore,
+    StructureUpkeepState UpkeepState
+)
+{
+    // Records provide value equality by default, comparing all properties.
+    // This is intentional: we want two DockingState instances with the same
+    // docking-relevant properties to be considered equal, regardless of
+    // the StructureContact they came from (which may have different transient data).
+}
+
 public sealed record StructureSnapshot(
     long Id,
     StructureProfile Profile,
