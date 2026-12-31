@@ -30,13 +30,13 @@ public sealed class DeveloperToolsTests
     [Theory]
     [InlineData(
         PilotRole.Developer,
-        "Available commands: ['copyship', 'create', 'createitem', 'extraction', 'fit', 'getpos', 'getshipsetup', 'giveskill', "
+        "Available commands: ['copyship', 'create', 'createitem', 'extraction', 'fetch', 'fit', 'getpos', 'getshipsetup', 'giveskill', "
             + "'givestarterskills', 'heal', 'load', 'online', 'removeskill', 'repairmodules', 'reportdesync', 'skillscopy', 'skyhook', "
             + "'stop', 'structure', 'tr', 'unload', 'warptopoint']"
     )]
     [InlineData(
         PilotRole.WorldMod,
-        "Available commands: ['copyship', 'create', 'createitem', 'extraction', 'fit', 'getpos', 'getshipsetup', "
+        "Available commands: ['copyship', 'create', 'createitem', 'extraction', 'fetch', 'fit', 'getpos', 'getshipsetup', "
             + "'heal', 'online', 'repairmodules', 'reportdesync', 'skyhook', 'stop', 'tr', 'unload', 'warptopoint']"
     )]
     [InlineData(
@@ -46,7 +46,7 @@ public sealed class DeveloperToolsTests
     )]
     [InlineData(
         PilotRole.GameMasterLow,
-        "Available commands: ['extraction', 'fit', 'getpos', 'getshipsetup', 'heal', 'load', 'online', "
+        "Available commands: ['extraction', 'fetch', 'fit', 'getpos', 'getshipsetup', 'heal', 'load', 'online', "
             + "'repairmodules', 'reportdesync', 'skyhook', 'stop', 'tr', 'unload', 'warptopoint']"
     )]
     [InlineData(PilotRole.QualityAssurance, "Available commands: []")]

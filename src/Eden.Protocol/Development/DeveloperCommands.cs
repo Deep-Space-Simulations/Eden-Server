@@ -25,6 +25,7 @@ internal static class DeveloperCommands
             ["/online"] = FittingTools,
             ["/removeskill"] = PilotRole.GameMasterHigh,
             ["/repairmodules"] = WorldTools,
+            ["/fetch"] = WorldTools,
             ["/reportdesync"] = WorldTools,
             ["/skillscopy"] = PilotRole.GameMasterHigh,
             ["/skyhook"] = WorldTools,

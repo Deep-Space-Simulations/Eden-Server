@@ -18,6 +18,7 @@ internal sealed class DeveloperCommandHandler(
     DeveloperSkillCommands skills,
     DeveloperStructureCommands structures,
     DeveloperExtractionCommands extractions,
+    DeveloperFetchCommands fetch,
     DeveloperFittingCommands fittings,
     DeveloperRepairCommands repairs,
     Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
@@ -92,6 +93,8 @@ internal sealed class DeveloperCommandHandler(
                 case "/heal":
                 case "/repairmodules":
                     return repairs.Execute(context, command);
+                case "/fetch":
+                    return fetch.Fetch(context, command);
                 case "/structure":
                     return structures.Execute(context, command);
                 case "/skyhook":
