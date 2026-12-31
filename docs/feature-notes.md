@@ -5,7 +5,8 @@
 ## Gameplay overview
 
 - **Flight and combat.** Fit a ship, join a fleet, take agent missions, and fight NPCs or other pilots. The Incursion journal
-  shows stored, paid and forfeited loyalty points.
+  shows stored, paid and forfeited loyalty points. Reinforcements enter the scene before missiles tracking them.
+  [Scene updates and stationary ships](protocol/navigation.md#reinforcement-order-and-stationary-ships) ·
   [Fitting and modules](#fitting-weapons-and-modules) · [Supported missions](missions.md) ·
   [Sansha Incursion LP journal](protocol/incursions.md#incursion-loyalty-point-journal)
 - **Exploration.** Scan and hack data and relic sites, follow mapped wormhole statics into Thera and shattered space, and run

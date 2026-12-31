@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Reinforcement order and stationary ships](#reinforcement-order-and-stationary-ships)
 - [Probe Scanner anomaly bookmarks and autopilot gate retry](#probe-scanner-anomaly-bookmarks-and-autopilot-gate-retry)
 - [Exordium rookie shipcaster travel](#exordium-rookie-shipcaster-travel)
 - [Current vacant hull positions for movement and cloaking](#current-vacant-hull-positions-for-movement-and-cloaking)
@@ -76,6 +77,21 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## Reinforcement order and stationary ships
+
+Build 3662168 consumes each incremental `AddBalls` stream separately. Carbon resolves follower IDs as it finishes
+reading a stream. If the target is missing, a missile can fall back to a point course.
+[Carbon stream reader](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp#L2461-L2497)
+
+Refresh wrecks before retiring destroyed NPCs. Publish new ships before their missiles. Use the session's simulated
+stamp for both the addition header and its enclosing command, even when a refresh crosses a clock boundary.
+On a gap longer than the movement history, a ship that stayed at rest throughout the gap can keep its facing.
+Missing orders, movement and displacement still require reconciliation.
+[Carbon velocity setter](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4774-L4809)
+
+Focused tests exercise three successive NPC replacements with incoming projectiles, a 10 ms refresh spanning two
+ticks and two stationary pilots with a gap beyond the retained samples, including a pruned movement order.
 
 ## Probe Scanner anomaly bookmarks and autopilot gate retry
 

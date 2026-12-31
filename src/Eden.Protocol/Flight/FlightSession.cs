@@ -516,7 +516,7 @@ internal sealed partial class FlightSession(
         }
         // Load the new ego before removing the old hull so the client can adopt it during the session change.
         var contact = CreateContact();
-        Update(new DestinyCommand.AddBalls(Ballpark.AddShip(contact, Stamp)));
+        Update(new DestinyCommand.AddBalls(Ballpark.AddShip(contact, _simulatedStamp)));
         Update(new DestinyCommand.RemoveBall(destroyed, true));
         space.Publish(contact);
     }
@@ -607,6 +607,8 @@ internal sealed partial class FlightSession(
                 bool recover = history.Count > 0 && history[0].Ship.Stamp > _simulatedStamp + 1;
                 if (recover)
                 {
+                    // Absolute velocity setters snap the client's facing, even at zero speed.
+                    recover = Moving || !space.StayedAtRest(Pilot.ShipId, _simulatedStamp, now, Pilot.Position);
                     history = [history[^1]];
                 }
                 foreach (var result in history)
@@ -1248,9 +1250,9 @@ internal sealed partial class FlightSession(
                 _travel.ArrivedAt(_simulatedStamp);
                 RefreshVisibleAsteroids();
                 RefreshWrecks();
-                RefreshMissiles();
                 RefreshNpcs();
                 RefreshPeersCore();
+                RefreshMissiles();
             }
         }
     }
@@ -1269,7 +1271,7 @@ internal sealed partial class FlightSession(
             var added = objects.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
             if (added.Length != 0)
             {
-                Update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, Stamp)));
+                Update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, _simulatedStamp)));
             }
         }
     }

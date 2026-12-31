@@ -418,6 +418,55 @@ public sealed class ShipCollisionTests
         Assert.Equal(current, Assert.Single(space.Peers(pilot with { ShipId = long.MaxValue })));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExpiredSamplesPreserveStationaryFacingUnlessOrdersWereMissed(bool missedOrders)
+    {
+        using TestWorld db = new();
+        TestClock clock = new();
+        SharedSpace space = new();
+        db.Store.SetPosition(1000000000001, new(1_000_000, 0, 0));
+        db.Store.SetPosition(1000000000002, new(1_010_000, 0, 0));
+        using FlightSession pilot = new(db.Store, db.Store.FindPilot(1000001)!, clock, space, []);
+        using FlightSession wing = new(db.Store, db.Store.FindPilot(1000002)!, clock, space, []);
+        pilot.Snapshot();
+        wing.Snapshot();
+        pilot.RefreshPeers();
+        pilot.Updates.Clear();
+        if (missedOrders)
+        {
+            wing.Execute(new FlightCommand.Stop());
+        }
+        for (int second = 1; second <= SharedSpace.MovementHistoryTicks + 3; second++)
+        {
+            clock.Seconds = second;
+            wing.Checkpoint();
+        }
+        if (missedOrders)
+        {
+            wing.Execute(new FlightCommand.Stop());
+        }
+        pilot.RefreshPeers();
+        Assert.Equal(wing.SimulatedStamp, pilot.SimulatedStamp);
+        if (missedOrders)
+        {
+            Assert.Contains(pilot.Updates, u => u.Command is DestinyCommand.SetBallPosition reset && reset.Id == wing.Pilot.ShipId);
+            Assert.DoesNotContain(pilot.Updates, u => u.Command is DestinyCommand.SetBallVelocity reset && reset.Id == pilot.Pilot.ShipId);
+            return;
+        }
+        Assert.DoesNotContain(
+            pilot.Updates,
+            u =>
+                u.Command
+                    is DestinyCommand.SetState
+                        or DestinyCommand.SetBallPosition
+                        or DestinyCommand.SetBallVelocity
+                        or DestinyCommand.Stop
+                        or DestinyCommand.GotoDirection
+        );
+    }
+
     [Fact]
     public void DelayedOwnerRecoversTheCurrentSampleAfterHistoryExpires()
     {

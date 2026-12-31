@@ -6,7 +6,7 @@ using Eden.Protocol.Drones;
 
 namespace Eden.Protocol.Flight;
 
-internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IPilotDrones? drones, Action<DestinyCommand> update)
+internal sealed class FlightDroneScene(TimeProvider clock, IPilotDrones? drones, Action<DestinyCommand> update)
 {
     internal DroneContact[] Contacts { get; private set; } = [];
 
@@ -68,7 +68,7 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
         var added = current.ExceptBy(Contacts.Select(d => d.Id), d => d.Id).ToArray();
         if (added.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddDrones(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddDrones(added, context.SimulatedStamp)));
         }
         var previous = Contacts.ToDictionary(d => d.Id);
         foreach (var drone in current)
@@ -81,7 +81,7 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
                 if (old is not null)
                 {
                     // Restore the server's warp phase and position directly instead of asking the client to align.
-                    update(new DestinyCommand.AddBalls(Ballpark.AddDrones([drone], space.Stamp(clock))));
+                    update(new DestinyCommand.AddBalls(Ballpark.AddDrones([drone], context.SimulatedStamp)));
                 }
                 WarpEffect(drone.Id, warping);
             }

@@ -13,7 +13,7 @@ public sealed class NpcSceneUpdateTests
         var npc = f.Npc with { Weapon = null };
         Encounters encounters = new([npc]);
         List<DestinyCommand> updates = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
         FlightSceneContext context = new(f.Pilot, true, true, 1);
         scene.Capture(context);
         Assert.Empty(updates);
@@ -66,7 +66,7 @@ public sealed class NpcSceneUpdateTests
         var elsewhere = inside with { Id = boundary.Id + 4, SystemId = pilot.SystemId + 1, Warp = warping.Warp };
         Encounters encounters = new([outside, inside, elsewhere, boundary, warping]);
         List<DestinyCommand> commands = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(commands.Add), commands.Add, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(commands.Add), commands.Add, _ => { });
         FlightSceneContext context = new(pilot, true, true, 1);
         scene.Capture(context);
         Assert.Equal(new[] { inside.Id, boundary.Id }, scene.Contacts.Select(n => n.Id));
@@ -89,6 +89,25 @@ public sealed class NpcSceneUpdateTests
     }
 
     [Fact]
+    public void ReinforcementArrivingAcrossAClockBoundaryUsesTheFrameStamp()
+    {
+        using NpcCombatTests.Fixture fixture = new(useTestClock: true);
+        Encounters encounters = new([]);
+        using FlightSession flight = new(fixture.Db.Store, fixture.Pilot, fixture.Clock, new SharedSpace(), [], encounters: encounters);
+        flight.Snapshot();
+        flight.Updates.Clear();
+        fixture.Clock.Milliseconds = 995;
+        flight.Checkpoint();
+        fixture.Clock.Milliseconds += 10;
+        encounters.Current = [fixture.Npc with { Weapon = null }];
+        flight.RefreshNpcs();
+        var update = Assert.Single(flight.Updates);
+        var addition = Assert.IsType<DestinyCommand.AddBalls>(update.Command).Addition;
+        Assert.Equal(flight.SimulatedStamp, update.Stamp);
+        Assert.Equal(update.Stamp, BitConverter.ToInt32(addition.State, 1));
+    }
+
+    [Fact]
     public void EqualSizeReplacementRemovesAndAddsBeforeUpdatingRetainedContacts()
     {
         using NpcCombatTests.Fixture f = new();
@@ -97,7 +116,7 @@ public sealed class NpcSceneUpdateTests
         var arrival = departed with { Id = departed.Id + 2 };
         Encounters encounters = new([departed, retained]);
         List<DestinyCommand> updates = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
         FlightSceneContext context = new(f.Pilot, true, true, 1);
         scene.Capture(context);
         var original = scene.Contacts;
@@ -130,7 +149,7 @@ public sealed class NpcSceneUpdateTests
         Encounters encounters = new([npc]);
         List<DestinyCommand> commands = [];
         List<StampedDestinyUpdate> stamped = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(commands.Add), commands.Add, stamped.Add);
+        FlightNpcScene scene = new(f.Clock, encounters, new(commands.Add), commands.Add, stamped.Add);
         FlightSceneContext context = new(pilot, true, true, 2);
         scene.Capture(context);
 
@@ -151,7 +170,7 @@ public sealed class NpcSceneUpdateTests
         const int count = 2000;
         Encounters encounters = new(Enumerable.Range(0, count).Select(index => f.Npc with { Id = f.Npc.Id + index }).ToArray());
         List<DestinyCommand> commands = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(commands.Add), commands.Add, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(commands.Add), commands.Add, _ => { });
         FlightSceneContext context = new(f.Pilot, true, true, 1);
         scene.Capture(context);
         var original = scene.Contacts;
@@ -175,7 +194,7 @@ public sealed class NpcSceneUpdateTests
         var second = first with { Id = first.Id + 1, Health = first.Health with { ShipId = first.Id + 1 } };
         Encounters encounters = new([first, second]);
         List<DestinyCommand> updates = [];
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(updates.Add), updates.Add, _ => { });
         FlightSceneContext context = new(f.Pilot, true, true, 1);
         scene.Capture(context);
         var original = scene.Contacts;
@@ -231,7 +250,7 @@ public sealed class NpcSceneUpdateTests
             .Select(index => f.Npc with { Id = f.Npc.Id + index, Weapon = null, Health = f.Npc.Health with { ShipId = f.Npc.Id + index } })
             .ToArray();
         Encounters encounters = new(contacts);
-        FlightNpcScene scene = new(new(), f.Clock, encounters, new(_ => { }), _ => { }, _ => { });
+        FlightNpcScene scene = new(f.Clock, encounters, new(_ => { }), _ => { }, _ => { });
         scene.Capture(new(f.Pilot, true, true, 1));
         var original = scene.Contacts;
         NpcWeaponContact weapon = new(NpcCombatTests.Fixture.ShipId, 562, f.Clock.Now, 1000);
