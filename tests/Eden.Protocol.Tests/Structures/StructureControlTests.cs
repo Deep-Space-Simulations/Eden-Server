@@ -58,6 +58,54 @@ public sealed class StructureControlTests
     }
 
     [Fact]
+    public void StackAllMergesOnlyPersonalItemsInDockedStructureHangar()
+    {
+        using Fixture f = new();
+        var structure = f.Online(35836);
+        var docked = f.Db.Services.GetRequiredService<IStationDocking>().Dock(f.PilotId, f.ShipId, structure.Id);
+        long retained = f.Item(4051, 10);
+        long removed = f.Item(4051, 20);
+        long corporationItem = f.Item(4051, 30);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            foreach (long id in new[] { retained, removed, corporationItem })
+            {
+                var item = world.Set<OwnedItem>().Find(id)!;
+                item.LocationId = structure.Id;
+                item.FlagId = (int)InventoryFlag.Hangar;
+            }
+            world.Set<OwnedItem>().Find(corporationItem)!.OwnerId = f.CorporationId;
+            world.SaveChanges();
+        }
+
+        using var scope = f.Db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        using PilotCallContext context = new(1000001, docked.Account, [docked], factory.Create, 54, SignedSettings.Empty);
+        context.Select(docked);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var binding = Assert.IsType<BlueObjectReference>(
+            Assert.IsType<PilotCallResult.Success>(
+                router.Call(context, "invbroker", "GetInventoryFromId", new object?[] { structure.Id }, _ => { })
+            )
+                .Reply.ToBlue()
+        );
+        string inventory = context.ResolveReference(binding.Id)!;
+        Assert.StartsWith("@structure-inventory:", inventory);
+        context.Notifications.Clear();
+
+        Assert.IsType<PilotCallResult.Failure>(
+            router.Call(context, inventory, "StackAll", new object?[] { (long)InventoryFlag.Cargo }, _ => { })
+        );
+        Assert.Same(PilotCallResult.None, router.Call(context, inventory, "StackAll", Array.Empty<object?>(), _ => { }));
+        Assert.Equal(2, context.Notifications.OfType<ItemChanged>().Count());
+
+        using WorldDbContext after = new(f.Db.Path);
+        Assert.Equal(30, after.Set<OwnedItem>().Find(retained)!.Quantity);
+        Assert.Null(after.Set<OwnedItem>().Find(removed));
+        Assert.Equal(30, after.Set<OwnedItem>().Find(corporationItem)!.Quantity);
+    }
+
+    [Fact]
     public async Task UpwellControllerLocksWithStructureSensorsAndClearsOutgoingLocksOnRelease()
     {
         using Fixture f = new(liveWorld: true);

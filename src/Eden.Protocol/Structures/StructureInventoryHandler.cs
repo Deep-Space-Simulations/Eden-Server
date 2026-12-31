@@ -15,6 +15,7 @@ namespace Eden.Protocol.Structures;
 internal sealed class StructureInventoryHandler(
     IPilotStructures structures,
     IPilotInventory personalInventory,
+    IPilotInventoryStacks stacks,
     IPilotFleet fleet,
     InventoryTransfers transfers,
     IPilotStructureFitting fitting,
@@ -69,6 +70,39 @@ internal sealed class StructureInventoryHandler(
             if (!service.StartsWith(Prefix, StringComparison.Ordinal) || !long.TryParse(service.AsSpan(Prefix.Length), out long id))
             {
                 return PilotCallResult.Unsupported;
+            }
+            if (method == "StackAll")
+            {
+                try
+                {
+                    if (
+                        args.Length > 1
+                        || args.Length == 1 && args[0] is not long
+                        || keywords is { Count: > 0 } && keywords.Keys.Any(key => key != "flag")
+                        || args.Length == 1 && keywords?.ContainsKey("flag") == true
+                    )
+                    {
+                        throw new InvalidDataException("Choose one inventory flag to stack.");
+                    }
+                    object? flagValue = args.Length == 1 ? args[0] : keywords?.GetValueOrDefault("flag");
+                    if (flagValue is not null && (flagValue is not long value || value != (int)InventoryFlag.Hangar))
+                    {
+                        throw new InvalidDataException("Stack items in the structure hangar only.");
+                    }
+                    foreach (var change in stacks.StackAll(context.Pilot.PilotId, id, (int)InventoryFlag.Hangar))
+                    {
+                        InventoryChangesWire.NotifyItemChange(context, change);
+                    }
+                    return PilotCallResult.None;
+                }
+                catch (InvalidDataException error)
+                {
+                    return new PilotCallResult.Failure(error.Message);
+                }
+                catch (OverflowException)
+                {
+                    return new PilotCallResult.Failure("The combined stack exceeds the supported quantity.");
+                }
             }
             if (method == "EnterPassword" && context.Pilot.InStructure && context.Pilot.DockedLocationId == id)
             {
