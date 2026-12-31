@@ -200,6 +200,26 @@ public sealed class PlanetaryIndustryTests
     }
 
     [Fact]
+    public void CommandCenterInInfrastructureHoldCanBeDeployed()
+    {
+        using var f = Prepare();
+        long center = f.Grant(CommandCenter, quantity: 2, cargo: true);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Set<OwnedItem>().Find(center)!.FlagId = (int)InventoryFlag.InfrastructureHold;
+            world.SaveChanges();
+        }
+
+        var result = Industry(f).Update(f.PilotId, PlanetId, [new CreatePlanetaryPin(new(center), CommandCenter, 1, 1)]);
+
+        Assert.Equal(CommandCenter, Assert.Single(result.Colony.Pins).TypeId);
+        using WorldDbContext after = new(f.Db.Path);
+        var item = after.Set<OwnedItem>().Find(center)!;
+        Assert.Equal(1, item.Quantity);
+        Assert.Equal((int)InventoryFlag.InfrastructureHold, item.FlagId);
+    }
+
+    [Fact]
     public async Task SchematicChangesPreservePlanetaryTransitRoutes()
     {
         using var f = Prepare();

@@ -285,12 +285,16 @@ internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database
                 || item.OwnerId != pilotId
                 || item.LocationId != pilot.ActiveShipId
                 || item.TypeId != center.TypeId
-                || item.FlagId is not ((int)InventoryFlag.Cargo) and not ((int)InventoryFlag.CommandCenterHold)
+                || item.FlagId is not ((int)InventoryFlag.Cargo)
+                    and not ((int)InventoryFlag.CommandCenterHold)
+                    and not ((int)InventoryFlag.InfrastructureHold)
                 || item.Singleton
                 || item.Quantity < 1
             )
             {
-                throw new InvalidDataException("Carry the correct command center in your ship's cargo or command-center hold.");
+                throw new InvalidDataException(
+                    "Carry the correct command center in your ship's cargo, command-center hold, or infrastructure hold."
+                );
             }
             var previous = PilotInventoryStore.Read(catalog, item);
             item.Quantity--;
