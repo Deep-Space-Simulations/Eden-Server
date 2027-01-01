@@ -68,6 +68,7 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             }
         }
         List<MissionTrackerUpdate> updates = [];
+        List<long> changed = [];
         HashSet<long> current = [];
         foreach (var entry in entries)
         {
@@ -75,6 +76,10 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             current.Add(entry.Offer.Agent.Id);
             if (!_known.TryGetValue(entry.Offer.Agent.Id, out var previous) || previous != objective)
             {
+                if (previous is not null)
+                {
+                    changed.Add(entry.Offer.Agent.Id);
+                }
                 updates.Add(new(entry.Offer.Agent.Id, objective));
                 _known[entry.Offer.Agent.Id] = objective;
             }
@@ -87,6 +92,13 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
         if (updates.Count > 0)
         {
             context.Notifications.Add(new MissionsUpdated(updates));
+        }
+        // The client caches the mission journal and only refetches it on an agent mission change;
+        // without this the bookmarks of a stage transition (site cleared, visit reached) stayed
+        // stale until the pilot relogged.
+        foreach (long agent in changed)
+        {
+            context.Notifications.Add(new AgentMissionChanged(AgentMissionChanged.Modified, agent));
         }
     }
 
