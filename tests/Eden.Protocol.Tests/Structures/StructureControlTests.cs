@@ -10,6 +10,7 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Structures;
 using Eden.Protocol.Targeting;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Storage;
@@ -103,6 +104,31 @@ public sealed class StructureControlTests
         Assert.Equal(30, after.Set<OwnedItem>().Find(retained)!.Quantity);
         Assert.Null(after.Set<OwnedItem>().Find(removed));
         Assert.Equal(30, after.Set<OwnedItem>().Find(corporationItem)!.Quantity);
+    }
+
+    [Fact]
+    public void ItemInfoReturnsNoneForUnfittedModuleInStructureHangar()
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadEnergyTiers(new WorldDatabase(f.Db.Path).CatalogPath, new HashSet<int> { 450 });
+        var structure = f.Online(35836);
+        var docked = f.Db.Services.GetRequiredService<IStationDocking>().Dock(f.PilotId, f.ShipId, structure.Id);
+        long module = f.Item(450);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            var item = world.Set<OwnedItem>().Find(module)!;
+            item.LocationId = structure.Id;
+            item.FlagId = (int)InventoryFlag.Hangar;
+            item.Singleton = true;
+            world.SaveChanges();
+        }
+
+        using var scope = f.Db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        using PilotCallContext context = new(1000001, docked.Account, [docked], factory.Create, 54, SignedSettings.Empty);
+        context.Select(docked);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        Assert.Null(router.CallWire(context, "dogmaIM", "ItemGetInfo", new object?[] { module }, _ => { }));
     }
 
     [Fact]

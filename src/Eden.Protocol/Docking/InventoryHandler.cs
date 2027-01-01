@@ -292,13 +292,18 @@ internal sealed class InventoryHandler(
         {
             item = inventory.List(pilot.PilotId, pilot.SystemId).FirstOrDefault(i => i.Id == id);
         }
+        if (item is null)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (item.CategoryId == (int)InventoryCategory.Module && !InventoryDefinitions.IsFittedSlot(item.FlagId))
+        {
+            return PilotCallResult.None;
+        }
         if (
-            item is null
-            || (
-                !InventoryDefinitions.IsFittedSlot(item.FlagId)
-                && !AmmunitionDefinitions.IsCrystalGroup(item.GroupId)
-                && item.CategoryId != (int)InventoryCategory.Drone
-            )
+            !InventoryDefinitions.IsFittedSlot(item.FlagId)
+            && !AmmunitionDefinitions.IsCrystalGroup(item.GroupId)
+            && item.CategoryId != (int)InventoryCategory.Drone
         )
         {
             return PilotCallResult.Unsupported;
