@@ -222,7 +222,14 @@ public sealed record MissionSite(
     public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
 
-public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0, int TypeId = 0)
+public sealed record MissionVisitPoint(
+    SpacePosition Position,
+    double Range,
+    long ObjectId,
+    double Radius = 0,
+    int TypeId = 0,
+    int GroupId = 0
+)
 {
     public bool Contains(SpacePosition position, double shipRadius = 0) => Position.DistanceTo(position) - Radius - shipRadius <= Range;
 }

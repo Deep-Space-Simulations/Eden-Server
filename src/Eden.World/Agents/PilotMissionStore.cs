@@ -1149,7 +1149,13 @@ internal sealed partial class PilotMissionStore(
             return visit;
         }
         int index = Array.IndexOf(objects, target);
-        return visit with { ObjectId = SceneObjectId(profile, row.Id, target.Id, index), TypeId = target.TypeId, Radius = target.Radius };
+        return visit with
+        {
+            ObjectId = SceneObjectId(profile, row.Id, target.Id, index),
+            TypeId = target.TypeId,
+            GroupId = target.GroupId,
+            Radius = target.Radius,
+        };
     }
 
     private static bool HasDepositCargo(WorldAction world, Pilot pilot, int typeId, int quantity) =>

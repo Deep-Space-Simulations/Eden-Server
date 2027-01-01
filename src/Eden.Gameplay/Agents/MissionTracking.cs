@@ -191,24 +191,33 @@ public static class MissionTrackingRules
         {
             // Fly to the stage's approach point. Without this the tracker fell through to
             // DestroyAll and told the pilot to clear optional escorts that never end the stage.
-            // The stage's target is the acceleration gate leading into the room (its arrival beacon
-            // is not a visible object), and the client resolves it through the ballpark by scene id.
-            var visit = offer.CareerVisit is { ObjectId: > 0 } gate
-                ? new MissionTrackerObjective(MissionObjectiveKind.GoToGate, offer.Agent.Id, TargetId: gate.ObjectId)
-                : new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId);
+            // Only an acceleration gate reads as "activate the gate"; other visit targets (a
+            // starbase structure, a wreck) use the generic approach objective, which names the
+            // object instead of a gate that is not there.
+            var visit = offer.CareerVisit switch
+            {
+                { ObjectId: > 0, GroupId: MissionGateRules.AccelerationGateGroup } gate => new MissionTrackerObjective(
+                    MissionObjectiveKind.GoToGate,
+                    offer.Agent.Id,
+                    TargetId: gate.ObjectId
+                ),
+                { ObjectId: > 0 } marker => new MissionTrackerObjective(
+                    MissionObjectiveKind.Approach,
+                    offer.Agent.Id,
+                    TypeId: marker.TypeId,
+                    TargetId: marker.ObjectId
+                ),
+                _ => new MissionTrackerObjective(MissionObjectiveKind.Travel, offer.Agent.Id, offer.SystemId),
+            };
             if (!offer.ObjectiveComplete)
             {
                 return new(visit, [visit, complete], inDungeon);
             }
-            var returnToAgent = new MissionTrackerObjective(
-                MissionObjectiveKind.Travel,
-                offer.Agent.Id,
-                offer.Agent.MissionLocationId ?? offer.Agent.StationId ?? offer.SystemId
-            );
-            bool atReturnAgent = offer.Agent.Space is { } returnAgent
-                ? FixedAgentRules.InRange(returnAgent, systemId, position)
-                : position is null && stationId == offer.Agent.StationId;
-            return new(atReturnAgent ? complete : returnToAgent, [visit, returnToAgent, complete], inDungeon);
+            // Once the visit is done the completed mission's own row carries the hand-in: the
+            // journal ships the agent-base bookmark, which gives it the set-destination / dock
+            // button while away and the conversation button once docked; a Travel row looks for a
+            // "dungeon" bookmark and ends up with no button at all.
+            return new(complete, [visit, complete], inDungeon);
         }
         if (offer.ContainerObjective && offer.Retrieval is { } containerPickup)
         {
