@@ -16,7 +16,11 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
             MissionObjectiveKind.TransportMissing => ["TransportItemsMissing", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.TransportPresent => ["TransportItemsPresent", Objective.TypeId, Objective.LocationId, Objective.Quantity],
             MissionObjectiveKind.DestroyAll => ["DestroyAll"],
-            MissionObjectiveKind.Destroy => ["Destroy", Objective.TypeId, Objective.TargetId, null],
+            // The client compares the raw objective payload with the text copy item by item
+            // (str(item) == textItem); a null objectNameID would compare "None" against None, so
+            // the row would never match its current objective and the tracker stayed empty. Zero
+            // stays falsy for the creator (it reads an object name id) and round-trips as "0".
+            MissionObjectiveKind.Destroy => ["Destroy", Objective.TypeId, Objective.TargetId, 0],
             MissionObjectiveKind.Fetch => ["MissionFetch", Objective.TypeId, Objective.Quantity],
             MissionObjectiveKind.Mine =>
             [
@@ -33,6 +37,16 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
                 Objective.Quantity,
             ],
             MissionObjectiveKind.Complete => ["AllObjectivesComplete", Objective.AgentId],
+            MissionObjectiveKind.Approach => ["Approach", Objective.TypeId, Objective.TargetId],
+            MissionObjectiveKind.GoToGate => ["GoToGate", Objective.TargetId],
+            MissionObjectiveKind.DropInContainer =>
+            [
+                "DropItemInMissionContainer",
+                Objective.ContainerType,
+                Objective.TargetId,
+                Objective.TypeId,
+                Objective.Quantity,
+            ],
             _ => throw new InvalidDataException("Unknown mission objective."),
         };
         if (!TextArguments)
