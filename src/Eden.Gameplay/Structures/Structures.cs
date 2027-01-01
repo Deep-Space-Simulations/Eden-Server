@@ -245,6 +245,12 @@ public interface IPilotStructures
     bool HasService(long pilotId, long structureId, StructureService service);
     IReadOnlyList<StructureService> AvailableServices(long pilotId, long structureId);
     IReadOnlyList<Inventory.InventoryItem> Inventory(long pilotId, long structureId);
+    IReadOnlyList<Inventory.InventoryChange> MergeInventory(
+        long pilotId,
+        long structureId,
+        long sourceLocationId,
+        IReadOnlyList<Inventory.InventoryStackMerge> operations
+    );
     StructureResult InstallCore(long pilotId, long structureId, long itemId);
     StructureResult FitService(long pilotId, long structureId, long itemId, int slot);
     StructureResult FitServices(long pilotId, long structureId, IReadOnlyList<StructureServiceFit> modules);

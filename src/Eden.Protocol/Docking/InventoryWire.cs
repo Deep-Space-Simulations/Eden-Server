@@ -96,3 +96,23 @@ internal static class InventoryWire
         return id > 0 && (data[NullBitmapOffset] & 1) == 0 ? id : throw new InvalidDataException("Expected a positive inventory item ID.");
     }
 }
+
+internal static class InventoryStackMergeWire
+{
+    internal static (long SourceLocationId, InventoryStackMerge[] Operations) Read(object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (args is not [List<object?> rows, long source] || keywords is { Count: > 0 })
+        {
+            throw new InvalidDataException("Choose source stacks, destination stacks and quantities to merge.");
+        }
+        var operations = rows.Select(row =>
+            {
+                var tuple = BlueRead.Tuple(row, 3);
+                return tuple is [long sourceId, long targetId, long quantity] && quantity is > 0 and <= int.MaxValue
+                    ? new InventoryStackMerge(sourceId, targetId, (int)quantity)
+                    : throw new InvalidDataException("Invalid stack merge operation.");
+            })
+            .ToArray();
+        return (source, operations);
+    }
+}

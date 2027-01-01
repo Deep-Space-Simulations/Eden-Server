@@ -382,19 +382,8 @@ internal sealed class InventoryHandler(
         {
             // Build 3662168 invCacheContainer.MultiMerge sends a list of
             // (source item ID, retained target item ID, quantity) tuples and the source container.
-            if (args is not [List<object?> rows, long source] || keywords is { Count: > 0 })
-            {
-                throw new InvalidDataException("Choose source stacks, destination stacks and quantities to merge.");
-            }
-            var operations = rows.Select(row =>
-                {
-                    var tuple = BlueRead.Tuple(row, 3);
-                    return tuple is [long sourceId, long targetId, long quantity] && quantity is > 0 and <= int.MaxValue
-                        ? new InventoryStackMerge(sourceId, targetId, (int)quantity)
-                        : throw new InvalidDataException("Invalid stack merge operation.");
-                })
-                .ToArray();
-            foreach (var change in stacks.Merge(context.Pilot.PilotId, source, destination, operations))
+            var merge = InventoryStackMergeWire.Read(args, keywords);
+            foreach (var change in stacks.Merge(context.Pilot.PilotId, merge.SourceLocationId, destination, merge.Operations))
             {
                 InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: VoidSpaceHandler.CanEnter(context, voidSpace));
             }

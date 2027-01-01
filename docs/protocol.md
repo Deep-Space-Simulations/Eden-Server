@@ -977,6 +977,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [PLEX Vault offers in direct trades](protocol/inventory.md#plex-vault-offers-in-direct-trades)
 - [Targeted stack merging in direct trades](protocol/inventory.md#targeted-stack-merging-in-direct-trades)
 - [Targeted stack merging, November 9, 2026](protocol/inventory.md#targeted-stack-merging-november-9-2026)
+- [Structure inventory stack merges, January 1, 2027](protocol/inventory.md#structure-inventory-stack-merges-january-1-2027)
 - [Trashing personal items and ships, November 8, 2026](protocol/inventory.md#trashing-personal-items-and-ships-november-8-2026)
 - [Cargo jettison, November 13, 2026](protocol/inventory.md#cargo-jettison-november-13-2026)
 - [Personal Assets window (November 8, 2026)](protocol/inventory.md#personal-assets-window-november-8-2026)

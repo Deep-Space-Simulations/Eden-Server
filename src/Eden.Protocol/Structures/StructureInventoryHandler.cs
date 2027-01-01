@@ -104,6 +104,28 @@ internal sealed class StructureInventoryHandler(
                     return new PilotCallResult.Failure("The combined stack exceeds the supported quantity.");
                 }
             }
+            if (method == "MultiMerge")
+            {
+                try
+                {
+                    var merge = InventoryStackMergeWire.Read(args, keywords);
+                    var personalTargets = personalInventory.List(context.Pilot.PilotId, id).Select(item => item.Id).ToHashSet();
+                    IReadOnlyList<InventoryChange> changes = merge.Operations.All(operation =>
+                        personalTargets.Contains(operation.TargetItemId)
+                    )
+                        ? stacks.Merge(context.Pilot.PilotId, merge.SourceLocationId, id, merge.Operations)
+                        : structures.MergeInventory(context.Pilot.PilotId, id, merge.SourceLocationId, merge.Operations);
+                    foreach (var change in changes)
+                    {
+                        InventoryChangesWire.NotifyItemChange(context, change);
+                    }
+                    return PilotCallResult.None;
+                }
+                catch (OverflowException)
+                {
+                    return new PilotCallResult.Failure("The combined stack exceeds the supported quantity.");
+                }
+            }
             if (method == "EnterPassword" && context.Pilot.InStructure && context.Pilot.DockedLocationId == id)
             {
                 return transfers.EnterContainerPassword(context, service, args, keywords);
