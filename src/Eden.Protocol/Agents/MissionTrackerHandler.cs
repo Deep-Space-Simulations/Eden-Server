@@ -11,8 +11,13 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
     : ISelectedPilotCallHandler,
         IDisposable
 {
+    // A stage change also changes the mission bookmarks, and the client refetches its journal
+    // asynchronously after the change event. Re-sending the (unchanged) objective once the fetch
+    // has had time to land rebuilds the row with the new bookmarks without a relog.
+    private const long SettleMilliseconds = 2500;
     private long? _pilot;
     private readonly Dictionary<long, MissionTrackerObjective> _known = [];
+    private readonly Dictionary<long, long> _settle = [];
     private readonly ConcurrentQueue<MissionExpired> _expired = new();
     public bool IsMonitoring => _known.Count > 0 || !_expired.IsEmpty;
 
@@ -41,6 +46,7 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             _pilot = null;
         }
         _expired.Clear();
+        _settle.Clear();
         ResetTracking();
     }
 
@@ -67,6 +73,7 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
                 context.Notifications.Add(new ResearchChanged("research_update_ppd"));
             }
         }
+        long now = Environment.TickCount64;
         List<MissionTrackerUpdate> updates = [];
         List<long> changed = [];
         HashSet<long> current = [];
@@ -79,9 +86,25 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
                 if (previous is not null)
                 {
                     changed.Add(entry.Offer.Agent.Id);
+                    _settle[entry.Offer.Agent.Id] = now + SettleMilliseconds;
                 }
                 updates.Add(new(entry.Offer.Agent.Id, objective));
                 _known[entry.Offer.Agent.Id] = objective;
+            }
+        }
+        foreach (long agent in _settle.Keys.Where(agent => !current.Contains(agent)).ToArray())
+        {
+            _settle.Remove(agent);
+        }
+        foreach (var entry in entries)
+        {
+            if (_settle.TryGetValue(entry.Offer.Agent.Id, out long due) && due <= now)
+            {
+                if (!changed.Contains(entry.Offer.Agent.Id))
+                {
+                    updates.Add(new(entry.Offer.Agent.Id, _known[entry.Offer.Agent.Id]));
+                }
+                _settle.Remove(entry.Offer.Agent.Id);
             }
         }
         foreach (long agent in _known.Keys.Where(agent => !current.Contains(agent)).ToArray())
