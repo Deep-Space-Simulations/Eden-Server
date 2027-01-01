@@ -217,7 +217,7 @@ public sealed class MissionTrackerTests
         Assert.Equal("Destroy", BlueMarshal.Text(encoded[0]));
         Assert.Equal(123L, encoded[1]);
         Assert.Equal(456L, encoded[2]);
-        Assert.Null(encoded[3]);
+        Assert.Equal(0L, encoded[3]);
         entry = entry with
         {
             Offer = accepted with { CombatComplete = true, ObjectiveComplete = false, Retrieval = new(789, 3, 1, false, 1) },
