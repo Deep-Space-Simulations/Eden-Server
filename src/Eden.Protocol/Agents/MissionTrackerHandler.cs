@@ -102,7 +102,10 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
             {
                 if (!changed.Contains(entry.Offer.Agent.Id))
                 {
+                    // The repeated MissionsUpdated is swallowed by the client when the payload is
+                    // unchanged, but the journal change event still rebuilds the tracker rows.
                     updates.Add(new(entry.Offer.Agent.Id, _known[entry.Offer.Agent.Id]));
+                    changed.Add(entry.Offer.Agent.Id);
                 }
                 _settle.Remove(entry.Offer.Agent.Id);
             }
