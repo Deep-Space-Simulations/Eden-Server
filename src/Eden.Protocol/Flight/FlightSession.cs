@@ -199,6 +199,7 @@ internal sealed partial class FlightSession(
 
     public bool InBallpark { get; private set; }
     internal int CurrentStamp => Stamp;
+    internal double CurrentStampTime => space.StampTime(clock);
     internal int SimulatedStamp => _simulatedStamp;
 
     public bool Translocating => _travel.Translocating;

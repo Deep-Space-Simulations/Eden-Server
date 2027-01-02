@@ -317,7 +317,8 @@ internal static partial class Ballpark
             (byte)(flight.Orphaned ? NavigationMode.Goto : NavigationMode.Missile),
             drive.Radius,
             flight.Position,
-            (byte)DestinyBallFlags.Free
+            // Carbon Ballpark::Evolve only looks for a missile's contact with its target when the ball is massive.
+            (byte)(flight.Orphaned ? DestinyBallFlags.Free : DestinyBallFlags.Free | DestinyBallFlags.Massive)
         );
         writer.Write(drive.Mass);
         writer.Write((byte)0);

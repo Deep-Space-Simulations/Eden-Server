@@ -362,7 +362,10 @@ internal sealed partial class PilotMissileStore(
             target,
             charge.GetValueOrDefault(DogmaAttributeId.AimedMissileLaunch) != 0
         );
-        MissilePayload payload = new(flight, warhead, pod, Target: target);
+        long launchedAt = motion.LaunchedAt ?? now;
+        // The flight resolves its first tick from the launch time, and the target was observed at the activation time.
+        double lead = (now - launchedAt) / (double)TimeSpan.TicksPerSecond;
+        MissilePayload payload = new(flight, warhead, pod, Target: target with { Position = target.Position - target.Velocity * lead });
         var projectile = world
             .Set<WorldMissile>()
             .Add(
@@ -385,9 +388,9 @@ internal sealed partial class PilotMissileStore(
                     TargetRadius = target.Radius,
                     CorporationId = pilot.CorporationId,
                     LaunchStamp = motion.Stamp,
-                    LaunchedAt = now,
-                    UpdatedAt = now,
-                    ExpiresAt = checked(now + (long)Math.Ceiling(drive.LifetimeMilliseconds * TimeSpan.TicksPerMillisecond)),
+                    LaunchedAt = launchedAt,
+                    UpdatedAt = launchedAt,
+                    ExpiresAt = checked(launchedAt + (long)Math.Ceiling(drive.LifetimeMilliseconds * TimeSpan.TicksPerMillisecond)),
                     Snapshot = JsonSerializer.Serialize(payload, MissileJson.Default.MissilePayload),
                 }
             )

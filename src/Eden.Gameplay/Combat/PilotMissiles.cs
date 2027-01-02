@@ -3,7 +3,14 @@ using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Combat;
 
-public sealed record MissileFiringState(SpacePosition Velocity, float MaximumSpeed, SpacePosition RearDirection, int Stamp);
+// LaunchedAt is the start of the Destiny tick in Stamp. Without it, the flight starts at the activation time.
+public sealed record MissileFiringState(
+    SpacePosition Velocity,
+    float MaximumSpeed,
+    SpacePosition RearDirection,
+    int Stamp,
+    long? LaunchedAt = null
+);
 
 public enum MissileTargetKind
 {

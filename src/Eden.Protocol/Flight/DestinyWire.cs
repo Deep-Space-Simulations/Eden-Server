@@ -126,6 +126,11 @@ internal abstract record DestinyCommand(string Name) : BlueModel
         protected override object?[] Arguments => [Id, X, Y, Z];
     }
 
+    internal sealed record SetBallMassive(long Id, bool Massive) : DestinyCommand("SetBallMassive")
+    {
+        protected override object?[] Arguments => [Id, Massive];
+    }
+
     internal sealed record SetBallVelocity(long Id, double X, double Y, double Z) : DestinyCommand("SetBallVelocity")
     {
         protected override object?[] Arguments => [Id, X, Y, Z];

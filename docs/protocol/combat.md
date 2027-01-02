@@ -520,7 +520,11 @@ integrated guns and missile NPCs, including recalling drones and warping away/ba
 
 ## Missile impact timing and damage application
 
-Missiles begin at the launch timestamp. Paid flight snapshots carry the target motion at launch and at the last resolved boundary.
+Ship launches by players begin with the Destiny tick of their launch stamp because the client evolves them in whole ticks
+from that stamp. NPC, structure and resident capsuleer launches begin at the activation time. The ball is free and massive while it
+follows a target because Carbon `Ballpark::Evolve` looks for contact only on massive balls. A missile that loses its target stops being
+massive, as in Carbon `StopAllFollowers`. The client guides each missile, so the server sends no routine position or velocity updates.
+Paid flight snapshots carry the target motion at launch and at the last resolved boundary.
 Resident Destiny frames retain intervening turns while the target has incoming missiles. The collision solver uses each frame's velocity
 during its own interval and supplies the contact speed to the warhead. When a frame is missing, the flight continues with the last
 known motion until a new sample covers the interval. Older snapshots start from the first available observation.
