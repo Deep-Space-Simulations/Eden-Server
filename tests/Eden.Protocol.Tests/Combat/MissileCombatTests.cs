@@ -331,6 +331,97 @@ public sealed class MissileCombatTests
         Assert.Equal(ModuleCooldownKind.Reload, saved.Set<ModuleCooldown>().Find(launcher)!.Kind);
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(500)]
+    [InlineData(900)]
+    public void MissileLeavesTheSceneOnTheTickTheClientReachesItsTarget(int launchedIntoTick)
+    {
+        using Fixture f = Prepare(LightLauncher, LightMissile);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        long launcher = Load(f, LightLauncher, LightMissile);
+        var npc = Space(f, 10000);
+        using var scope = f.Db.Services.CreateScope();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => scope.ServiceProvider.GetRequiredService<FlightSessionFactory>().Create(p),
+            7,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        context.Flight.Snapshot();
+        var targeting = scope.ServiceProvider.GetRequiredService<TargetingHandler>();
+        targeting.CallWire(context, "dogmaIM", "AddTarget", [npc.Id]);
+        f.Clock.Milliseconds += 5000;
+        targeting.Advance(context);
+        int before = context.Flight.CurrentStamp;
+        while (context.Flight.CurrentStamp == before)
+        {
+            f.Clock.Milliseconds++;
+        }
+        long tickStarted = f.Clock.Milliseconds;
+        f.Clock.Milliseconds += launchedIntoTick;
+        int stamp = context.Flight.CurrentStamp;
+        var activation = scope.ServiceProvider.GetRequiredService<ModuleActivationHandler>();
+        var controller = scope.ServiceProvider.GetRequiredService<MissileHandler>();
+        activation.CallWire(context, "dogmaIM", "Activate", [launcher, "useMissiles", npc.Id, 1L]);
+        var missile = Assert.Single(Missiles(f).List(npc.SystemId));
+        Assert.Equal(stamp, missile.LaunchStamp);
+
+        // The client evolves the ball in whole ticks from its launch stamp.
+        var flight = missile.Flight;
+        int ticks = 0;
+        while (flight.Status == MissileFlightStatus.Flying)
+        {
+            flight = MissileFlightRules.Tick(flight, new(npc.Position, SpacePosition.Zero, missile.TargetRadius));
+            ticks++;
+        }
+        Assert.Equal(MissileFlightStatus.Impact, flight.Status);
+        Assert.True(ticks > 1);
+        for (int tick = 1; tick <= ticks; tick++)
+        {
+            Assert.DoesNotContain(context.Flight.Updates, u => u.Command is DestinyCommand.RemoveBall ball && ball.Id == missile.Id);
+            f.Clock.Milliseconds = tickStarted + tick * 1000 + 20;
+            context.Flight.Checkpoint();
+            controller.Advance(context);
+            context.Flight.RefreshMissiles();
+        }
+        var removed = Assert.Single(context.Flight.Updates, u => u.Command is DestinyCommand.RemoveBall ball && ball.Id == missile.Id);
+        Assert.Equal(stamp + ticks, removed.Stamp);
+        Assert.DoesNotContain(
+            context.Flight.Updates,
+            u =>
+                u.Command is DestinyCommand.SetBallPosition position && position.Id == missile.Id
+                || u.Command is DestinyCommand.SetBallVelocity velocity && velocity.Id == missile.Id
+        );
+    }
+
+    [Fact]
+    public void LaunchBackdatesAMovingTargetToTheStartOfTheFlight()
+    {
+        using Fixture f = Prepare(LightLauncher, LightMissile);
+        long launcher = Load(f, LightLauncher, LightMissile);
+        var npc = Space(f, 10000);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Set<WorldNpc>().Find(npc.Id)!.VelocityX = 400;
+            world.SaveChanges();
+        }
+        long launchedAt = f.Clock.Now - TimeSpan.TicksPerSecond / 2;
+        MissileFiringState firing = new(SpacePosition.Zero, 295, new(0, 0, -1), 42, launchedAt);
+        Missiles(f).Launch(f.PilotId, launcher, npc.Id, new HashSet<long> { npc.Id }, firing, f.Clock.Now);
+        using WorldDbContext saved = new(f.Db.Path);
+        var missile = Assert.Single(saved.Set<WorldMissile>());
+        Assert.Equal(launchedAt, missile.LaunchedAt);
+        Assert.Equal(launchedAt, missile.UpdatedAt);
+        var target = missile.Payload().Target!;
+        Assert.Equal(new SpacePosition(400, 0, 0), target.Velocity);
+        Assert.Equal(npc.Position.X - 200, target.Position.X, 3);
+    }
+
     [Fact]
     public void ProductionDispatchRetainsOneRepeatRingAndStreamsProjectilesToObservers()
     {

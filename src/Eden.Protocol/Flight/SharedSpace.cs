@@ -701,6 +701,13 @@ internal sealed partial class SharedSpace(
         return epoch == long.MinValue ? 1 : 1 + (int)Math.Max(0, clock.GetElapsedTime(epoch, now).TotalSeconds);
     }
 
+    // The current stamp with the elapsed fraction of its tick.
+    public double StampTime(TimeProvider clock)
+    {
+        int stamp = Stamp(clock);
+        return Math.Max(stamp, 1 + clock.GetElapsedTime(Volatile.Read(ref _epoch)).TotalSeconds);
+    }
+
     public void Publish(ShipContact ship)
     {
         RunMotion(ship.Pilot.SystemId, () => PublishOwned(ship), nameof(Publish));

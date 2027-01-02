@@ -84,6 +84,8 @@ public sealed class MissileBallparkTests
         missiles.Current = [second with { Flight = second.Flight with { Orphaned = true } }];
         scene.RefreshMissiles(context);
         Assert.Equal(new DestinyCommand.AttackIndicator(second.SourceShipId, second.Id, pilot.ShipId, false), updates[0]);
+        Assert.Equal(new DestinyCommand.SetBallMassive(second.Id, false), updates[1]);
+        Assert.IsType<DestinyCommand.GotoPoint>(updates[2]);
         updates.Clear();
         scene.RefreshMissiles(context);
         Assert.Empty(updates);
@@ -143,7 +145,7 @@ public sealed class MissileBallparkTests
         Assert.Equal(1d, reader.ReadDouble());
         Assert.Equal(2d, reader.ReadDouble());
         Assert.Equal(3d, reader.ReadDouble());
-        Assert.Equal((byte)DestinyBallFlags.Free, reader.ReadByte());
+        Assert.Equal((byte)(DestinyBallFlags.Free | DestinyBallFlags.Massive), reader.ReadByte());
         Assert.Equal(700d, reader.ReadDouble());
         Assert.Equal(0, reader.ReadByte());
         Assert.Equal(-1, reader.ReadInt64());
@@ -190,6 +192,7 @@ public sealed class MissileBallparkTests
         var addition = Ballpark.AddMissiles([missile], 44);
         Assert.Equal(129, addition.State.Length);
         Assert.Equal((byte)NavigationMode.Goto, addition.State[13]);
+        Assert.Equal((byte)DestinyBallFlags.Free, addition.State[42]);
         using BinaryReader reader = new(new MemoryStream(addition.State));
         reader.BaseStream.Position = 105;
         Assert.Equal(1000d, reader.ReadDouble());

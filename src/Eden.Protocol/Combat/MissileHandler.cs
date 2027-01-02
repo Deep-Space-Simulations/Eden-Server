@@ -122,12 +122,16 @@ internal sealed class MissileHandler(
         {
             locked.Add(selected);
         }
+        // The client evolves a missile in whole ticks from its launch stamp, so the flight starts with that tick.
+        double stampTime = context.Flight.CurrentStampTime;
+        int stamp = (int)stampTime;
+        long launchedAt = now - (long)((stampTime - stamp) * TimeSpan.TicksPerSecond);
         var launches = missiles.LaunchBank(
             context.Pilot.PilotId,
             module,
             target,
             locked,
-            new(context.Flight.Velocity, context.Flight.Pilot.Flight.MaxSpeed, context.Flight.Heading * -1, context.Flight.CurrentStamp),
+            new(context.Flight.Velocity, context.Flight.Pilot.Flight.MaxSpeed, context.Flight.Heading * -1, stamp, launchedAt),
             now
         );
         var result = launches[0];

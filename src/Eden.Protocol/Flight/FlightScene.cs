@@ -324,13 +324,7 @@ internal sealed class FlightScene(
         foreach (var missile in current)
         {
             var previous = _missiles.FirstOrDefault(m => m.Id == missile.Id);
-            if (previous is not null && previous.Flight.ElapsedSeconds != missile.Flight.ElapsedSeconds)
-            {
-                var position = missile.Flight.Position;
-                var velocity = missile.Flight.Velocity;
-                update(new DestinyCommand.SetBallPosition(missile.Id, position.X, position.Y, position.Z));
-                update(new DestinyCommand.SetBallVelocity(missile.Id, velocity.X, velocity.Y, velocity.Z));
-            }
+            // The client guides the ball itself. Setting its position or velocity restarts the interpolation between ticks.
             if (previous is not null && missile.Flight.Orphaned && !previous.Flight.Orphaned)
             {
                 if (!missile.Cosmetic)
@@ -338,6 +332,8 @@ internal sealed class FlightScene(
                     update(new DestinyCommand.AttackIndicator(missile.SourceShipId, missile.Id, missile.TargetId, false));
                 }
                 var point = missile.Flight.Goto;
+                // Carbon StopAllFollowers also clears the flag, so a missile without a target passes through other ships.
+                update(new DestinyCommand.SetBallMassive(missile.Id, false));
                 update(new DestinyCommand.GotoPoint(missile.Id, point.X, point.Y, point.Z));
             }
         }
